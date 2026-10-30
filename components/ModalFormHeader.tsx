@@ -2,6 +2,7 @@ import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Pressable, Text, View } from 'react-native';
 
 import { HEADER_BUTTON_HIT_SLOP, HeaderTapToTop } from '@/components/HeaderTapToTop';
+import { HeaderBottomLine } from '@/components/HeaderBottomLine';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { useHeaderHorizontal, useSimpleHeaderHeights } from '@/lib/useLockedTopInset';
 
@@ -68,7 +69,8 @@ export function ModalFormHeader({ title, onClose, onSave, canSave, onTitlePress,
   const titleTextMaxWidth =
     titleMaxWidth == null ? undefined : Math.max(0, titleMaxWidth - (showKeyboardIcon ? TITLE_ICON_SPACE : 0) - (archived ? TITLE_ICON_SPACE : 0));
   return (
-    <HeaderTapToTop onPress={onHeaderPress ?? noop} style={{ height: headerHeights.total, backgroundColor: theme.colors.surface, ...headerHorizontal.bleed }}>
+    <HeaderTapToTop onPress={onHeaderPress ?? noop} style={{ height: headerHeights.total, backgroundColor: theme.colors.chrome, ...headerHorizontal.bleed }}>
+      <HeaderBottomLine />
       <View style={{ position: 'absolute', ...headerHorizontal.row, bottom: 0, height: headerHeights.content, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
         <Pressable onPress={onClose} style={{ paddingHorizontal: 4, zIndex: 1 }} hitSlop={8}>
           <Ionicons name="close" size={26} color={theme.colors.textSecondary} />

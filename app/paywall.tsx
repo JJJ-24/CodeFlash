@@ -173,9 +173,10 @@ export default function PaywallScreen() {
       <Stack.Screen
         options={{
           title: '',
-          headerStyle: { backgroundColor: theme.colors.surface },
+          // 本文の背景と同じ色＋境目の線（061 Phase 3。ネイティブのヘッダーなので線は iOS の区切り線）
+          headerStyle: { backgroundColor: theme.colors.chrome },
           headerTintColor: theme.colors.text,
-          headerShadowVisible: false,
+          headerShadowVisible: true,
         }}
       />
       <ScrollView

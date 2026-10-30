@@ -23,6 +23,7 @@ import { InfoContent } from '@/components/InfoContent';
 import { InfoModal } from '@/components/InfoModal';
 import { SwipeToDeleteRow } from '@/components/SwipeToDeleteRow';
 import { localizeSections, ShortcutsModal } from '@/components/study/ShortcutsModal';
+import { HeaderBottomLine } from '@/components/HeaderBottomLine';
 import { getCardPreview } from '@/lib/cardPreview';
 import { deleteCardsBulk, getArchivedCards, setCardsArchived } from '@/lib/database/cards';
 import { deleteDecksBulk, getAllDecks, setDecksArchived } from '@/lib/database/decks';
@@ -450,7 +451,8 @@ export default function ArchiveScreen() {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Stack.Screen options={{ headerShown: false }} />
       {/* インラインカスタムヘッダー（push 遷移画面の慣習。CLAUDE.md 参照） */}
-      <HeaderTapToTop onPress={scrollToTopFromHeader} style={{ height: headerHeights.total, backgroundColor: theme.colors.surface, ...headerHeights.bleed }}>
+      <HeaderTapToTop onPress={scrollToTopFromHeader} style={{ height: headerHeights.total, backgroundColor: theme.colors.chrome, ...headerHeights.bleed }}>
+        <HeaderBottomLine />
         <View style={{
           position: 'absolute', ...headerHeights.row, bottom: 0, height: headerHeights.content,
           flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8,

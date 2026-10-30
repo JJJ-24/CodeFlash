@@ -36,7 +36,7 @@ function RootStack() {
       ...baseNavTheme.colors,
       primary:    theme.colors.primary,
       background: theme.colors.background,
-      card:       theme.colors.surface,
+      card:       theme.colors.chrome,
       text:       theme.colors.text,
       border:     theme.colors.border,
     },
@@ -183,7 +183,8 @@ function RootStack() {
       // `(tabs)` は包まない（タブの中身は app/(tabs)/_layout.tsx の screenLayout が包む）。詳細は components/HorizontalSafeAreaLayout.tsx
       screenLayout={horizontalSafeAreaLayout}
       screenOptions={{
-        headerStyle: { backgroundColor: theme.colors.surface },
+        // 標準ヘッダーも本文の背景と同じ色（061 Phase 3・lib/theme の chrome）
+        headerStyle: { backgroundColor: theme.colors.chrome },
         headerTintColor: theme.colors.text,
         headerShadowVisible: false,
         contentStyle: { backgroundColor: theme.colors.background },

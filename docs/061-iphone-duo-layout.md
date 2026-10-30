@@ -140,9 +140,9 @@ iPhone 18 Pro（iOS 27.0 シミュレータ・SDK 58 のビルド）でも、学
 
 ### Phase 3：C ヘッダー・タブバー・帯をテーマの色に
 
-- [ ] 専用の色を作り、自前ヘッダー（`useLockedHeaderHeights` を使う画面・`ModalFormHeader`・`SettingsDetail`）・タブの標準ヘッダーとタブバー・`BandTabBar`・`HorizontalSafeAreaLayout` の帯を寄せる
-- [ ] ヘッダーの下・タブバーの上の線
-- [ ] デフォルト／各テーマ × ライト／ダークで見た目を確かめる（Duo の帯と本文が同じ色になるか）
+- [x] 専用の色を作り、自前ヘッダー（`useLockedHeaderHeights` を使う画面・`ModalFormHeader`・`SettingsDetail`）・タブの標準ヘッダーとタブバー・`BandTabBar`・`HorizontalSafeAreaLayout` の帯を寄せる
+- [x] ヘッダーの下・タブバーの上の線
+- [x] デフォルト／各テーマ × ライト／ダークで見た目を確かめる（Duo の帯と本文が同じ色になるか）→ OK（2026-10-31・実機）。あわせて学習画面のヘッダーもテーマの色に・カード編集の表/裏/メモのタブの帯もテーマの色（モード切替のボタンは白）にした
 
 ### Phase 4：A 帯にボタン
 

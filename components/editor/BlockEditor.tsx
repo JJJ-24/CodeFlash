@@ -1534,13 +1534,13 @@ export function BlockEditor({
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      {/* タブバー */}
+      {/* タブバー（ヘッダーと同じテーマの色・061 Phase 3。モード切替のボタンは白で浮かせる） */}
       <View
         style={[
           styles.tabBar,
           {
-            backgroundColor: theme.colors.surface,
-            borderBottomColor: theme.colors.inputBorder,
+            backgroundColor: theme.colors.chrome,
+            borderBottomColor: theme.colors.chromeBorder,
           },
         ]}
       >
@@ -1611,7 +1611,7 @@ export function BlockEditor({
                 style={[
                   styles.modeBtn,
                   {
-                    backgroundColor: theme.colors.background,
+                    backgroundColor: theme.colors.surface,
                     paddingHorizontal: rs(9, 32),
                   },
                   active && { backgroundColor: theme.colors.primary },
@@ -1885,7 +1885,7 @@ export function BlockEditor({
 const styles = StyleSheet.create({
   tabBar: {
     flexDirection: "row",
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 16,
     gap: 0,
   },

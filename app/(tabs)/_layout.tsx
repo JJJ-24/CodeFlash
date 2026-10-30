@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Platform, Text, type ColorValue } from 'react-native';
+import { Platform, StyleSheet, Text, type ColorValue } from 'react-native';
 
 import { useLockedHeaderHeights, useLockedTopInset } from '@/lib/useLockedTopInset';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
@@ -38,10 +38,12 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: true,
         headerStatusBarHeight: headerTopInset,
-        headerStyle: { backgroundColor: theme.colors.surface, height: headerHeights.total },
+        // ヘッダー・タブバーは本文の背景と同じ色＋本文との境目に細い線（061 Phase 3・lib/theme の chrome）。
+        // 線は背景にだけ付く（elements の Header が headerStyle の border を背景へ回す）ので中身の位置は動かない
+        headerStyle: { backgroundColor: theme.colors.chrome, height: headerHeights.total, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.chromeBorder },
         headerTintColor: theme.colors.text,
         headerShadowVisible: false,
-        tabBarStyle: { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border },
+        tabBarStyle: { backgroundColor: theme.colors.chrome, borderTopColor: theme.colors.chromeBorder },
         // iPhone の横向き（Duo を開いたとき）は既定だとラベルが横並びの細いバー（32pt）になり、縦向き（49pt）と高さが変わる。
         // iPad は縦横とも 49pt なので、iPhone も縦向きと同じ「アイコンの下にラベル」（49pt）に固定してそろえる。iPad は既定のまま
         ...(!(Platform as any).isPad && { tabBarLabelPosition: 'below-icon' as const }),

@@ -38,6 +38,7 @@ import { LinksSheet } from "@/components/study/LinksSheet";
 import { ShortcutsModal } from "@/components/study/ShortcutsModal";
 import { TagSheet } from "@/components/study/TagSheet";
 import { StudyTimer } from "@/components/study/StudyTimer";
+import { HeaderBottomLine } from '@/components/HeaderBottomLine';
 import { useCodeBlockSelection } from "@/hooks/useCodeBlockSelection";
 import { useSpeech } from "@/hooks/useSpeech";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
@@ -1186,9 +1187,13 @@ export default function StudySessionScreen() {
     { input: KeyCommand.keyInputEnter, handler: () => setShowShortcutsModal(false) },
   ], showShortcutsModal);
 
+  // ヘッダーは他の画面と同じテーマの色（061 Phase 3・lib/theme の chrome）。本文（素の背景＝カードを浮き立たせる）とは
+  // 違う色になるが、学習中・完了画面とも他の画面とそろえる（Duo の帯も同じ色）
+  const headerBackground = theme.colors.chrome;
   // iPhone 用インラインカスタムヘッダー（headerShown:false のため全状態で共通利用）
   const iPhoneHeader = !(Platform as any).isPad ? (
-    <View style={{ height: headerHeights.total, backgroundColor: theme.baseSurface, ...headerHeights.bleed }}>
+    <View style={{ height: headerHeights.total, backgroundColor: headerBackground, ...headerHeights.bleed }}>
+      <HeaderBottomLine />
       <View style={{
         position: 'absolute', ...headerHeights.row, bottom: 0, height: headerHeights.content,
         flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8,
@@ -1359,12 +1364,13 @@ export default function StudySessionScreen() {
           <View
             style={{
               height: headerHeights.total,
-              backgroundColor: theme.baseSurface,
+              backgroundColor: headerBackground,
               justifyContent: "flex-end",
               alignItems: "center",
               paddingBottom: 10,
             }}
           >
+            <HeaderBottomLine />
             <Text
               style={{ fontWeight: "600", fontSize: theme.fontSize.lg, color: theme.colors.text }}
               numberOfLines={1}
@@ -2214,9 +2220,10 @@ export default function StudySessionScreen() {
         <View
           style={{
             height: headerHeights.total,
-            backgroundColor: theme.baseSurface,
+            backgroundColor: headerBackground,
           }}
         >
+          <HeaderBottomLine />
           <View
             style={{
               position: "absolute",

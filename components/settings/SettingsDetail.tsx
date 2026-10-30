@@ -8,6 +8,7 @@ import { constants as KeyCommand } from 'react-native-key-command';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ShortcutsModal } from '@/components/study/ShortcutsModal';
+import { HeaderBottomLine } from '@/components/HeaderBottomLine';
 import { popEscDismiss } from '@/lib/escStack';
 import { deleteKeySpecs, useKeyCommands } from '@/lib/useKeyCommands';
 import { useHeaderHorizontal, useSimpleHeaderHeights } from '@/lib/useLockedTopInset';
@@ -156,7 +157,8 @@ export function SettingsDetail({ title, children, overlay, onBack, suspendKeys, 
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <Stack.Screen options={{ headerShown: false }} />
       {/* インラインカスタムヘッダー */}
-      <View style={{ height: headerHeights.total, backgroundColor: theme.colors.surface, ...headerHorizontal.bleed }}>
+      <View style={{ height: headerHeights.total, backgroundColor: theme.colors.chrome, ...headerHorizontal.bleed }}>
+        <HeaderBottomLine />
         <View style={{
           position: 'absolute', ...headerHorizontal.row, bottom: 0, height: headerHeights.content,
           flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8,

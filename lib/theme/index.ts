@@ -66,6 +66,12 @@ export interface AppColors {
   progressBg: string;
   codeBackground: string;
   memoBackground: string;
+  /** ヘッダー・下のタブバー・iPhone Duo の帯の背景（061 Phase 3）。常に本文の背景（`background`）と同じ色＝
+   *  カードテーマで隙間が色付けされればこれも同じ色になる（デフォルトも例外にしない）。白に戻したくなったら
+   *  `useTheme()` で `chrome` を決めている1か所を変える。⚠️ 各画面で `surface` を直接指定しない */
+  chrome: string;
+  /** ヘッダーの下・タブバーの上の細い線（本文との境目）。`components/HeaderBottomLine.tsx` */
+  chromeBorder: string;
 }
 
 export interface AppFontSize {
@@ -116,6 +122,8 @@ export const lightTheme: Omit<AppTheme, 'fontScale' | 'fontSize' | 'cardTheme' |
     progressBg: '#E0E0E0',
     codeBackground: '#2A2A2A',
     memoBackground: '#EFEFEF',
+    chrome: '#F5F5F5',
+    chromeBorder: '#E0E0E0',
   },
 };
 
@@ -140,6 +148,8 @@ export const darkTheme: Omit<AppTheme, 'fontScale' | 'fontSize' | 'cardTheme' | 
     progressBg: '#333333',
     codeBackground: '#2A2A2A',
     memoBackground: '#383838',
+    chrome: '#121212',
+    chromeBorder: '#2C2C2C',
   },
 };
 
@@ -361,8 +371,8 @@ export function useTheme(): AppTheme {
     isPro || FREE_CARD_THEMES.includes(cardThemePreference) ? cardThemePreference : 'default';
   const cardPalette = CARD_THEMES[base.dark ? 'dark' : 'light'][effectiveCardTheme];
   // カードテーマ選択時、画面背景（カード間の隙間）をテーマ色でほんのり色付けする。
-  // ヘッダー・タブバー・各カード面はすべて colors.surface を使うため無彩色のまま保たれ、
-  // 「白いカード／カラーの隙間」になる。default のときは従来の無彩色背景を維持する
+  // 各カード面は colors.surface を使うため無彩色のまま保たれ、「白いカード／カラーの隙間」になる。
+  // ヘッダー・タブバー・Duo の帯（colors.chrome）は隙間と同じ色にそろえる（061 Phase 3）。default のときは従来の無彩色背景を維持する
   // （default の cardPalette.background は surface と同色のため、隙間が消えてしまうのを防ぐ）。
   // **戻り値は必ずメモ化する**（毎回リテラルを返さない）。`useTheme()` はほぼ全コンポーネントが
   // 呼ぶため、参照が毎回変わると `useMemo(..., [theme])` と書いてある箇所がすべて空振りし、
@@ -379,9 +389,9 @@ export function useTheme(): AppTheme {
         : base.dark
           // ダーク＋非デフォルト：隙間（background）をテーマ色にし、カード面（surface）は
           // 素の濃い黒（デフォルトの background）に振り替えて、テーマ色の隙間にカードを沈ませる。
-          ? { ...base.colors, background: cardPalette.background, surface: base.colors.background }
+          ? { ...base.colors, background: cardPalette.background, chrome: cardPalette.background, surface: base.colors.background }
           // ライト：従来どおり隙間だけテーマ色付け（カードは白のまま）
-          : { ...base.colors, background: cardPalette.background };
+          : { ...base.colors, background: cardPalette.background, chrome: cardPalette.background };
     return {
       ...base,
       colors,

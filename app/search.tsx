@@ -40,6 +40,7 @@ import { InfoContent } from '@/components/InfoContent';
 import { localizeSections, ShortcutsModal } from '@/components/study/ShortcutsModal';
 import { CardStatsSheet } from '@/components/stats/CardStatsSheet';
 import { SwipeToDeleteRow } from '@/components/SwipeToDeleteRow';
+import { HeaderBottomLine } from '@/components/HeaderBottomLine';
 import { useDeckStore } from '@/store/decks';
 import { useTagStore } from '@/store/tags';
 import { useSettingsStore } from '@/store/settings';
@@ -529,7 +530,8 @@ export default function SearchScreen() {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Stack.Screen options={{ headerShown: false }} />
       {/* インラインカスタムヘッダー */}
-      <View style={{ height: headerHeights.total, backgroundColor: theme.colors.surface, ...headerHeights.bleed }}>
+      <View style={{ height: headerHeights.total, backgroundColor: theme.colors.chrome, ...headerHeights.bleed }}>
+        <HeaderBottomLine />
         <View style={{
           position: 'absolute', ...headerHeights.row, bottom: 0, height: headerHeights.content,
           flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8,

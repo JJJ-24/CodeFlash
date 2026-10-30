@@ -8,6 +8,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { InfoModal } from '@/components/InfoModal';
+import { HeaderBottomLine } from '@/components/HeaderBottomLine';
 import { useKeyCommands } from '@/lib/useKeyCommands';
 import { useHeaderHorizontal, useSimpleHeaderHeights } from '@/lib/useLockedTopInset';
 
@@ -50,7 +51,8 @@ export default function AboutScreen() {
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <Stack.Screen options={{ headerShown: false }} />
       {/* インラインカスタムヘッダー */}
-      <View style={{ height: headerHeights.total, backgroundColor: theme.colors.surface, ...headerHorizontal.bleed }}>
+      <View style={{ height: headerHeights.total, backgroundColor: theme.colors.chrome, ...headerHorizontal.bleed }}>
+        <HeaderBottomLine />
         <View style={{
           position: 'absolute', ...headerHorizontal.row, bottom: 0, height: headerHeights.content,
           flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8,

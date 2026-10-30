@@ -142,8 +142,23 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
 
   // カーソル追従（`CaretProbe`）：本文と、土台・初期化SQLの欄（同時に入力するのは1つなので位置は共用）
   const [caretEnd, setCaretEnd] = useState(block.content.length);
+  // ⚠️ 土台・初期化SQLの欄は表示用の部品をタップして入力欄へ入れ替え、プログラムでフォーカスする＝iOS はカーソルを**末尾**に置くが
+  //   onSelectionChange は来ない。フォーカスを得たら末尾に合わせる（0 のままだと1行目として測り、最後の行の下を見せるぶんが足されず
+  //   iOS の自動スクロールのぎりぎりで止まった＝1行上で止まって見えた）
   const [initCaretEnd, setInitCaretEnd] = useState(0);
   const codeAreaRef = useRef({ y: 0, h: 0 });
+  // 最後に測った本文のカーソルの行（本文の欄の上端から）。⚠️ 欄の位置・高さが変わったら測り直す＝編集に入った直後は
+  //   表示用の部品の古い寸法で「最後の行」を判定することになり、カーソルの行がキーボードに半分隠れた（2026-10-30）
+  const lastCodeProbeRef = useRef<{ t: number; b: number } | null>(null);
+  const emitCodeCaret = () => {
+    const p = lastCodeProbeRef.current;
+    if (!p || !onCaretMove) return;
+    const { y, h } = codeAreaRef.current;
+    // 最後の行にいるときは記号パレットの下まで見せる。カーソルの行から測る＝改行を連打しても
+    // 古い寸法に引っ張られない（入力欄の高さは改行の直後はまだ古い＝「最後の行」の判定はそれでも成り立つ側に倒れる）
+    const onLastLine = p.b >= h - CODE_INPUT_PADDING_V - 2;
+    onCaretMove(y + p.t, y + p.b + (onLastLine ? CODE_INPUT_PADDING_V + CODE_PALETTE_ALLOWANCE : 0));
+  };
   // 土台・初期化SQLの欄：セクションの位置（ブロックの上端から）と、セクションの中の入力欄の位置・寸法
   const sectionYRef = useRef<Partial<Record<CodeSubStop, number>>>({});
   const [initInputBox, setInitInputBox] = useState({ y: 0, w: 0, h: 0 });
@@ -263,9 +278,9 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
 
   const enterEditMode = useCallback(() => {
     setFocused(true);
-    const lastNewline = contentRef.current.lastIndexOf('\n');
-    const lastLineStart = lastNewline === -1 ? 0 : lastNewline + 1;
-    setSelectionToPos(lastLineStart);
+    // テキストブロック・土台の欄と同じく末尾へ。（かつては最終行の先頭に置いていた＝入力欄が折り返さず横に伸びていた頃、
+    // 末尾だと iOS が右へスクロールして行の頭が隠れたため。今は幅が固定で折り返すので要らない）
+    setSelectionToPos(contentRef.current.length);
     setTimeout(() => codeInputRef.current?.focus(), 50);
   }, [setSelectionToPos]);
 
@@ -511,6 +526,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
             style={styles.codeArea}
             onLayout={(e) => {
               codeAreaRef.current = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height };
+              if (focused) emitCodeCaret();
               onCodeAreaLayout?.(e.nativeEvent.layout.y, e.nativeEvent.layout.height);
             }}
           >
@@ -520,13 +536,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                 caretEnd={caretEnd}
                 style={[styles.codeInput, { fontSize: theme.fontSize.md, width: width - 32 }]}
                 paddingTop={CODE_INPUT_PADDING_V}
-                onCaret={(t, b) => {
-                  const { y, h } = codeAreaRef.current;
-                  // 最後の行にいるときは記号パレットの下まで見せる。カーソルの行から測る＝改行を連打しても
-                  // 古い寸法に引っ張られない（入力欄の高さは改行の直後はまだ古い＝「最後の行」の判定はそれでも成り立つ側に倒れる）
-                  const onLastLine = b >= h - CODE_INPUT_PADDING_V - 2;
-                  onCaretMove(y + t, y + b + (onLastLine ? CODE_INPUT_PADDING_V + CODE_PALETTE_ALLOWANCE : 0));
-                }}
+                onCaret={(t, b) => { lastCodeProbeRef.current = { t, b }; emitCodeCaret(); }}
               />
             ) : null}
             {/* alwaysBounceHorizontal={false}：収まっているコードの上で横ドラッグを掴まない
@@ -644,7 +654,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                       style={[styles.initSqlInput, { fontSize: theme.fontSize.sm, color: '#D4D4D4', backgroundColor: 'rgba(0,0,0,0.25)', borderColor: '#3A3A3A' }]}
                       value={block.sqlInit ?? ''}
                       onChangeText={(v) => onChange({ sqlInit: v })}
-                      onFocus={() => { setInitSqlFocused(true); onFocusInput?.('sqlInit'); }}
+                      onFocus={() => { setInitCaretEnd((block.sqlInit ?? '').length); setInitSqlFocused(true); onFocusInput?.('sqlInit'); }}
                       onBlur={() => { setInitSqlFocused(false); onEditBlur?.(); }}
                       multiline
                       scrollEnabled={false}
@@ -741,7 +751,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                       style={[styles.initSqlInput, { fontSize: theme.fontSize.sm, color: '#D4D4D4', backgroundColor: 'rgba(0,0,0,0.25)', borderColor: '#3A3A3A' }]}
                       value={block.htmlInit ?? ''}
                       onChangeText={(v) => onChange({ htmlInit: v })}
-                      onFocus={() => { setInitHtmlFocused(true); onFocusInput?.('htmlInit'); }}
+                      onFocus={() => { setInitCaretEnd((block.htmlInit ?? '').length); setInitHtmlFocused(true); onFocusInput?.('htmlInit'); }}
                       onBlur={() => { setInitHtmlFocused(false); onEditBlur?.(); }}
                       multiline
                       scrollEnabled={false}

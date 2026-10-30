@@ -101,6 +101,9 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
   const inputAreaYRef = useRef(0);
   const inputAreaHRef = useRef(0);
   const containerHRef = useRef(0);
+  // 最後に測ったカーソルの行（入力欄の上端から）。⚠️ 寸法が変わったら測り直す＝編集に入った直後は装飾パレットがまだ無い
+  //   古いブロックの高さで「最後の行の下」を求めることになり、パレットがキーボードに半分隠れた（2026-10-30）
+  const lastProbeRef = useRef<{ t: number; b: number } | null>(null);
 
   const handleSelectionChange = useCallback((e: { nativeEvent: { selection: Sel } }) => {
     selectionRef.current = e.nativeEvent.selection;
@@ -310,8 +313,22 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
     }),
   }), [highlightColors, isPreview, theme.fontSize.md, theme.fontSize.sm]);
 
+  const emitCaret = () => {
+    const p = lastProbeRef.current;
+    if (!p || !onCaretMove) return;
+    const top = inputAreaYRef.current + p.t;
+    const bottom = inputAreaYRef.current + p.b;
+    // 最後の行にいるときは、入力欄の下（装飾パレット・ブロックの下端）と次のブロックの頭まで見せる＝次に押す
+    // パレットと次のブロックとの境目が見えている（入力欄の高さは改行の直後はまだ古い＝それでも「最後の行」と判定される側に倒れる。
+    // 新しい寸法が届けば onLayout からもう一度呼ばれる）
+    const inputBottom = inputAreaYRef.current + inputAreaHRef.current;
+    const onLastLine = bottom >= inputBottom - INPUT_PADDING_V - 2;
+    const below = containerHRef.current - inputBottom;
+    onCaretMove(top, onLastLine && below >= 0 ? bottom + INPUT_PADDING_V + below + NEXT_BLOCK_PEEK : bottom);
+  };
+
   return (
-    <View onLayout={(e) => { containerHRef.current = e.nativeEvent.layout.height; }} style={[
+    <View onLayout={(e) => { containerHRef.current = e.nativeEvent.layout.height; if (focused) emitCaret(); }} style={[
       styles.container,
       isPreview
         // プレビューは枠線も背景も無いので overflow:hidden 不要。むしろ container の borderRadius:10 で
@@ -364,24 +381,14 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
           ) : null}
         </View>
       ) : (
-        <View style={styles.inputArea} onLayout={(e) => { inputAreaYRef.current = e.nativeEvent.layout.y; inputAreaHRef.current = e.nativeEvent.layout.height; }}>
+        <View style={styles.inputArea} onLayout={(e) => { inputAreaYRef.current = e.nativeEvent.layout.y; inputAreaHRef.current = e.nativeEvent.layout.height; if (focused) emitCaret(); }}>
           {focused && onCaretMove ? (
             <CaretProbe
               text={block.content}
               caretEnd={caretEnd}
               style={[styles.input, { fontSize: theme.fontSize.md, width: width - 32 }]}
               paddingTop={INPUT_PADDING_V}
-              onCaret={(t, b) => {
-                const top = inputAreaYRef.current + t;
-                const bottom = inputAreaYRef.current + b;
-                // 最後の行にいるときは、入力欄の下（装飾パレット・ブロックの下端）まで見せる＝次に押す
-                // パレットと次のブロックとの境目が見えている。入力欄の下の高さは改行しても変わらないので、
-                // 前回の寸法から求める（入力欄の高さは改行の直後はまだ古い＝それでも「最後の行」と判定される側に倒れる）。
-                const inputBottom = inputAreaYRef.current + inputAreaHRef.current;
-                const onLastLine = bottom >= inputBottom - INPUT_PADDING_V - 2;
-                const below = containerHRef.current - inputBottom;
-                onCaretMove(top, onLastLine && below >= 0 ? bottom + INPUT_PADDING_V + below : bottom);
-              }}
+              onCaret={(t, b) => { lastProbeRef.current = { t, b }; emitCaret(); }}
             />
           ) : null}
           {focused ? (
@@ -450,6 +457,8 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
 
 /** 入力欄の上下の余白（カーソル追従の計算でも使う） */
 const INPUT_PADDING_V = 12;
+/** 最後の行を入力中、ブロックの下に続けて見せるぶん（次のブロックのヘッダーの頭が見える。16 では Split View で境目あたりにしか見えなかった） */
+const NEXT_BLOCK_PEEK = 36;
 
 const styles = StyleSheet.create({
   container: {

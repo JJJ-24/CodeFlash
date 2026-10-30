@@ -246,6 +246,14 @@ export function BlockEditor({
     target = Math.max(0, target);
     if (Math.abs(target - current) >= 1) scrollRef.current?.scrollTo({ y: target, animated: true });
   };
+  // 入力中のカーソルの行（スクロールの中身から見た上端〜下端）。キーボードが出て見える高さが縮んだら、これでもう一度見せる。
+  // ⚠️ カーソルを測るのはタップの瞬間＝キーボードが出る前なので、測った時点では見えていてスクロールせず、
+  //   約 0.2 秒後にキーボードで縮んで隠れたまま iOS 任せになっていた（1行手前で止まる／全画面でも止まることがある）
+  const lastCaretRangeRef = useRef<{ key: string; top: number; bottom: number } | null>(null);
+  const scrollCaretIntoView = (key: string, top: number, bottom: number) => {
+    lastCaretRangeRef.current = { key, top, bottom };
+    scrollRangeIntoView(top, bottom, 24);
+  };
   const scrollPosRef = useRef<Record<Tab, number>>({
     front: 0,
     back: 0,
@@ -275,7 +283,7 @@ export function BlockEditor({
   // 編集中ブロックのキーを記録（keyboardWillShow 時のスクロール・ESC での編集解除に使用）。
   const setEditingBlockKey = (key: string | null) => {
     editingBlockKeyRef.current = key;
-    if (key === null) editingSubRef.current = null;
+    if (key === null) { editingSubRef.current = null; lastCaretRangeRef.current = null; }
   };
   // 058：編集中の入力欄が土台・初期化の欄ならその止まり先（Esc で青枠をそこへ戻す）
   const editingSubRef = useRef<CodeSubStop | null>(null);
@@ -1636,7 +1644,13 @@ export function BlockEditor({
         // いるとき説明は行と余白のあいだに入るので、余白ぶんはその場に現れる（自動スクロール不要）。
         contentContainerStyle={{ flexGrow: 1, paddingBottom: keyboardPadding + ARCHIVE_INFO_SLACK }}
         onLayout={(e) => {
+          const prevHeight = scrollViewHeightRef.current;
           scrollViewHeightRef.current = e.nativeEvent.layout.height;
+          // 編集中に見える高さが縮んだ（キーボードが出た）ら、最後に測ったカーソルの行をもう一度見せる（見えていれば動かない）
+          const caret = lastCaretRangeRef.current;
+          if (e.nativeEvent.layout.height < prevHeight - 1 && caret && caret.key === editingBlockKeyRef.current) {
+            scrollRangeIntoView(caret.top, caret.bottom, 24);
+          }
         }}
         onContentSizeChange={(_w, h) => { contentHeightRef.current = h; }}
         // "always": ブロックにフォーカス中（TextInput が first responder）にツールバー/補助パレットを
@@ -1711,7 +1725,7 @@ export function BlockEditor({
                   onCaretMove={(top, bottom) => {
                     // 入力中のカーソルの行が隠れたら、必要な分だけスクロールして見せる（見えていれば動かさない）
                     const pos = blockPositions.current[block._key];
-                    if (pos) scrollRangeIntoView(pos.y + top, pos.y + bottom, 24);
+                    if (pos) scrollCaretIntoView(block._key, pos.y + top, pos.y + bottom);
                   }}
                 />
               )}
@@ -1756,7 +1770,7 @@ export function BlockEditor({
                     // 入力中のカーソルの行が隠れたら必要な分だけスクロールする（TextBlockItem と同じ）。
                     // 最後の行での「下まで見せる」範囲は CodeBlockItem が bottom に含めて渡す
                     const pos = blockPositions.current[block._key];
-                    if (pos) scrollRangeIntoView(pos.y + top, pos.y + bottom, 24);
+                    if (pos) scrollCaretIntoView(block._key, pos.y + top, pos.y + bottom);
                   }}
                   onOutputLayout={(y) => { subLayoutsRef.current[`${block._key}:__out`] = { y, h: 0 }; }}
                   onFocusInput={(sub) => handleBlockTapFocus(block._key, sub)}

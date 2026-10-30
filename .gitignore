@@ -47,3 +47,6 @@ app-example
 
 # 開発メモ・戦略文書（リポジトリには含めない）
 memory/
+
+# 確認用に一時的に置く画面写真（コミットしない）
+docs/screenshot/

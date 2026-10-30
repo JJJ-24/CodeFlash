@@ -1,4 +1,4 @@
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -15,7 +15,6 @@ import DraggableFlatList, { RenderItemParams, ScaleDecorator } from 'react-nativ
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { constants as KeyCommand } from 'react-native-key-command';
 
-import { HEADER_BUTTON_HIT_SLOP, HeaderTapToTop } from '@/components/HeaderTapToTop';
 import { ArchivePill, useArchivePill } from '@/components/ArchivePill';
 import { CountBadge } from '@/components/CountBadge';
 import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal';
@@ -27,7 +26,6 @@ import { localizeSections, ShortcutsModal } from '@/components/study/ShortcutsMo
 import { resolveDeckIconColors } from '@/lib/deckIconColors';
 import { DRAG_LOCK_ACTIVATION_DISTANCE } from '@/lib/dragLock';
 import { archiveKeySpecs, deleteKeySpecs, useKeyCommands } from '@/lib/useKeyCommands';
-import { useLockedHeaderHeights } from '@/lib/useLockedTopInset';
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import { useTheme, MAX_FONT_MULTIPLIER, SHADOW, themedFrameBorder } from '@/lib/theme';
 import { useResponsiveSize } from '@/lib/useResponsiveSize';
@@ -40,7 +38,7 @@ import { usePendingFocusStore } from '@/store/pendingFocus';
 import { useSyncStore } from '@/store/sync';
 import { useSettingsStore, type DeckSortOrder } from '@/store/settings';
 import type { Deck } from '@/types';
-import { useStandardHeaderInset } from '@/hooks/useShortcutsHeader';
+import { useShortcutsHeader } from '@/hooks/useShortcutsHeader';
 
 // ショートカット一覧を6カテゴリー（表示/フォーカス・選択/移動/操作/文字装飾/その他）に分類。
 // 該当するカテゴリーだけを並べる（順序固定・同じキーは全画面で同じ分類）。
@@ -161,8 +159,6 @@ export default function HomeScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const theme = useTheme();
-  // 右上のキーボードのアイコンを、標準ヘッダーのタブ（学習/統計/設定）と同じ位置にそろえる
-  const headerInset = useStandardHeaderInset();
   const rs = useResponsiveSize();
   const bm = useBlockMetrics();
   const { decks, setDecks, removeDeck, reorderDecks, updateDeck } = useDeckStore();
@@ -238,10 +234,6 @@ export default function HomeScreen() {
     }, [])
   );
 
-  // React Navigation の標準ヘッダーと同じ算出（Dynamic Island 補正込み）＋縮まない inset。
-  // 詳細は lib/useLockedTopInset.ts の useLockedHeaderHeights を参照。
-  const headerHeights = useLockedHeaderHeights();
-
   async function handleDelete(id: string) {
     await deleteDeck(db, id);
     removeDeck(id);
@@ -294,6 +286,8 @@ export default function HomeScreen() {
     restorationEndTimeRef.current = 0; // 位置復元の窓が開いていると先頭へ戻す動きが引き戻される
     (listRef.current as any)?.scrollToOffset({ offset: 0, animated: true });
   };
+  // ヘッダーは他のタブと同じ標準ヘッダー（app/(tabs)/_layout.tsx）。左上に検索・右上にショートカット一覧
+  useShortcutsHeader(keyboardShortcutsEnabled, () => setShowShortcutsModal(true), scrollToTopFromHeader, () => router.push('/search'));
   const { archivePill, showArchivePill } = useArchivePill();
   // フォーカス effect（deps 空）から最新の一覧を参照するための ref
   const displayedDecksRef = useRef(displayedDecks);
@@ -541,25 +535,6 @@ export default function HomeScreen() {
 
   return (
     <GestureHandlerRootView style={[styles.container, { backgroundColor: theme.colors.background}]}>
-      <HeaderTapToTop onPress={scrollToTopFromHeader} style={{ height: headerHeights.total, backgroundColor: theme.colors.surface, ...headerHeights.bleed }}>
-        <View style={{ position: 'absolute', ...headerHeights.row, bottom: 0, height: headerHeights.content, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
-          <Pressable hitSlop={HEADER_BUTTON_HIT_SLOP} onPress={() => router.push('/search')} style={{ paddingHorizontal: 8 }}>
-            <Ionicons name="search-outline" size={theme.fontSize.xxl} color={theme.colors.primary} />
-          </Pressable>
-          <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
-            <Text style={{ fontSize: theme.fontSize.lg, fontWeight: '600', color: theme.colors.text }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
-              {t('tabs.home')}
-            </Text>
-          </View>
-          <View style={{ flex: 1 }} />
-          {keyboardShortcutsEnabled && (
-            // 標準ヘッダー（他のタブ）は幅 414pt 以上で左右に余白を足す＝その分だけ左へ寄せて右端のボタンの位置をそろえる
-            <Pressable hitSlop={HEADER_BUTTON_HIT_SLOP} onPress={() => setShowShortcutsModal(true)} style={{ paddingLeft: 8, paddingRight: 8 + headerInset }}>
-              <MaterialIcons name="keyboard" size={22} color={theme.colors.primary} />
-            </Pressable>
-          )}
-        </View>
-      </HeaderTapToTop>
       {/* 余白タップでフォーカス解除。Pressable を ScrollView/FlatList の祖先に置くと
           押せる要素のない場所からのドラッグでスクロールが始まらない（統計のフリーズの原因）ため、
           固定ヘッダー部とリスト内（フッター）に分けて配置する。 */}

@@ -9,7 +9,7 @@ import { useHeaderSides } from '@/lib/useLockedTopInset';
 /**
  * 標準ヘッダーが左右に足す余白（pt）。iOS で幅 414pt 以上（iPad・大きい iPhone）だと 5pt
  *（@react-navigation/elements の Header＝`IPAD_MINI_MEDIUM_WIDTH` 以上で `marginHorizontal: 5`）。
- * 自前ヘッダー（ホーム・検索）のボタンは、この分を足して標準ヘッダーのタブとボタンの位置をそろえる。
+ * 自前ヘッダー（検索）のボタンは、この分を足して標準ヘッダーのタブとボタンの位置をそろえる。
  */
 export function useStandardHeaderInset(): number {
   const { width } = useWindowDimensions();
@@ -17,17 +17,17 @@ export function useStandardHeaderInset(): number {
 }
 
 /**
- * 標準ヘッダー（学習/統計/設定タブ）の右端にショートカット一覧ボタンを出す。
+ * 標準ヘッダー（4タブ）の右端にショートカット一覧ボタンを出す。
  * `onHeaderTap` を渡すと、ヘッダーの何も無いところのタップで呼ぶ（一覧の先頭へ戻す用。
  * 詳細は components/HeaderTapToTop.tsx）。背景に敷くのでボタンのタップでは呼ばれない。
  * ⚠️ 標準ヘッダーはタイトル・ボタンの箱が背景の兄弟なので、タイトルの Text に当たったタップは背景へ
  * 届かない＝タブのタイトルは app/(tabs)/_layout.tsx で pointerEvents="none" にしてある。
- * `onSearch` を渡すと左端に検索ボタンを出す（ホームの自前ヘッダーの左上と同じ＝どのタブからも同じ場所で検索へ）。
+ * `onSearch` を渡すと左端に検索ボタンを出す（どのタブからも同じ場所で検索へ）。
  */
 export function useShortcutsHeader(enabled: boolean, onPress: () => void, onHeaderTap?: () => void, onSearch?: () => void) {
   const navigation = useNavigation();
   const theme = useTheme();
-  // 標準ヘッダーが足す余白（useStandardHeaderInset）はホームの自前ヘッダーに無いので、引いて検索ボタンをホームと同じ位置にする
+  // 標準ヘッダーが足す余白（useStandardHeaderInset）を引いて、検索ボタンを左端から 16 にそろえる（自前ヘッダーのボタンと同じ位置）
   const headerInset = useStandardHeaderInset();
   // 左右の余白＝自前ヘッダーの `useHeaderHorizontal` と同じ値（普段は 8・iPhone Duo は左の角と右の時刻・Wi-Fi を空ける）。
   // 標準ヘッダーも左右の safe area を自分で避けるので、safe area の内側から測った値をそのまま使える
@@ -49,7 +49,7 @@ export function useShortcutsHeader(enabled: boolean, onPress: () => void, onHead
         </Pressable>
       ) : undefined,
       headerRightContainerStyle: enabled ? { paddingRight: sides.right } : undefined,
-      // ホームと同じ見た目（外側 8＋ボタン 8＝左端から 16・アイコンは xxl）
+      // 外側 8＋ボタン 8＝左端から 16・アイコンは xxl
       headerLeft: hasSearch ? () => (
         <Pressable onPress={() => searchRef.current?.()} hitSlop={HEADER_BUTTON_HIT_SLOP} style={{ paddingHorizontal: 8 }}>
           <Ionicons name="search-outline" size={theme.fontSize.xxl} color={theme.colors.primary} />

@@ -20,13 +20,13 @@ export default function TabsLayout() {
   const theme = useTheme();
 
 
-  // 標準ヘッダー（学習/統計/設定）の上端を、ホームの自前ヘッダーと同じ値にそろえる。
+  // 標準ヘッダー（4タブ）の上端を、push 画面の自前ヘッダーと同じ値（useLockedTopInset）にそろえる。
   // 既定の insets.top のままだと、iPad のウィンドウ表示で赤黄青ボタンのぶん（useWindowControlsTopInset）を
-  // 足さないためホームだけ高くなり、タブを切り替えるたびにヘッダーの下端が跳ねる。
+  // 足さないため、タブから push した画面とでヘッダーの下端が食い違う。
   // 縮まない値なので、WKWebView の後始末でステータスバーが消えてもヘッダーが縮まない。
   const headerTopInset = useLockedTopInset();
-  // 高さもホームの自前ヘッダーと同じ計算にそろえる（標準ヘッダーは別経路の画面サイズで計算するので、
-  // iPhone Duo を開いた横向きでホームと食い違った＝lib/useLockedTopInset.ts の useLockedHeaderHeights）
+  // 高さも自前ヘッダーと同じ計算にそろえる（標準ヘッダーは別経路の画面サイズで計算するので、
+  // iPhone Duo を開いた横向きで自前ヘッダーと食い違った＝lib/useLockedTopInset.ts の useLockedHeaderHeights）
   const headerHeights = useLockedHeaderHeights();
 
   return (
@@ -53,7 +53,8 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: t('tabs.home'),
-          headerShown: false,
+          // ホームも 2026-10-31 に標準ヘッダーへ戻した（061 Phase 2。自前にしていた経緯は 8b447b8）
+          headerTitle: () => <Text pointerEvents="none" style={{ fontSize: theme.fontSize.lg, fontWeight: '600', color: theme.colors.text }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>{t('tabs.home')}</Text>,
           tabBarIcon: ({ color, size }) => (
             <TabIcon name="home-outline" color={color} size={size} />
           ),

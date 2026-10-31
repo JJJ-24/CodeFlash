@@ -96,6 +96,10 @@ const GRADES: { grade: Grade; labelKey: string; color: string }[] = [
 // 049: 読み上げ FAB（下段の ◀ と同じ 56 丸）と、下段との間隔。
 const SPEAK_FAB_SIZE = 56;
 const SPEAK_FAB_GAP = 8;
+/** 下段の中身の最低の高さ＝表面の ◀ ▶ の丸（`styles.navFab`）。評価ボタンもこの高さにそろえる */
+const BOTTOM_ROW_MIN_HEIGHT = 56;
+/** `styles.bottom` の上下の余白（paddingTop 8＋paddingBottom 32）。全画面の読み上げ FAB の位置の計算に使う */
+const BOTTOM_BAR_PADDING_V = 8 + 32;
 /**
  * 読み上げ FAB を出しているあいだ、カード面のスクロールに足す下端の余白。
  *
@@ -325,6 +329,14 @@ export default function StudySessionScreen() {
   // 読み上げ FAB は下段（表面＝前後送り列／裏面＝評価ボタン列）の**すぐ上**に浮かせる。
   // 下段の高さは表裏で違うので固定値だとズレる＝実測して追従させる。
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
+  // 下段の中身（表面＝◀・裏返す・▶／裏面＝評価の4ボタン）の高さを表裏でそろえる。そろえないと裏返すたびに
+  // 下段の高さが数 pt 変わり、カードの高さと読み上げ FAB の位置が動いた（iPhone は評価が約 50〜53pt＜◀ ▶ の 56pt、
+  // iPad は逆）。最低は ◀ ▶ の丸（56pt）、文字サイズで評価ボタン（や裏返すの行）がそれより高くなったら、
+  // 一度出た高いほうに両面をそろえる（高くなる方向にだけ動く）
+  const [bottomRowMinHeight, setBottomRowMinHeight] = useState(BOTTOM_ROW_MIN_HEIGHT);
+  const bumpBottomRow = useCallback((h: number) => {
+    setBottomRowMinHeight((prev) => (h > prev + 0.5 ? Math.ceil(h) : prev));
+  }, []);
   // iPhone Duo の縦の帯（閉じた状態・開いた横向き）があるときは、◀ ▶・読み上げを帯に置き、
   // 帯の上の定位置（Wi-Fi の下）に ＜ 戻る を出す（061 Phase 4＝push 画面と同じ）。本文には浮かせない
   const bandSide = useVerticalBand();
@@ -1892,7 +1904,10 @@ export default function StudySessionScreen() {
   );
 
   const gradeRow = (
-    <View style={styles.gradeRow}>
+    <View
+      style={[styles.gradeRow, { minHeight: bottomRowMinHeight }]}
+      onLayout={(e) => bumpBottomRow(e.nativeEvent.layout.height)}
+    >
       {GRADES.map(({ grade, labelKey, color }) => (
         <TouchableOpacity
           key={grade}
@@ -2247,12 +2262,13 @@ export default function StudySessionScreen() {
             </>
           )}
 
-          {/* 049: 読み上げ FAB。通常モードと同じ左下。前後送りが出ている面（表面／閲覧モード）は
-              その ◀（`insets.bottom + 16` の 56 丸）の真上、評価行が出ている面は実測値の真上に置く。 */}
+          {/* 049: 読み上げ FAB。通常モードと同じ左下。表裏で同じ位置に置く＝前後送りの面の ◀（`insets.bottom + 16` の
+              56 丸）の上端と、評価の面の評価行の上端（下段の余白＋表裏でそろえた行の高さ）の**高いほう**の真上。
+              面ごとに別の値を使うと裏返すたびに読み上げボタンが上下に動いた */}
           {canSpeak && !inBand &&
-            (!isFlipped || browseMode
-              ? renderSpeakFab(insets.bottom + 16 + SPEAK_FAB_SIZE + SPEAK_FAB_GAP)
-              : bottomBarHeight > 0 && renderSpeakFab(bottomBarHeight + SPEAK_FAB_GAP))}
+            renderSpeakFab(
+              Math.max(insets.bottom + 16 + SPEAK_FAB_SIZE, BOTTOM_BAR_PADDING_V + bottomRowMinHeight) + SPEAK_FAB_GAP,
+            )}
 
           {renderGoalPill(GOAL_PILL_TOP_FULLSCREEN)}
         </View>
@@ -2627,7 +2643,10 @@ export default function StudySessionScreen() {
         {/* ヒント or 自己評価ボタン（閲覧モードは評価が無いので常にヒント＋前後送り） */}
         <View style={styles.bottom} onLayout={(e) => setBottomBarHeight(e.nativeEvent.layout.height)}>
           {!isFlipped || browseMode ? (
-            <View style={styles.frontNavRow}>
+            <View
+              style={[styles.frontNavRow, { minHeight: bottomRowMinHeight }]}
+              onLayout={(e) => bumpBottomRow(e.nativeEvent.layout.height)}
+            >
               {/* 左: 前カードへ。先頭カードではセッションを抜けて戻る（配色を変えて区別）。帯があるときは帯へ（061 Phase 4） */}
               {!inBand && (
               <Pressable
@@ -2652,8 +2671,8 @@ export default function StudySessionScreen() {
                 style={[
                   styles.flipHint,
                   { flex: 1, backgroundColor: theme.cardTheme.background },
-                  // ◀ ▶（56pt）が抜けても行の高さを変えない＝開閉・回転でカードの大きさが動かないように
-                  inBand && { minHeight: 56 },
+                  // ◀ ▶ が抜けても行の高さいっぱいに広げる（行の高さは minHeight＝表裏・開閉・回転で変えない）
+                  inBand && { alignSelf: "stretch" },
                 ]}
                 onPress={() => setIsFlipped((v) => !v)}
               >
@@ -2933,6 +2952,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1.5,
     alignItems: "center",
+    // 行の高さ（表面の ◀ ▶ とそろえた minHeight）まで伸びるので、文字と点は上下中央に
+    justifyContent: "center",
   },
   gradeBtnDisabled: { opacity: 0.4 },
   gradeBtnText: { fontWeight: "700" },

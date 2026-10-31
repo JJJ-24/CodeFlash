@@ -100,6 +100,15 @@ export function useBandContent(node: ReactNode | null | undefined) {
   }, [band, setContent]);
 }
 
+/**
+ * 帯の中身を JSX で差し込む部品（`useBandContent` の部品版）。早期 return のある画面で、帯に出すものが
+ * 後から計算される値に依存するとき用（学習画面）。描画するものは無い。外れたら帯を空にする。
+ */
+export function BandContent({ children }: { children: ReactNode }) {
+  useBandContent(children);
+  return null;
+}
+
 function HorizontalSafeArea({ children }: { children: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();

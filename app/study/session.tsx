@@ -39,6 +39,8 @@ import { ShortcutsModal } from "@/components/study/ShortcutsModal";
 import { TagSheet } from "@/components/study/TagSheet";
 import { StudyTimer } from "@/components/study/StudyTimer";
 import { HeaderBottomLine } from '@/components/HeaderBottomLine';
+import { BandColumn } from '@/components/BandColumn';
+import { BAND_BUTTON_SIZE, BandContent, useVerticalBand } from '@/components/HorizontalSafeAreaLayout';
 import { useCodeBlockSelection } from "@/hooks/useCodeBlockSelection";
 import { useSpeech } from "@/hooks/useSpeech";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
@@ -323,6 +325,10 @@ export default function StudySessionScreen() {
   // 読み上げ FAB は下段（表面＝前後送り列／裏面＝評価ボタン列）の**すぐ上**に浮かせる。
   // 下段の高さは表裏で違うので固定値だとズレる＝実測して追従させる。
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
+  // iPhone Duo の縦の帯（閉じた状態・開いた横向き）があるときは、◀ ▶・読み上げを帯に置き、
+  // 帯の上の定位置（Wi-Fi の下）に ＜ 戻る を出す（061 Phase 4＝push 画面と同じ）。本文には浮かせない
+  const bandSide = useVerticalBand();
+  const inBand = bandSide != null;
   // 進捗の行の左端には全画面/リンク/目標のボタンが浮いている（`fullscreenBtnRow`）。セッションの種類の
   // ラベルをその右から始めるため、浮きボタンの行の幅を測る（リンク・目標の有無で幅が変わる）
   const [floatRowWidth, setFloatRowWidth] = useState(0);
@@ -1687,6 +1693,78 @@ export default function StudySessionScreen() {
     </Pressable>
   );
 
+  /** 061 Phase 4：帯の中身。上＝＜ 戻る（push 画面と同じ定位置）、下寄せ＝上から 読み上げ → ◀ → ▶
+   *  （▶ はいちばん押すので親指に近い一番下）。評価の4ボタンは横幅が要るので本文の下に残す。
+   *  **帯では裏面でも ◀ ▶ を出す**＝評価せずに送る/戻るは、キー（`,` `.`）・横スワイプでは元から裏面でもできた。
+   *  本文の下の段は評価の4ボタンで埋まり置き場所が無かっただけなので、場所のある帯では出す（2026-10-31）。
+   *  休憩中は本文の ◀ ▶・読み上げが覆いの下で押せないのに合わせて淡くして押せなくする（＜ はヘッダーと同じく押せる） */
+  const bandDisabled = onBreak;
+  const studyBand = inBand ? (
+    <BandContent>
+      <BandColumn
+        top={(
+          <Pressable
+            style={[styles.bandBtn, { backgroundColor: theme.colors.primary }]}
+            onPress={() => safeBack()}
+            hitSlop={6}
+          >
+            <Ionicons name="chevron-back" size={24} color="#FFF" />
+          </Pressable>
+        )}
+      >
+        {canSpeak && (
+          <Pressable
+            style={[
+              styles.bandBtn,
+              styles.bandBtnOutline,
+              {
+                backgroundColor: speech.speaking ? theme.colors.primary + '20' : theme.cardTheme.background,
+                borderColor: theme.cardTheme.border,
+              },
+              bandDisabled && styles.bandBtnDisabled,
+            ]}
+            onPress={() => speech.toggle(speechText)}
+            disabled={bandDisabled}
+            hitSlop={6}
+            accessibilityLabel={t("study.speak")}
+          >
+            <Ionicons name={speech.speaking ? "stop" : "volume-high"} size={22} color={theme.colors.primary} />
+          </Pressable>
+        )}
+        <Pressable
+          style={[styles.bandBtn, styles.bandBtnOutline, { backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border }, bandDisabled && styles.bandBtnDisabled]}
+          onPressIn={() => {
+            pressNavigatedRef.current = false;
+            if (curIdxRef.current > 0) startHold("prev");
+          }}
+          onPressOut={stopHold}
+          onPress={() => { if (curIdxRef.current === 0 && !pressNavigatedRef.current) safeBack(); }}
+          disabled={bandDisabled}
+          hitSlop={6}
+        >
+          <Ionicons
+            name="chevron-back"
+            size={22}
+            color={currentIndex === 0 ? theme.colors.primary : theme.colors.textTertiary}
+          />
+        </Pressable>
+        <Pressable
+          style={[styles.bandBtn, styles.bandBtnOutline, { backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border }, bandDisabled && styles.bandBtnDisabled]}
+          onPressIn={() => startHold("next")}
+          onPressOut={stopHold}
+          disabled={bandDisabled}
+          hitSlop={6}
+        >
+          <Ionicons
+            name="chevron-forward"
+            size={22}
+            color={currentIndex >= result.totalCards - 1 ? theme.colors.primary : theme.colors.textTertiary}
+          />
+        </Pressable>
+      </BandColumn>
+    </BandContent>
+  ) : null;
+
   const hasMemo = currentCard.memoContent.some(
     (b: Block) =>
       (b.type !== "image" && "content" in b && b.content.trim() !== "") ||
@@ -1893,6 +1971,7 @@ export default function StudySessionScreen() {
   if (isFullscreen) {
     return (
       <>
+        {studyBand}
         <Stack.Screen
           options={{
             title: t("study.title"),
@@ -2135,7 +2214,7 @@ export default function StudySessionScreen() {
 
           {/* 表面のみ：下部左右隅にフローティングの前後送りボタン（通常モードと同形状・配色）。
               閲覧モードは評価が無いので裏面でも前後送りを出したままにする。 */}
-          {(!isFlipped || browseMode) && (
+          {(!isFlipped || browseMode) && !inBand && (
             <>
               <Pressable
                 style={[styles.navFab, styles.navFabFloating, { left: 20, bottom: insets.bottom + 16, backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border }]}
@@ -2170,7 +2249,7 @@ export default function StudySessionScreen() {
 
           {/* 049: 読み上げ FAB。通常モードと同じ左下。前後送りが出ている面（表面／閲覧モード）は
               その ◀（`insets.bottom + 16` の 56 丸）の真上、評価行が出ている面は実測値の真上に置く。 */}
-          {canSpeak &&
+          {canSpeak && !inBand &&
             (!isFlipped || browseMode
               ? renderSpeakFab(insets.bottom + 16 + SPEAK_FAB_SIZE + SPEAK_FAB_GAP)
               : bottomBarHeight > 0 && renderSpeakFab(bottomBarHeight + SPEAK_FAB_GAP))}
@@ -2216,6 +2295,7 @@ export default function StudySessionScreen() {
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
+      {studyBand}
       {(Platform as any).isPad ? (
         <View
           style={{
@@ -2542,13 +2622,14 @@ export default function StudySessionScreen() {
         )}
 
         {/* 049: 読み上げ FAB。下段の真上・左端に浮かせる（表面は ◀ の真上に縦に並ぶ） */}
-        {canSpeak && bottomBarHeight > 0 && renderSpeakFab(bottomBarHeight + SPEAK_FAB_GAP)}
+        {canSpeak && !inBand && bottomBarHeight > 0 && renderSpeakFab(bottomBarHeight + SPEAK_FAB_GAP)}
 
         {/* ヒント or 自己評価ボタン（閲覧モードは評価が無いので常にヒント＋前後送り） */}
         <View style={styles.bottom} onLayout={(e) => setBottomBarHeight(e.nativeEvent.layout.height)}>
           {!isFlipped || browseMode ? (
             <View style={styles.frontNavRow}>
-              {/* 左: 前カードへ。先頭カードではセッションを抜けて戻る（配色を変えて区別） */}
+              {/* 左: 前カードへ。先頭カードではセッションを抜けて戻る（配色を変えて区別）。帯があるときは帯へ（061 Phase 4） */}
+              {!inBand && (
               <Pressable
                 style={[styles.navFab, { backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border }]}
                 onPressIn={() => {
@@ -2565,11 +2646,14 @@ export default function StudySessionScreen() {
                   color={currentIndex === 0 ? theme.colors.primary : theme.colors.textTertiary}
                 />
               </Pressable>
+              )}
 
               <Pressable
                 style={[
                   styles.flipHint,
                   { flex: 1, backgroundColor: theme.cardTheme.background },
+                  // ◀ ▶（56pt）が抜けても行の高さを変えない＝開閉・回転でカードの大きさが動かないように
+                  inBand && { minHeight: 56 },
                 ]}
                 onPress={() => setIsFlipped((v) => !v)}
               >
@@ -2587,6 +2671,7 @@ export default function StudySessionScreen() {
               </Pressable>
 
               {/* 右: 次カードへ。最後のカードでは完了画面へ（配色を変えて区別） */}
+              {!inBand && (
               <Pressable
                 style={[styles.navFab, { backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border }]}
                 onPressIn={() => startHold("next")}
@@ -2599,6 +2684,7 @@ export default function StudySessionScreen() {
                   color={currentIndex >= result.totalCards - 1 ? theme.colors.primary : theme.colors.textTertiary}
                 />
               </Pressable>
+              )}
             </View>
           ) : (
             gradeRow
@@ -2800,6 +2886,17 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
+  // 061 Phase 4：Duo の帯に置くボタン（帯のほかの画面と同じ 48pt の丸）
+  bandBtn: {
+    width: BAND_BUTTON_SIZE,
+    height: BAND_BUTTON_SIZE,
+    borderRadius: BAND_BUTTON_SIZE / 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // ◀ ▶・読み上げは本文の丸と同じ控えめな配色（細い枠＋カードの色）
+  bandBtnOutline: { borderWidth: StyleSheet.hairlineWidth },
+  bandBtnDisabled: { opacity: 0.4 },
   // 全画面モードの表面で下部左右隅に重ねるフローティング配置
   navFabFloating: {
     position: "absolute",

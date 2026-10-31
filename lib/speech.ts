@@ -631,18 +631,38 @@ function speakQueued(
   Speech.stop();
   speechActive = true;
   const gen = ++speechGen;
-  const onDone = () => { if (gen === speechGen) markSpeechIdle(); onDoneCb?.(); };
-  const onStopped = () => { if (gen === speechGen) markSpeechIdle(); onStoppedCb?.(); };
+  // 声が見つからず読み直したら、この世代の完了・停止の通知は呼び出し側へ渡さない
+  // （読み直しの `Speech.stop()` で積んであった発話の停止通知が来るが、読み上げは続いている）
+  let rerouted = false;
+  const onDone = () => { if (gen === speechGen) markSpeechIdle(); if (!rerouted) onDoneCb?.(); };
+  const onStopped = () => { if (gen === speechGen) markSpeechIdle(); if (!rerouted) onStoppedCb?.(); };
+  /**
+   * ⚠️ 端末に無い identifier だとネイティブの speak が失敗する（別端末から同期した設定など。
+   * 一覧〈`getAvailableVoiceIds`〉に載っている声でも、iOS が identifier から引けないことが実機であった＝
+   * `com.apple.voice.super-compact.ko-KR.Yuna`・表裏の連続切り替え中・2026-10-31）。
+   * 失敗はネイティブの Promise で届く＝**try/catch では捕まらない**（以前は catch で声なしに読み直すつもりが
+   * 素通りし、その区間が無音のまま開発ビルドでは赤いエラーになっていた）。expo-speech にパッチを当てて
+   * Promise を返させ（`patches/expo-speech+*.patch`）、失敗したらその声を外して**この読み上げを最初から**
+   * 読み直す＝**黙って無音になるのが一番まずい**ため。区間ごとに後から差し込むと順番が入れ替わる（失敗は非同期で届く）。
+   * 外すのはこの1回だけ（一時的に引けないこともあるので、設定や次の読み上げには残さない）。
+   */
+  const onVoiceFailed = (voice: string) => {
+    if (gen !== speechGen || rerouted) return;
+    rerouted = true;
+    speakQueued(
+      items.map((it) => (it.voice === voice ? { ...it, voice: undefined } : it)),
+      rate,
+      onDoneCb,
+      onStoppedCb,
+    );
+  };
   const say = (item: { text: string; language: string; voice?: string }, extra: Partial<Speech.SpeechOptions>) => {
     const base = { language: item.language, rate, ...extra };
     if (!item.voice) { Speech.speak(item.text, base); return; }
-    try {
-      Speech.speak(item.text, { ...base, voice: item.voice });
-    } catch {
-      // ⚠️ 端末に無い identifier だと expo-speech が投げる（別端末から同期した設定など）。
-      // 声を諦めて言語だけで読み直す＝**黙って無音になるのが一番まずい**ため。
-      Speech.speak(item.text, base);
-    }
+    const voice = item.voice;
+    // パッチで Promise が返る（パッチが外れていれば undefined＝従来どおり）
+    const result = Speech.speak(item.text, { ...base, voice }) as unknown as Promise<void> | undefined;
+    result?.catch?.(() => onVoiceFailed(voice));
   };
   // 本文の先頭1文字を同じ言語・声・音量 0 で読む＝声の読み込みと出力の起動を本文の前に済ませる
   // （`WARMUP_VOLUME` 参照）。完了の通知は付けない（本文の最後の区間が担う）。

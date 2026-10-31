@@ -1,0 +1,28 @@
+diff --git a/node_modules/expo-speech/build/Speech.js b/node_modules/expo-speech/build/Speech.js
+index a6e2c5b..3f4a527 100644
+--- a/node_modules/expo-speech/build/Speech.js
++++ b/node_modules/expo-speech/build/Speech.js
+@@ -72,7 +72,8 @@ function _registerListenersIfNeeded() {
+     const id = _makeCallbackId();
+     _CALLBACKS[id] = options;
+     _registerListenersIfNeeded();
+-    ExponentSpeech.speak(String(id), text, options);
++    // CodeFlash パッチ：ネイティブの Promise を返す（声が見つからない等の失敗を呼び出し側で受け取るため）
++    return ExponentSpeech.speak(String(id), text, options);
+ }
+ // @needsAudit
+ /**
+diff --git a/node_modules/expo-speech/src/Speech.ts b/node_modules/expo-speech/src/Speech.ts
+index abefccd..a391124 100644
+--- a/node_modules/expo-speech/src/Speech.ts
++++ b/node_modules/expo-speech/src/Speech.ts
+@@ -106,7 +106,8 @@ export function speak(text: string, options: SpeechOptions = {}) {
+   const id = _makeCallbackId();
+   _CALLBACKS[id] = options;
+   _registerListenersIfNeeded();
+-  ExponentSpeech.speak(String(id), text, options);
++  // CodeFlash パッチ：ネイティブの Promise を返す（声が見つからない等の失敗を呼び出し側で受け取るため）
++  return ExponentSpeech.speak(String(id), text, options);
+ }
+ 
+ // @needsAudit

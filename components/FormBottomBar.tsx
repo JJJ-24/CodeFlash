@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useBandContent, useVerticalBand } from '@/components/HorizontalSafeAreaLayout';
 import { useTheme } from '@/lib/theme';
 
 interface Props {
@@ -25,8 +26,51 @@ interface Props {
  *
  * 閉じるは他画面の左下フローティング「＜」（56pt の青い丸・left 20）と同じ形・ほぼ同じ位置に置く
  * ＝「左下の丸で抜ける」慣れがそのまま通じ、左下に削除（赤）が来て誤タップされるのも防ぐ。
+ *
+ * iPhone Duo の閉じた状態・開いた横向き（縦の帯がある）では、本文の下には描かず、同じボタンを丸にして
+ * 帯の下寄せに縦に並べる（061 Phase 4・Safari の閉じた状態と同じ。上から 閉じる → 削除 → 複製 → 保存＝横並びと同じ順）。
+ * 画面キーボードが出ると帯の下のボタンは隠れるが、横並びのバーも同じくキーボードの下になる（ヘッダーの × ✓ は見えている）。
  */
-export function FormBottomBar({ onClose, onSave, saveDisabled, onDelete, onDuplicate, duplicateDisabled, horizontalPadding = 20 }: Props) {
+export function FormBottomBar(props: Props) {
+  const band = useVerticalBand();
+  useBandContent(band ? <FormBandButtons {...props} /> : null);
+  if (band) return null;
+  return <FormBottomBarRow {...props} />;
+}
+
+function FormBandButtons({ onClose, onSave, saveDisabled, onDelete, onDuplicate, duplicateDisabled }: Props) {
+  const theme = useTheme();
+  return (
+    <View style={styles.bandColumn}>
+      <TouchableOpacity style={[styles.bandBtn, { backgroundColor: theme.colors.primary }]} onPress={onClose} hitSlop={6}>
+        <Ionicons name="close" size={28} color="#FFF" />
+      </TouchableOpacity>
+      {onDelete && (
+        <TouchableOpacity style={[styles.bandBtn, { backgroundColor: theme.colors.danger }]} onPress={onDelete}>
+          <Ionicons name="trash-outline" size={26} color="#FFF" />
+        </TouchableOpacity>
+      )}
+      {onDuplicate && (
+        <TouchableOpacity
+          style={[styles.bandBtn, styles.actionBtnOutline, { borderColor: theme.colors.primary, backgroundColor: theme.colors.surface }, duplicateDisabled && styles.actionBtnDisabled]}
+          onPress={onDuplicate}
+          disabled={duplicateDisabled}
+        >
+          <Ionicons name="copy-outline" size={26} color={duplicateDisabled ? theme.colors.textTertiary : theme.colors.primary} />
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity
+        style={[styles.bandBtn, { backgroundColor: theme.colors.primary }, saveDisabled && styles.actionBtnDisabled]}
+        onPress={onSave}
+        disabled={saveDisabled}
+      >
+        <Ionicons name="checkmark-sharp" size={26} color="#FFF" />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function FormBottomBarRow({ onClose, onSave, saveDisabled, onDelete, onDuplicate, duplicateDisabled, horizontalPadding = 20 }: Props) {
   const theme = useTheme();
   const { bottom: bottomInset } = useSafeAreaInsets();
   return (
@@ -81,5 +125,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   actionBtnOutline: { borderWidth: 1.5 },
+  bandColumn: { gap: 12, alignItems: 'center' },
+  // 帯（約 84pt）に収まる丸。閉じるの丸（56pt）と同じ大きさにそろえる
+  bandBtn: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   actionBtnDisabled: { opacity: 0.5 },
 });

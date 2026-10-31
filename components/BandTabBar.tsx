@@ -1,13 +1,12 @@
 import { BottomTabBar, type BottomTabBarProps } from 'expo-router/js-tabs';
 import type { ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BAND_BOTTOM_GAP, verticalBandOf } from '@/components/HorizontalSafeAreaLayout';
 import { useTheme } from '@/lib/theme';
 
 /** 帯の中のボタン1つの大きさ（Safari の閉じた状態のボタンと同じ約 48pt） */
 const BUTTON_SIZE = 48;
-/** カプセルの下端と画面の下端のあいだ（Safari の＋・タブ一覧のカプセルと同じ約 32pt） */
-const BOTTOM_GAP = 32;
 const ICON_SIZE = 24;
 
 /**
@@ -40,10 +39,9 @@ export function renderTabBar(props: BottomTabBarProps): ReactNode {
 }
 
 function AdaptiveTabBar(props: BottomTabBarProps) {
-  const { left, right } = props.insets;
-  const side = (Platform as any).isPad ? null : right > 0 ? 'right' : left > 0 ? 'left' : null;
-  if (!side) return <BottomTabBar {...props} />;
-  return <BandTabBar {...props} side={side} bandWidth={side === 'right' ? right : left} />;
+  const band = verticalBandOf(props.insets);
+  if (!band) return <BottomTabBar {...props} />;
+  return <BandTabBar {...props} side={band.side} bandWidth={band.width} />;
 }
 
 function BandTabBar({ state, descriptors, emitter, navigateToTab, insets, side, bandWidth }: BottomTabBarProps & { side: 'left' | 'right'; bandWidth: number }) {
@@ -52,7 +50,7 @@ function BandTabBar({ state, descriptors, emitter, navigateToTab, insets, side, 
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.band, { width: bandWidth, [side]: 0, paddingBottom: Math.max(insets.bottom, BOTTOM_GAP) }]}
+      style={[styles.band, { width: bandWidth, [side]: 0, paddingBottom: Math.max(insets.bottom, BAND_BOTTOM_GAP) }]}
     >
       <View role="tablist" style={[styles.capsule, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
         {routes.map((route, index) => {

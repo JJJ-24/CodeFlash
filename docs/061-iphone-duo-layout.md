@@ -146,7 +146,7 @@ iPhone 18 Pro（iOS 27.0 シミュレータ・SDK 58 のビルド）でも、学
 
 ### Phase 4：A 帯にボタン
 
-- [ ] 入力系の6画面（`FormBottomBar`）
+- [x] 入力系の6画面（`FormBottomBar`）→ 2026-10-31。帯の差し込み口（`HorizontalSafeAreaLayout` の `useBandContent`／`useVerticalBand`）を作り、帯があるときは同じボタンを丸にして帯の下寄せに縦に並べる（上から 閉じる → 削除 → 複製 → 保存）。あわせて**全画面モーダルの中で safe area が 0 になる・追従しない**不具合を修正（後ろの画面の `SafeAreaProvider` がウィンドウから外れるため＝Duo で開いた直後に帯を避けずヘッダーの ✓ が時刻・Wi-Fi に潜っていた。`fullScreenModal` だけ自前の `SafeAreaProvider` で包む）。Duo シミュレータ・iPhone/iPad 実機で OK
 - [ ] push 画面（「＜」「＋」）
 - [ ] 学習画面（◀ ▶・読み上げ。全画面モードも）
 - [ ] シート・ダイアログが帯に重ならないか確かめる

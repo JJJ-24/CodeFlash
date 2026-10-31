@@ -2,12 +2,19 @@ import { BottomTabBar, type BottomTabBarProps } from 'expo-router/js-tabs';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { BAND_BOTTOM_GAP, verticalBandOf } from '@/components/HorizontalSafeAreaLayout';
+import { BAND_BOTTOM_GAP, BAND_BUTTON_SIZE, bandEdgePadding, verticalBandOf } from '@/components/HorizontalSafeAreaLayout';
 import { useTheme } from '@/lib/theme';
 
-/** 帯の中のボタン1つの大きさ（Safari の閉じた状態のボタンと同じ約 48pt） */
-const BUTTON_SIZE = 48;
+const CAPSULE_PADDING = 4;
+/** カプセルの幅を帯のほかの丸いボタン（48pt＝Safari と同じ）にそろえ、タブのボタンはその内側 */
+const BUTTON_SIZE = BAND_BUTTON_SIZE - CAPSULE_PADDING * 2;
 const ICON_SIZE = 24;
+const CAPSULE_GAP = 8;  // 4 では Safari（ボタン1つあたり約 51pt）より詰まって見えた（2026-10-31）
+
+/** 帯のタブのカプセルの高さ（画面の部品をその上に積むため＝`TabBandColumn`） */
+export function bandTabCapsuleHeight(tabCount: number): number {
+  return tabCount * BUTTON_SIZE + (tabCount - 1) * CAPSULE_GAP + CAPSULE_PADDING * 2 + StyleSheet.hairlineWidth * 2;
+}
 
 /**
  * タブバー（`Tabs` の `tabBar`）。iPhone Duo の閉じた状態と開いた横向きでは、右の帯（safe area の外）の中に
@@ -50,7 +57,7 @@ function BandTabBar({ state, descriptors, emitter, navigateToTab, insets, side, 
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.band, { width: bandWidth, [side]: 0, paddingBottom: Math.max(insets.bottom, BAND_BOTTOM_GAP) }]}
+      style={[styles.band, { width: bandWidth, [side]: 0, paddingBottom: Math.max(insets.bottom, BAND_BOTTOM_GAP) }, bandEdgePadding(side)]}
     >
       <View role="tablist" style={[styles.capsule, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
         {routes.map((route, index) => {
@@ -91,10 +98,10 @@ const styles = StyleSheet.create({
   // 画面の上に重ねる（本文は帯の手前で止まっているので何も隠さない）。帯の外のタッチは下へ通す
   band: { position: 'absolute', top: 0, bottom: 0, alignItems: 'center', justifyContent: 'flex-end' },
   capsule: {
-    width: BUTTON_SIZE + 8,
-    padding: 4,
-    gap: 4,
-    borderRadius: (BUTTON_SIZE + 8) / 2,
+    width: BUTTON_SIZE + CAPSULE_PADDING * 2,
+    padding: CAPSULE_PADDING,
+    gap: CAPSULE_GAP,
+    borderRadius: (BUTTON_SIZE + CAPSULE_PADDING * 2) / 2,
     borderWidth: StyleSheet.hairlineWidth,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },

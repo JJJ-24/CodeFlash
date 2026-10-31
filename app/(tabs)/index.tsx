@@ -287,7 +287,11 @@ export default function HomeScreen() {
     (listRef.current as any)?.scrollToOffset({ offset: 0, animated: true });
   };
   // ヘッダーは他のタブと同じ標準ヘッダー（app/(tabs)/_layout.tsx）。左上に検索・右上にショートカット一覧
-  useShortcutsHeader(keyboardShortcutsEnabled, () => setShowShortcutsModal(true), scrollToTopFromHeader, () => router.push('/search'));
+  // iPhone Duo の縦の帯があるときは、タグ管理・＋を帯のタブの上に積み、本文には浮かせない（061 Phase 4）
+  const fabsInBand = useShortcutsHeader(keyboardShortcutsEnabled, () => setShowShortcutsModal(true), scrollToTopFromHeader, () => router.push('/search'), [
+    { icon: 'pricetags-outline', onPress: () => router.push('/tags'), label: t('tag.title') },
+    { icon: 'add', onPress: () => router.push({ pathname: '/deck/new' }), filled: true },
+  ]);
   const { archivePill, showArchivePill } = useArchivePill();
   // フォーカス effect（deps 空）から最新の一覧を参照するための ref
   const displayedDecksRef = useRef(displayedDecks);
@@ -646,6 +650,7 @@ export default function HomeScreen() {
           />
         ))}
         </View>
+        {!fabsInBand && (<>
         <TouchableOpacity
           style={[styles.fabLeft, { backgroundColor: theme.colors.surface }]}
           onPress={() => router.push('/tags')}
@@ -660,6 +665,7 @@ export default function HomeScreen() {
         >
           <Ionicons name="add" size={30} color="#FFF" />
         </TouchableOpacity>
+        </>)}
       </View>
       <InfoModal
         visible={showDeckListInfo}

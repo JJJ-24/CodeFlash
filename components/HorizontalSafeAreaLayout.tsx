@@ -50,6 +50,21 @@ function ModalSafeAreaProvider({ children }: { children: ReactNode }) {
 /** 帯の下端と画面の下端のあいだ（Safari の閉じた状態のカプセルと同じ約 32pt）。`BandTabBar` と共通 */
 export const BAND_BOTTOM_GAP = 32;
 
+/** 帯の中の丸いボタンの大きさ（Safari の閉じた状態の帯のボタンと同じ 48pt） */
+export const BAND_BUTTON_SIZE = 48;
+
+/**
+ * 帯の中身を、帯の中央より本文の側へ寄せる量（pt）。iOS は時刻・Wi-Fi を帯の中央より約 6pt 本文の側に描き、
+ * Safari も帯のボタンをその線にそろえている（閉じた状態の画面写真で、帯の中央 424pt・時刻/Wi-Fi/ボタンの中心 約 418pt）。
+ * 中央のままだとボタンだけ時刻・Wi-Fi より右に見えた（2026-10-31）
+ */
+const BAND_INWARD_SHIFT = 6;
+
+/** 帯の入れ物の左右の余白＝画面の端の側に `BAND_INWARD_SHIFT` の2倍を足して、中身の中心を本文の側へずらす。`BandTabBar` と共通 */
+export function bandEdgePadding(side: 'left' | 'right') {
+  return side === 'right' ? { paddingRight: BAND_INWARD_SHIFT * 2 } : { paddingLeft: BAND_INWARD_SHIFT * 2 };
+}
+
 export type VerticalBand = { side: 'left' | 'right'; width: number };
 
 /** 縦の帯（iPhone Duo の閉じた状態・開いた横向き）。iPad ではなく、左右どちらかに safe area があるとき */
@@ -70,12 +85,13 @@ export function useVerticalBand(): VerticalBand | null {
 
 /**
  * 帯の中に `node` を描く（帯が無いときは何もしない＝呼び出し側は本文に自分で描く）。
- * 1画面で1つだけ（後から呼んだものが勝つ）。`node` は毎回作り直してよい（帯の側だけが描き直される）
+ * 1画面で1つだけ（後から呼んだものが勝つ）。`node` は毎回作り直してよい（帯の側だけが描き直される）。
+ * `undefined` は「書かない」＝同じ画面の別の部品（例：選択モードの `BandSelectionBar`）に帯を譲る
  */
-export function useBandContent(node: ReactNode | null) {
+export function useBandContent(node: ReactNode | null | undefined) {
   const { band, setContent } = useContext(BandSlotContext);
   useLayoutEffect(() => {
-    if (!band) return;
+    if (!band || node === undefined) return;
     setContent(node);
   });
   useLayoutEffect(() => {
@@ -100,7 +116,7 @@ function HorizontalSafeArea({ children }: { children: ReactNode }) {
         {band && content != null && (
           <View
             pointerEvents="box-none"
-            style={[styles.band, { width: band.width, [band.side]: 0, paddingBottom: Math.max(insets.bottom, BAND_BOTTOM_GAP) }]}
+            style={[styles.band, { width: band.width, [band.side]: 0, paddingBottom: Math.max(insets.bottom, BAND_BOTTOM_GAP) }, bandEdgePadding(band.side)]}
           >
             {content}
           </View>

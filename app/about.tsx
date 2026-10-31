@@ -23,7 +23,7 @@ export default function AboutScreen() {
   const insets = useSafeAreaInsets();
   const headerHeights = useSimpleHeaderHeights();
   // iPhone Duo の縦の帯があるときは「＜」を帯に並べ、本文の上には浮かせない（061 Phase 4）
-  const fabsInBand = useBandFabs({ visible: true, onBack: () => router.back() });
+  const fabsInBand = useBandFabs({ onBack: () => router.back() });
   const headerHorizontal = useHeaderHorizontal();
 
   const [errorVisible, setErrorVisible] = useState(false);

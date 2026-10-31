@@ -205,7 +205,7 @@ export default function SearchScreen() {
   // 標準ヘッダーと同じ高さ算出（Dynamic Island 補正込み）。lib/useLockedTopInset.ts 参照。
   const headerHeights = useLockedHeaderHeights();
   // iPhone Duo の縦の帯があるときは「＜」を帯に並べ、本文の上には浮かせない（061 Phase 4）
-  const fabsInBand = useBandFabs({ visible: true, onBack: () => router.back() });
+  const fabsInBand = useBandFabs({ onBack: () => router.back() });
   const { decks, setDecks } = useDeckStore();
   const { tags, setTags } = useTagStore();
   const { lastSearchField, setLastSearchField, keyboardShortcutsEnabled } = useSettingsStore();

@@ -3,6 +3,8 @@ import { Platform, Pressable, useWindowDimensions } from 'react-native';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useNavigation } from 'expo-router';
 import { HEADER_BUTTON_HIT_SLOP, HeaderTapToTop } from '@/components/HeaderTapToTop';
+import { useBandContent, useVerticalBand } from '@/components/HorizontalSafeAreaLayout';
+import { TabBandColumn, type TabBandButton } from '@/components/TabBand';
 import { useTheme } from '@/lib/theme';
 import { useHeaderSides } from '@/lib/useLockedTopInset';
 
@@ -23,8 +25,18 @@ export function useStandardHeaderInset(): number {
  * ⚠️ 標準ヘッダーはタイトル・ボタンの箱が背景の兄弟なので、タイトルの Text に当たったタップは背景へ
  * 届かない＝タブのタイトルは app/(tabs)/_layout.tsx で pointerEvents="none" にしてある。
  * `onSearch` を渡すと左端に検索ボタンを出す（どのタブからも同じ場所で検索へ）。
+ *
+ * iPhone Duo の縦の帯があるとき（閉じた状態・開いた横向き）は、検索ボタンをヘッダーではなく帯の上（時刻・Wi-Fi の下）に出し、
+ * `bandButtons`（ホームのタグ管理・＋）を帯のタブの上に積む（061 Phase 4＝右手の親指が届く場所へ）。
+ * このとき呼び出し側は `bandButtons` に渡したボタンを本文に浮かせない（戻り値が true）。
  */
-export function useShortcutsHeader(enabled: boolean, onPress: () => void, onHeaderTap?: () => void, onSearch?: () => void) {
+export function useShortcutsHeader(
+  enabled: boolean,
+  onPress: () => void,
+  onHeaderTap?: () => void,
+  onSearch?: () => void,
+  bandButtons?: TabBandButton[],
+): boolean {
   const navigation = useNavigation();
   const theme = useTheme();
   // 標準ヘッダーが足す余白（useStandardHeaderInset）を引いて、検索ボタンを左端から 16 にそろえる（自前ヘッダーのボタンと同じ位置）
@@ -38,7 +50,10 @@ export function useShortcutsHeader(enabled: boolean, onPress: () => void, onHead
   const hasHeaderTap = onHeaderTap != null;
   const searchRef = useRef(onSearch);
   searchRef.current = onSearch;
-  const hasSearch = onSearch != null;
+  const band = useVerticalBand();
+  useBandContent(band ? <TabBandColumn onSearch={onSearch} buttons={bandButtons} /> : null);
+  // 帯があるときはヘッダーに検索を出さない（帯に出す）
+  const hasSearch = onSearch != null && band == null;
 
   useLayoutEffect(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -63,4 +78,5 @@ export function useShortcutsHeader(enabled: boolean, onPress: () => void, onHead
         : undefined,
     });
   }, [enabled, theme, onPress, navigation, hasHeaderTap, hasSearch, headerInset, sides]);
+  return band != null;
 }

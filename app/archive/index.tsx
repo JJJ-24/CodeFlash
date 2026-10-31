@@ -37,7 +37,7 @@ import { useDeckStore } from '@/store/decks';
 import { useSettingsStore } from '@/store/settings';
 import { useSyncStore } from '@/store/sync';
 import type { Card, Deck } from '@/types';
-import { useBandFabs } from '@/components/BandFabs';
+import { BandSelectionBar, useBandFabs } from '@/components/BandFabs';
 
 type ArchiveTab = 'decks' | 'cards';
 
@@ -108,7 +108,7 @@ export default function ArchiveScreen() {
   const [archivedCards, setArchivedCards] = useState<Card[]>([]);
   const [selectionMode, setSelectionMode] = useState(false);
   // iPhone Duo の縦の帯があるときは「＜」を帯に並べ、本文の上には浮かせない（061 Phase 4）
-  const fabsInBand = useBandFabs({ visible: !selectionMode, onBack: () => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); } });
+  const fabsInBand = useBandFabs({ selectionMode, onBack: () => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); } });
   // iPadOS 26 は scrollsToTop をタップ無しで誤発火させる（iPad で選択モードを切り替えると
   // 最下部から先頭へ飛ぶ）。selectionMode を渡して切替後は再武装しない。
   const scrollsToTopArmed = useSafeScrollsToTop(selectionMode);
@@ -573,7 +573,19 @@ export default function ArchiveScreen() {
         </Pressable>
       )}
 
-      {selectionMode && (
+      {/* Duo の帯があるときは選択モードのバーを帯に縦に並べる（061 Phase 4） */}
+      {selectionMode && fabsInBand && (
+        <BandSelectionBar
+          allSelected={items.length > 0 && selectedIds.size === items.length}
+          onToggleAll={toggleSelectAll}
+          count={selectedIds.size}
+          actions={[
+            { icon: 'arrow-undo-outline', onPress: unarchiveSelected, disabled: selectedIds.size === 0 || isProcessing, label: t('common.unarchive') },
+            { icon: 'trash-outline', onPress: confirmDeleteSelected, disabled: selectedIds.size === 0 || isProcessing, label: t('common.delete'), danger: true },
+          ]}
+        />
+      )}
+      {selectionMode && !fabsInBand && (
         <View style={[styles.selectionBar, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }]}>
           <Pressable onPress={toggleSelectAll} style={[styles.selIconBtn, { backgroundColor: theme.colors.primary }]} accessibilityLabel={t('card.selectAll')}>
             <Ionicons

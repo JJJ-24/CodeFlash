@@ -70,7 +70,7 @@ export function SettingsDetail({ title, children, overlay, onBack, suspendKeys, 
   const insets = useSafeAreaInsets();
   const headerHeights = useSimpleHeaderHeights();
   // iPhone Duo の縦の帯があるときは「＜」を帯に並べ、本文の上には浮かせない（061 Phase 4）
-  const fabsInBand = useBandFabs({ visible: true, onBack: () => handleBack() });
+  const fabsInBand = useBandFabs({ onBack: () => handleBack() });
   const headerHorizontal = useHeaderHorizontal();
   const keyNav = shortcuts != null || shortcutGroups != null;
   const keyboardShortcutsEnabled = useSettingsStore((s) => s.keyboardShortcutsEnabled);

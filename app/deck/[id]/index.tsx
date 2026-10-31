@@ -67,7 +67,7 @@ import { useProStore } from '@/store/pro';
 import type { CardSortOrder, DeckDetailFilter } from '@/store/settings';
 import { getCardPreview } from '@/lib/cardPreview';
 import type { Card, Deck } from '@/types';
-import { useBandFabs } from '@/components/BandFabs';
+import { BandSelectionBar, useBandFabs } from '@/components/BandFabs';
 
 type FilterKey = DeckDetailFilter;
 
@@ -276,7 +276,7 @@ export default function DeckDetailScreen() {
   const [selectionMode, setSelectionMode] = useState(false);
   // iPhone Duo の縦の帯があるときは「＜」「＋」を帯に並べ、本文の上には浮かせない（061 Phase 4）
   const fabsInBand = useBandFabs({
-    visible: !selectionMode,
+    selectionMode,
     onBack: () => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); },
     onAdd: () => router.push({ pathname: '/deck/[id]/card/new', params: { id } }),
   });
@@ -1563,7 +1563,20 @@ export default function DeckDetailScreen() {
         </View>
       )}
 
-      {selectionMode ? (
+      {selectionMode && fabsInBand ? (
+        // Duo の帯があるときは下のバーを帯に縦に並べる（061 Phase 4）
+        <BandSelectionBar
+          allSelected={selectedCardIds.size === displayedCards.length}
+          onToggleAll={toggleSelectAll}
+          count={selectedCardIds.size}
+          actions={[
+            { icon: isProcessing ? 'hourglass-outline' : 'copy-outline', onPress: handleDuplicate, disabled: selectedCardIds.size === 0 || isProcessing, label: t('card.duplicate') },
+            { icon: 'arrow-forward-circle-outline', onPress: () => { if (!isProcessing) setShowDeckPicker(true); }, disabled: selectedCardIds.size === 0 || isProcessing },
+            { icon: allSelectedArchived ? 'archive' : 'archive-outline', onPress: handleArchiveSelected, disabled: selectedCardIds.size === 0 || isProcessing, label: allSelectedArchived ? t('common.unarchive') : t('common.archive') },
+            { icon: 'trash-outline', onPress: handleDeleteSelected, disabled: selectedCardIds.size === 0 || isProcessing, danger: true },
+          ]}
+        />
+      ) : selectionMode ? (
         <View style={[styles.selectionBar, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }]}>
           <Pressable onPress={toggleSelectAll} style={[styles.iconBtn, { backgroundColor: theme.colors.primary }]} accessibilityLabel={t('card.selectAll')}>
             <Ionicons

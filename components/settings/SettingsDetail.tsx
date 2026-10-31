@@ -17,6 +17,7 @@ import { useSettingsStore } from '@/store/settings';
 
 import { SettingsFocusContext, useFocusRegistry } from './settingsFocus';
 import { settingsStyles } from './styles';
+import { useBandFabs } from '@/components/BandFabs';
 
 interface Props {
   title: string;
@@ -68,6 +69,8 @@ export function SettingsDetail({ title, children, overlay, onBack, suspendKeys, 
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const headerHeights = useSimpleHeaderHeights();
+  // iPhone Duo の縦の帯があるときは「＜」を帯に並べ、本文の上には浮かせない（061 Phase 4）
+  const fabsInBand = useBandFabs({ visible: true, onBack: () => handleBack() });
   const headerHorizontal = useHeaderHorizontal();
   const keyNav = shortcuts != null || shortcutGroups != null;
   const keyboardShortcutsEnabled = useSettingsStore((s) => s.keyboardShortcutsEnabled);
@@ -211,13 +214,15 @@ export function SettingsDetail({ title, children, overlay, onBack, suspendKeys, 
       </ScrollView>
 
       {/* 左下フローティング戻るボタン（カード一覧・タグ管理と同パターン） */}
-      <Pressable
-        style={[fabStyles.fab, { left: 20, bottom: Math.max(insets.bottom, 16) + 16, backgroundColor: theme.colors.primary }]}
-        onPress={handleBack}
-        hitSlop={6}
-      >
-        <Ionicons name="chevron-back" size={28} color="#FFF" />
-      </Pressable>
+      {!fabsInBand && (
+        <Pressable
+          style={[fabStyles.fab, { left: 20, bottom: Math.max(insets.bottom, 16) + 16, backgroundColor: theme.colors.primary }]}
+          onPress={handleBack}
+          hitSlop={6}
+        >
+          <Ionicons name="chevron-back" size={28} color="#FFF" />
+        </Pressable>
+      )}
 
       {overlay}
       {keyNav && (

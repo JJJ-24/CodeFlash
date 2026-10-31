@@ -67,6 +67,7 @@ import { useProStore } from '@/store/pro';
 import type { CardSortOrder, DeckDetailFilter } from '@/store/settings';
 import { getCardPreview } from '@/lib/cardPreview';
 import type { Card, Deck } from '@/types';
+import { useBandFabs } from '@/components/BandFabs';
 
 type FilterKey = DeckDetailFilter;
 
@@ -273,6 +274,12 @@ export default function DeckDetailScreen() {
   };
 
   const [selectionMode, setSelectionMode] = useState(false);
+  // iPhone Duo の縦の帯があるときは「＜」「＋」を帯に並べ、本文の上には浮かせない（061 Phase 4）
+  const fabsInBand = useBandFabs({
+    visible: !selectionMode,
+    onBack: () => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); },
+    onAdd: () => router.push({ pathname: '/deck/[id]/card/new', params: { id } }),
+  });
   // ステータスバータップで先頭へ（iOS標準 scrollsToTop）。フォーカス中の画面だけ有効にする
   // （有効候補が複数あると iOS が機能を無効化するため）。さらに iPadOS 26 は scrollsToTop を
   // タップ無しで誤発火させる（ポップ遷移で戻ると一瞬ちらつく／iPad で選択モードを切り替えると
@@ -1601,7 +1608,7 @@ export default function DeckDetailScreen() {
             </Pressable>
           </View>
         </View>
-      ) : (
+      ) : fabsInBand ? null : (
         <>
           {/* FAB: 戻る */}
           <Pressable style={[styles.fab, { left: 20, backgroundColor: theme.colors.primary }]} onPress={() => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); }}>

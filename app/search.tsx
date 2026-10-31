@@ -50,6 +50,7 @@ import { useReviewStore } from '@/store/reviews';
 import type { Card, Deck } from '@/types';
 import { forgetAfterAlert, restoreAfterAlert, useOverlayFocus } from '@/lib/alertFocus';
 import { useStandardHeaderInset } from '@/hooks/useShortcutsHeader';
+import { useBandFabs } from '@/components/BandFabs';
 
 const SEARCH_SHORTCUT_SECTIONS = [
   { titleKey: 'shortcut.catDisplay', items: [
@@ -203,6 +204,8 @@ export default function SearchScreen() {
   const filterIconSize = Math.max(theme.fontSize.xl, rs(20, 22));
   // 標準ヘッダーと同じ高さ算出（Dynamic Island 補正込み）。lib/useLockedTopInset.ts 参照。
   const headerHeights = useLockedHeaderHeights();
+  // iPhone Duo の縦の帯があるときは「＜」を帯に並べ、本文の上には浮かせない（061 Phase 4）
+  const fabsInBand = useBandFabs({ visible: true, onBack: () => router.back() });
   const { decks, setDecks } = useDeckStore();
   const { tags, setTags } = useTagStore();
   const { lastSearchField, setLastSearchField, keyboardShortcutsEnabled } = useSettingsStore();
@@ -900,9 +903,11 @@ export default function SearchScreen() {
       )}
 
       {/* FAB: 戻る */}
-      <Pressable style={[styles.fab, { backgroundColor: theme.colors.primary }]} onPress={() => router.back()}>
-        <Ionicons name="chevron-back" size={28} color="#FFF" />
-      </Pressable>
+      {!fabsInBand && (
+        <Pressable style={[styles.fab, { backgroundColor: theme.colors.primary }]} onPress={() => router.back()}>
+          <Ionicons name="chevron-back" size={28} color="#FFF" />
+        </Pressable>
+      )}
 
       {/* 学習日のカレンダー。**日付を選んだ時点で確定して閉じる**（カレンダーで日を押すのは
           それ自体が確定操作なので、[完了] を挟むと1タップ増えるだけ）。

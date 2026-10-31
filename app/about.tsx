@@ -14,6 +14,7 @@ import { useHeaderHorizontal, useSimpleHeaderHeights } from '@/lib/useLockedTopI
 
 import { APP_STORE_REVIEW_URL, CONTACT_EMAIL, PRIVACY_URL, TERMS_URL, policyUrl } from '@/lib/links';
 import { useTheme, MAX_FONT_MULTIPLIER, SHADOW } from '@/lib/theme';
+import { useBandFabs } from '@/components/BandFabs';
 
 export default function AboutScreen() {
   const router = useRouter();
@@ -21,6 +22,8 @@ export default function AboutScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const headerHeights = useSimpleHeaderHeights();
+  // iPhone Duo の縦の帯があるときは「＜」を帯に並べ、本文の上には浮かせない（061 Phase 4）
+  const fabsInBand = useBandFabs({ visible: true, onBack: () => router.back() });
   const headerHorizontal = useHeaderHorizontal();
 
   const [errorVisible, setErrorVisible] = useState(false);
@@ -132,13 +135,15 @@ export default function AboutScreen() {
       </ScrollView>
 
       {/* 左下フローティング戻るボタン（設定セクション画面と統一） */}
-      <Pressable
-        style={[styles.fab, { left: 20, bottom: Math.max(insets.bottom, 16) + 16, backgroundColor: theme.colors.primary }]}
-        onPress={() => router.back()}
-        hitSlop={6}
-      >
-        <Ionicons name="chevron-back" size={28} color="#FFF" />
-      </Pressable>
+      {!fabsInBand && (
+        <Pressable
+          style={[styles.fab, { left: 20, bottom: Math.max(insets.bottom, 16) + 16, backgroundColor: theme.colors.primary }]}
+          onPress={() => router.back()}
+          hitSlop={6}
+        >
+          <Ionicons name="chevron-back" size={28} color="#FFF" />
+        </Pressable>
+      )}
 
       {errorVisible && (
         <InfoModal

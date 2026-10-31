@@ -37,6 +37,7 @@ import { useDeckStore } from '@/store/decks';
 import { useSettingsStore } from '@/store/settings';
 import { useSyncStore } from '@/store/sync';
 import type { Card, Deck } from '@/types';
+import { useBandFabs } from '@/components/BandFabs';
 
 type ArchiveTab = 'decks' | 'cards';
 
@@ -106,6 +107,8 @@ export default function ArchiveScreen() {
   const [tab, setTab] = useState<ArchiveTab>('decks');
   const [archivedCards, setArchivedCards] = useState<Card[]>([]);
   const [selectionMode, setSelectionMode] = useState(false);
+  // iPhone Duo の縦の帯があるときは「＜」を帯に並べ、本文の上には浮かせない（061 Phase 4）
+  const fabsInBand = useBandFabs({ visible: !selectionMode, onBack: () => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); } });
   // iPadOS 26 は scrollsToTop をタップ無しで誤発火させる（iPad で選択モードを切り替えると
   // 最下部から先頭へ飛ぶ）。selectionMode を渡して切替後は再武装しない。
   const scrollsToTopArmed = useSafeScrollsToTop(selectionMode);
@@ -560,7 +563,7 @@ export default function ArchiveScreen() {
 
       {/* 左下フローティング戻るボタン（設定サブ画面・カード一覧・タグ管理と同パターン）。
           選択モードでは下部バーが出るので隠す。 */}
-      {!selectionMode && (
+      {!selectionMode && !fabsInBand && (
         <Pressable
           style={[styles.fab, { left: 20, bottom: Math.max(insets.bottom, 16) + 16, backgroundColor: theme.colors.primary }]}
           onPress={() => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); }}

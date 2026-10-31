@@ -16,6 +16,7 @@ import { deleteKeySpecs, useKeyCommands } from '@/lib/useKeyCommands';
 import { useSheetKeyboardLift } from '@/lib/useSheetKeyboardLift';
 import type { DeckImage, DeckStage } from '@/types';
 import { forgetAfterAlert, restoreAfterAlert, useOverlayFocus } from '@/lib/alertFocus';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
   visible: boolean;
@@ -60,6 +61,7 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
   const onChange = (next: DeckStage[]) => { forgetAfterAlert(); onChangeProp(next); };
   const keys = DECK_STAGE_KEYS[kind];
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const { t } = useTranslation();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DeckStage | null>(null);
@@ -200,7 +202,7 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
 
   return (
     <Modal visible={shown} transparent animationType="slide" onRequestClose={onClose} onDismiss={restoreAfterAlert}>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, bandAvoid]}>
         <Pressable style={styles.closeArea} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: theme.colors.surface, maxHeight: sheetMaxHeight }]}>
             <View style={styles.header}>

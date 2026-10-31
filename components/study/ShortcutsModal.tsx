@@ -9,6 +9,7 @@ import { restoreAfterAlert, useAlertPresence } from '@/lib/alertFocus';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { useKeyCommands, scrollKeySpecs } from '@/lib/useKeyCommands';
 import { useProStore } from '@/store/pro';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface ShortcutItem {
   key: string;
@@ -51,6 +52,7 @@ interface Props {
 export function ShortcutsModal({ visible, onClose, sections, groups, subtitle, maxHeight = '70%' }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const { isPro } = useProStore();
 
   // 開いたら、裏の入力欄のカーソルを外す（学習画面のコードブロック・検索欄・カード編集のブロックなど）。
@@ -143,7 +145,7 @@ export function ShortcutsModal({ visible, onClose, sections, groups, subtitle, m
 
   return (
     <Modal visible={shown} transparent animationType="slide" onRequestClose={onClose} onDismiss={restoreAfterAlert}>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, bandAvoid]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: theme.baseSurface, maxHeight }]}>
           <Text style={[styles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }, subtitle != null && { paddingBottom: 4 }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>

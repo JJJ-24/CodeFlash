@@ -8,6 +8,7 @@ import { DECK_ICON_CATEGORIES, type DeckIconName } from '@/lib/deckIcons';
 import { useKeyCommands } from '@/lib/useKeyCommands';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { forgetAfterAlert, restoreAfterAlert, useOverlayFocus } from '@/lib/alertFocus';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
   visible: boolean;
@@ -25,6 +26,7 @@ export function IconPickerModal({ visible, selected, highlightColor, onSelect: o
   const shown = useOverlayFocus(visible, { keepEditing: true });
   const onSelect = (icon: DeckIconName | null) => { forgetAfterAlert(); onSelectProp(icon); };
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const { t } = useTranslation();
 
   // 全アイコンを1次元化（先頭は「なし」= null）。J/K・矢印の巡回とフォーカス管理に使う。
@@ -194,7 +196,7 @@ export function IconPickerModal({ visible, selected, highlightColor, onSelect: o
 
   return (
     <Modal visible={shown} transparent animationType="slide" onRequestClose={onClose} onDismiss={restoreAfterAlert}>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, bandAvoid]}>
         <Pressable style={styles.closeArea} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: theme.colors.surface }]}>
           <View style={styles.header}>

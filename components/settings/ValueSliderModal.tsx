@@ -7,6 +7,7 @@ import { constants as KeyCommand } from 'react-native-key-command';
 
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { useKeyCommands } from '@/lib/useKeyCommands';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 const isPad = (Platform as any).isPad;
 
@@ -69,6 +70,7 @@ export function nudgeStepValue(value: number, dir: 1 | -1, by: number, step: num
 export function ValueSliderModal({ visible, title, value, min, max, step, format, onChange, onClose, bigStep }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
 
   // 開くフェードは JS でやる（Modal は `animationType="none"`）。iOS は VC のトランジション中に
   // タッチを配送しないため、`fade` のままだと開いた直後の操作が空振りする（CLAUDE.md の
@@ -125,7 +127,7 @@ export function ValueSliderModal({ visible, title, value, min, max, step, format
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <Animated.View style={[styles.overlay, { opacity: fade }]}>
+      <Animated.View style={[styles.overlay, bandAvoid, { opacity: fade }]}>
         {/* ⚠️ 背景（タップで閉じる）はダイアログの**兄弟**として背面に敷く（祖先にしない）。
             ダイアログ自身はレスポンダを持たない素の View なので、その上のタップは背景まで
             届かず「ダイアログをタップしても閉じない」も成立する。 */}

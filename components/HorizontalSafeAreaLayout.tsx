@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaFrame, useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/lib/theme';
@@ -75,7 +75,20 @@ export function verticalBandOf(insets: EdgeInsets): VerticalBand | null {
   return null;
 }
 
-type BandSlot = { band: VerticalBand | null; setContent: (node: ReactNode) => void };
+/**
+ * RN `Modal`（シート・ダイアログ）の中身を本文と同じ幅に置くスタイル。Modal の暗い覆い（いちばん外の View）に当てる。
+ * Modal は別のネイティブ画面でアプリ全体の `screenLayout` の外に出るので、そのままだと帯（時刻・Wi-Fi が縦に並ぶ）まで
+ * 広がり、一覧のダイアログや下からのシートの右端が時刻・Wi-Fi に潜った（061 Phase 4）。覆いは帯まで暗くし、中身だけ帯を避ける。
+ * 開閉・回転の途中で Modal を出すことは無いので JS の値で足りる（本文の `padding` に使わない理由＝遅れて揺れる、は当たらない）。
+ * Provider の外（ルートのアラート）でも効くよう、帯の判定は Context ではなく safe area から直接行う
+ */
+export function useBandAvoidingStyle(): ViewStyle | undefined {
+  const band = verticalBandOf(useSafeAreaInsets());
+  if (!band) return undefined;
+  return band.side === 'right' ? { paddingRight: band.width } : { paddingLeft: band.width };
+}
+
+type BandSlot ={ band: VerticalBand | null; setContent: (node: ReactNode) => void };
 const BandSlotContext = createContext<BandSlot>({ band: null, setContent: () => {} });
 
 /** この画面に縦の帯があるか（あれば帯の側と幅） */

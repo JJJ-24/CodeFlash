@@ -43,6 +43,7 @@ import { usePendingFocusStore } from '@/store/pendingFocus';
 import { useTagStore } from '@/store/tags';
 import type { TagWithCount } from '@/store/tags';
 import { BandSelectionBar, useBandFabs } from '@/components/BandFabs';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 const TAG_SHORTCUT_SECTIONS = [
   { titleKey: 'shortcut.catDisplay', items: [
@@ -100,6 +101,7 @@ export default function TagsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const rs = useResponsiveSize();
   const bm = useBlockMetrics();
   // 標準ヘッダーと同じ高さ算出（Dynamic Island 補正込み）。lib/useLockedTopInset.ts 参照。
@@ -914,7 +916,7 @@ export default function TagsScreen() {
         {/* ⚠️ 構造は変えず Animated.View を1枚かぶせるだけ（背景 Pressable を兄弟へ移すと
             「シート本体のタップでも閉じる」現在の挙動まで変わるため）。 */}
         <Animated.View style={{ flex: 1, opacity: colorPickerFade }}>
-        <Pressable style={styles.colorPickerOverlay} onPress={() => setShowColorPicker(false)}>
+        <Pressable style={[styles.colorPickerOverlay, bandAvoid]} onPress={() => setShowColorPicker(false)}>
           <Pressable style={[styles.colorPickerSheet, { backgroundColor: theme.colors.surface }, (Platform as any).isPad && styles.colorPickerSheetPad]} onPress={() => {}}>
             <Text style={{ fontWeight: '600', fontSize: theme.fontSize.lg, color: theme.colors.text, marginBottom: 16 }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
               {t('tag.changeColor')}

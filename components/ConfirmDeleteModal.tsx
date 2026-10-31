@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { forgetAfterAlert, restoreAfterAlert, useAlertPresence } from '@/lib/alertFocus';
 import { useExclusiveKeyCommands } from '@/lib/useKeyCommands';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 const isPad = (Platform as any).isPad;
 
@@ -25,6 +26,7 @@ interface Props {
 export function ConfirmDeleteModal({ visible, message, onConfirm, onClose }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   // 高さの上限＋本文スクロールは `InfoModal` と同じ理由（中央寄せなので溢れると上下**両方**が
@@ -64,7 +66,7 @@ export function ConfirmDeleteModal({ visible, message, onConfirm, onClose }: Pro
 
   return (
     <Modal visible={shown} transparent animationType="none" onRequestClose={cancel}>
-      <Animated.View style={[styles.overlay, { opacity: fade }]}>
+      <Animated.View style={[styles.overlay, bandAvoid, { opacity: fade }]}>
         {/* ⚠️ **背景（タップで閉じる）を ScrollView の祖先にしない**＝兄弟として背面に敷く。
             Fabric の `_shouldDisableScrollInteraction` は「スクロールビューの祖先に JS レスポンダ
             （Pressable 等）がいる」と `touchesShouldCancelInContentView` を NO にするので、

@@ -21,6 +21,7 @@ import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import { useKeyCommands } from '@/lib/useKeyCommands';
 import { useSettingsStore } from '@/store/settings';
 import { forgetAfterAlert, restoreAfterAlert, useOverlayFocus } from '@/lib/alertFocus';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
   visible: boolean;
@@ -67,6 +68,7 @@ export function DeckSpeechModal({ visible, langs, langsBack, auto, onChange: onC
   const onChangeBack = (v: ScriptLangs) => { forgetAfterAlert(); onChangeBackProp(v); };
   const onChangeAuto = (v: SpeechAutoMode | null) => { forgetAfterAlert(); onChangeAutoProp(v); };
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const { t } = useTranslation();
   const appLangs = useSettingsStore((s) => s.speechScriptLangs);
   const appAuto = useSettingsStore((s) => s.speechAuto);
@@ -239,7 +241,7 @@ export function DeckSpeechModal({ visible, langs, langsBack, auto, onChange: onC
 
   return (
     <Modal visible={shown} transparent animationType="slide" onRequestClose={onClose} onDismiss={restoreAfterAlert}>
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, bandAvoid]}>
         <Pressable style={styles.closeArea} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: theme.colors.surface }]}>
           <View style={styles.header}>

@@ -45,6 +45,7 @@ import { useProStore } from '@/store/pro';
 import { useSettingsStore } from '@/store/settings';
 import type { CodeBlock, DeckImage, DeckStage } from '@/types';
 import { forgetAfterAlert, isBlurKeepingEdit, markEditHeld, restoreAfterAlert, useOverlayFocus } from '@/lib/alertFocus';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
   block: CodeBlock;
@@ -401,6 +402,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   }, [runTrigger]);
 
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
 
   useEffect(() => {
     if (isPreview) {
@@ -898,7 +900,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
       {/* 言語選択モーダル（開いたら入力中の欄のカーソルを外す＝残すと J/K が入力欄に入る。閉じたら戻す） */}
       <Modal visible={langModalShown} transparent animationType="none" onDismiss={restoreAfterAlert}>
         <Animated.View style={{ flex: 1, opacity: langFade }}>
-        <Pressable style={styles.overlay} onPress={() => setLangModalVisible(false)}>
+        <Pressable style={[styles.overlay, bandAvoid]} onPress={() => setLangModalVisible(false)}>
           <View style={[styles.langModal, { backgroundColor: theme.colors.surface, width: Math.max(220, width * 0.5) }]}>
             <Text style={[styles.langModalTitle, { color: theme.colors.text, fontSize: theme.fontSize.md }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>{t('editor.selectLanguage')}</Text>
             <ScrollView ref={langKeys.scrollRef} {...langKeys.scrollProps}>

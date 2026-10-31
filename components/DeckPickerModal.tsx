@@ -11,6 +11,7 @@ import { DoneFocusRing } from '@/hooks/useMultiSelectKeys';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { useSettingsStore } from '@/store/settings';
 import type { Deck } from '@/types';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
   visible: boolean;
@@ -26,6 +27,7 @@ interface Props {
 
 export function DeckPickerModal({ visible, title, decks, onSelect, onClose, showCardCount = false, emptyMessage, onCreateDeck }: Props) {
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const { t } = useTranslation();
   const deckSortOrder = useSettingsStore((s) => s.deckSortOrder);
   const sortedDecks = useMemo(() => sortDecks(decks, deckSortOrder), [decks, deckSortOrder]);
@@ -155,7 +157,7 @@ export function DeckPickerModal({ visible, title, decks, onSelect, onClose, show
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Pressable style={styles.overlay} onPress={onClose}>
+        <Pressable style={[styles.overlay, bandAvoid]} onPress={onClose}>
           <Pressable style={[styles.sheet, { backgroundColor: theme.colors.surface }]} onPress={() => {}}>
             <Text style={[styles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
               {title}

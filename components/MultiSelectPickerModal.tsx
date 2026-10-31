@@ -5,6 +5,7 @@ import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native
 
 import { DoneFocusRing, useMultiSelectKeys } from '@/hooks/useMultiSelectKeys';
 import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 export type PickerItem = { id: string; name: string; color?: string };
 
@@ -32,6 +33,7 @@ const ALL_ID = '__all__';
  */
 export function MultiSelectPickerModal({ visible, title, allLabel, items, selectedIds, onToggle, onClearAll, onClose, onDismiss }: Props) {
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const { t } = useTranslation();
   const allActive = selectedIds.length === 0;
 
@@ -55,7 +57,7 @@ export function MultiSelectPickerModal({ visible, title, allLabel, items, select
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={onDismiss}>
-      <Pressable style={pickerStyles.overlay} onPress={onClose}>
+      <Pressable style={[pickerStyles.overlay, bandAvoid]} onPress={onClose}>
         <Pressable style={[pickerStyles.sheet, { backgroundColor: theme.colors.surface }]} onPress={() => {}}>
           <Text style={[pickerStyles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
             {title}

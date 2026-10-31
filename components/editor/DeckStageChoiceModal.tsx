@@ -7,6 +7,7 @@ import { usePickerKeys } from '@/components/settings/usePickerKeys';
 import { DECK_STAGE_KEYS, type DeckStageKind } from '@/lib/deckStageLabels';
 import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import type { DeckStage } from '@/types';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
   visible: boolean;
@@ -30,6 +31,7 @@ interface Props {
 export function DeckStageChoiceModal({ visible, kind, stages, activeStageId, onSelect, onClose }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const keys = DECK_STAGE_KEYS[kind];
 
   const fade = useRef(new Animated.Value(0)).current;
@@ -57,7 +59,7 @@ export function DeckStageChoiceModal({ visible, kind, stages, activeStageId, onS
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <Animated.View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', opacity: fade }}>
+      <Animated.View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', opacity: fade, ...bandAvoid }}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} />
         <View style={{ backgroundColor: theme.colors.surface, borderRadius: 12, maxHeight: '75%', overflow: 'hidden', marginHorizontal: 24 }}>
           <View style={{ padding: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>

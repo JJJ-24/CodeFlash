@@ -9,6 +9,7 @@ import { languageNameFont } from '@/lib/languageNameFont';
 import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import { useKeyCommands } from '@/lib/useKeyCommands';
 import type { LanguagePreference } from '@/store/settings';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
   visible: boolean;
@@ -36,6 +37,7 @@ interface Props {
 export function LanguagePickerModal({ visible, value, onSelect, onClose, resolved }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
 
   // 開くフェードは JS でやる（Modal は `animationType="none"`）。iOS は VC のトランジション中に
   // タッチを配送しないので、`fade` のままだと**開いた直後の操作が空振りする**（CLAUDE.md の
@@ -86,7 +88,7 @@ export function LanguagePickerModal({ visible, value, onSelect, onClose, resolve
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Animated.View
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', opacity: fade }}
+        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', opacity: fade, ...bandAvoid }}
       >
         {/* ⚠️ 背景（タップで閉じる）は一覧の**祖先にしない**＝兄弟として背面に敷く。祖先が JS
             レスポンダだと Fabric がスクロールのキャンセルを止め、行の隙間から始めたドラッグが

@@ -16,6 +16,7 @@ import {
 import { useKeyCommands } from '@/lib/useKeyCommands';
 import { useSheetKeyboardLift } from '@/lib/useSheetKeyboardLift';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
   visible: boolean;
@@ -46,6 +47,7 @@ interface Props {
  */
 export function SqlInitModal({ visible, value, onChangeText, onClose, title, hint, placeholder, onTitleChange, titlePlaceholder }: Props) {
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
@@ -76,7 +78,7 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       {/* 位置決めは `useSheetKeyboardLift`（KeyboardAvoidingView を使わない理由もそちらに記載）。
           持ち上げた分は下端の spacer View で埋める＝背後の保存ボタンを透けさせない。 */}
-      <View style={styles.overlay}>
+      <View style={[styles.overlay, bandAvoid]}>
         <Pressable style={styles.closeArea} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: theme.colors.surface, maxHeight: sheetMaxHeight }]}>
             <View style={styles.header}>

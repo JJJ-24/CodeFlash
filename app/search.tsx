@@ -51,6 +51,7 @@ import type { Card, Deck } from '@/types';
 import { forgetAfterAlert, restoreAfterAlert, useOverlayFocus } from '@/lib/alertFocus';
 import { useStandardHeaderInset } from '@/hooks/useShortcutsHeader';
 import { useBandFabs } from '@/components/BandFabs';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 const SEARCH_SHORTCUT_SECTIONS = [
   { titleKey: 'shortcut.catDisplay', items: [
@@ -104,6 +105,7 @@ interface DeckMultiSelectPickerProps {
 
 function DeckMultiSelectPickerModal({ visible, allLabel, decks, selectedIds, onToggle, onClearAll, onClose, onDismiss }: DeckMultiSelectPickerProps) {
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const { t } = useTranslation();
   const deckSortOrder = useSettingsStore((s) => s.deckSortOrder);
   const sorted = useMemo(() => sortDecks(decks, deckSortOrder), [decks, deckSortOrder]);
@@ -128,7 +130,7 @@ function DeckMultiSelectPickerModal({ visible, allLabel, decks, selectedIds, onT
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={onDismiss}>
-      <Pressable style={pickerStyles.overlay} onPress={onClose}>
+      <Pressable style={[pickerStyles.overlay, bandAvoid]} onPress={onClose}>
         <Pressable style={[pickerStyles.sheet, { backgroundColor: theme.colors.surface }]} onPress={() => {}}>
           <Text style={[pickerStyles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
             {t('card.filterByDeck')}
@@ -197,6 +199,7 @@ export default function SearchScreen() {
   const router = useRouter();
   const { t, i18n } = useTranslation();
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   // 右上のキーボードのアイコンを、標準ヘッダーのタブ（学習/統計/設定）と同じ位置にそろえる
   const headerInset = useStandardHeaderInset();
   const rs = useResponsiveSize();
@@ -915,7 +918,7 @@ export default function SearchScreen() {
           （チップの ▶ が今日で止まるのと同じ制限をピッカー側にも掛ける）。
           ⚠️ 色は `themeVariant` で渡す（`Appearance.setColorScheme()` は使わない方針）。 */}
       <Modal visible={datePickerShown} transparent animationType="slide" onRequestClose={() => setDatePickerVisible(false)} onDismiss={restoreAfterAlert}>
-        <Pressable style={pickerStyles.overlay} onPress={() => setDatePickerVisible(false)}>
+        <Pressable style={[pickerStyles.overlay, bandAvoid]} onPress={() => setDatePickerVisible(false)}>
           <Pressable style={[pickerStyles.sheet, { backgroundColor: theme.colors.surface, paddingBottom: 16 }]} onPress={() => {}}>
             <Text style={[pickerStyles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
               {t('card.searchStudiedDate')}

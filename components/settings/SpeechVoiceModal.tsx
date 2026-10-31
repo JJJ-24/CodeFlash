@@ -15,6 +15,7 @@ import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import { useSettingsStore } from '@/store/settings';
 
 import { usePickerKeys } from './usePickerKeys';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
   visible: boolean;
@@ -42,6 +43,7 @@ interface Props {
 export function SpeechVoiceModal({ visible, language, value, peers, onSelect, onClose }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const [voices, setVoices] = useState<SpeechVoice[]>([]);
   // 試聴は**読み上げ本体と同じ速度**で鳴らす（実際の聞こえ方で判断できるように）。
   const speechRate = useSettingsStore((s) => s.speechRate);
@@ -113,7 +115,7 @@ export function SpeechVoiceModal({ visible, language, value, peers, onSelect, on
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Animated.View
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', opacity: fade }}
+        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', opacity: fade, ...bandAvoid }}
       >
         {/* ⚠️ 背景（タップで閉じる）は一覧の**祖先にしない**＝兄弟として背面に敷く。祖先が JS
             レスポンダだと Fabric がスクロールのキャンセルを止め、行の隙間から始めたドラッグが

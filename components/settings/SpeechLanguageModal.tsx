@@ -7,6 +7,7 @@ import { getSpeechLanguagesFor, speechLanguageLabel, type SpeechScript } from '@
 import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 
 import { usePickerKeys } from './usePickerKeys';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
   visible: boolean;
@@ -45,6 +46,7 @@ export const SPEECH_SCRIPT_LABEL_KEYS: Partial<Record<SpeechScript, string>> = {
 export function SpeechLanguageModal({ visible, script, value, onSelect, onClose, allowInherit, inheritLang, inheritLabel }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const [languages, setLanguages] = useState<string[]>([]);
   const scriptName = t(SPEECH_SCRIPT_LABEL_KEYS[script] ?? 'settings.speechScriptLatin');
 
@@ -79,7 +81,7 @@ export function SpeechLanguageModal({ visible, script, value, onSelect, onClose,
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Animated.View
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', opacity: fade }}
+        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', opacity: fade, ...bandAvoid }}
       >
         {/* ⚠️ 背景（タップで閉じる）は一覧の**祖先にしない**＝兄弟として背面に敷く。祖先が JS
             レスポンダだと Fabric がスクロールのキャンセルを止め、行の隙間から始めたドラッグが

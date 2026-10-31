@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 const isPad = (Platform as any).isPad;
 
@@ -65,6 +66,7 @@ interface Props {
 export function MarkdownHelpModal({ visible, onClose }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
   const sections = useMemo(() => parseHelp(t('editor.mdHelpBody')), [t]);
 
   // 開くフェードは JS でやる（Modal は `animationType="none"`）。iOS は VC のトランジション中に
@@ -82,7 +84,7 @@ export function MarkdownHelpModal({ visible, onClose }: Props) {
       {/* 背景タップで閉じる Pressable は **ScrollView の祖先にしない**（兄弟として敷く）。
           祖先に置くと、押せる要素の無い場所から始めたドラッグでスクロールが始まらない
           （Fabric の _shouldDisableScrollInteraction。CLAUDE.md / ShortcutsModal と同じ構造）。 */}
-      <Animated.View style={[styles.overlay, { opacity: fade }]}>
+      <Animated.View style={[styles.overlay, bandAvoid, { opacity: fade }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
         <View style={[styles.dialog, { backgroundColor: theme.colors.surface }, isPad && styles.dialogPad]}>
           <Text

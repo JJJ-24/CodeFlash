@@ -7,6 +7,7 @@ import { SPEECH_AUTO_MODES, type SpeechAutoMode } from '@/lib/speech';
 import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 
 import { usePickerKeys } from './usePickerKeys';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
   visible: boolean;
@@ -40,6 +41,7 @@ export const SPEECH_AUTO_LABEL_KEYS: Record<SpeechAutoMode, string> = {
 export function SpeechAutoModal({ visible, value, onSelect, onClose, allowInherit, inheritValue }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
 
   const fade = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -62,7 +64,7 @@ export function SpeechAutoModal({ visible, value, onSelect, onClose, allowInheri
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Animated.View
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', opacity: fade }}
+        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', opacity: fade, ...bandAvoid }}
       >
         {/* 背景（タップで閉じる）は一覧の祖先にせず兄弟として背面に敷く（CLAUDE.md の「余白タップの配置ルール」） */}
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} />

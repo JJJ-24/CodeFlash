@@ -246,12 +246,16 @@ export function CodeRunnerView({
     }
   }, [isEditing]);
 
+  // 下で宣言する handleRun（最新版）を持つ ref。上の effect から handleRun を直接参照しない＝宣言より前の参照になり、
+  // React Compiler が handleRun のメモ化を保てない（062 Phase 2）。effect が走る時点では同じレンダーの handleRun が入っている
+  const handleRunRef = useRef<((keepEditing?: boolean) => void) | null>(null);
+
   useEffect(() => {
-    if (runTrigger && block.executable) handleRun();
+    if (runTrigger && block.executable) handleRunRef.current?.();
   }, [runTrigger]);
 
   useEffect(() => {
-    if (runKeepEditTrigger && block.executable) handleRun(true);
+    if (runKeepEditTrigger && block.executable) handleRunRef.current?.(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runKeepEditTrigger]);
 
@@ -294,7 +298,7 @@ export function CodeRunnerView({
     intentionalExitRef.current = true;
     setIsEditing(false);
     onEditBlur?.();
-  }, [onEditBlur]);
+  }, [onEditBlur, setIsEditing]);
 
   // 外部からの強制終了（別ブロックが編集開始した時）
   useEffect(() => {
@@ -314,7 +318,7 @@ export function CodeRunnerView({
       clear();
       onEditFocus?.();
     }
-  }, [isEditing, handleEditEnd, clear, onEditFocus, onEditRequest, suppress]);
+  }, [isEditing, handleEditEnd, clear, onEditFocus, onEditRequest, suppress, setIsEditing]);
 
   // コード本体タップ - 編集画面と同じく、タップで入力モードへ入る。
   // 表示中（!isEditing）のみ呼ばれるが、念のためガードする。
@@ -405,9 +409,9 @@ export function CodeRunnerView({
   // RNGH worklet の stale capture を防ぐための安定した ref パターン
   // handleRun は deps が変わるたびに再生成されるが、callHandleRun は常に同じ参照を保つ。
   // worklet は callHandleRun を capture するだけでよく、最新の handleRun は ref 経由で参照される。
-  const handleRunRef = useRef(handleRun);
+  // （handleRunRef の宣言は上＝runTrigger の effect の前）
   handleRunRef.current = handleRun; // 毎レンダーで最新版に更新
-  const callHandleRun = useCallback(() => { handleRunRef.current(); }, []);
+  const callHandleRun = useCallback(() => { handleRunRef.current?.(); }, []);
 
   // パレット onTouchStart: タッチ開始時点でフラグをセットし onBlur の誤終了を防ぐ
   // 200ms 後に自動リセット（onBlur タイマー 50ms より長く保持することで、
@@ -422,7 +426,7 @@ export function CodeRunnerView({
     await Clipboard.setStringAsync(editedContent ?? block.content);
     setCodeCopied(true);
     setTimeout(() => setCodeCopied(false), 1000);
-  }, [editedContent, block.content]);
+  }, [editedContent, block.content, setCodeCopied]);
 
   const editGesture = useMemo(
     () =>

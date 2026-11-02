@@ -1057,14 +1057,27 @@ export default function StatsScreen() {
     } catch {
       // 取得失敗時はローディング表示のまま（閉じれば再取得できる）
     }
-  }, [db]);
+  }, [db, setRecordSheetVisible]);
   const [sectionInfoModal, setSectionInfoModal] = useState<{ title: string; message: React.ReactNode } | null>(null);
   // 閉じる（null）瞬間にフェード中の中身が空にならないよう、直前の内容を保持する。
   const lastSectionInfoRef = useRef<{ title: string; message: React.ReactNode } | null>(null);
   if (sectionInfoModal) lastSectionInfoRef.current = sectionInfoModal;
   const selectedGradeBlockRef = useRef<0 | 1 | 2 | 3 | null>(null);
 
-  // 検索は pushChild 経由（戻りで上部ブロックの初期値を当て直さない）。pushChild は後方で定義＝押下時には初期化済み
+  // 初期フィルターは「タブに入ったとき」に適用する設定であって、**自分が開いた子画面から
+  // 戻ってきたとき**に適用するものではない（ユーザーはその場所を離れていない）。統計タブは
+  // 検索・カード編集・学習セッション・Pro 案内へ push するので、そこへ出るときに印を付けて
+  // 戻りの focus では上部ブロックを保つ（学習タブの `fromSessionRef` と同じ考え方）。
+  // ⚠️ タブ切替の `router.navigate` には付けない＝そちらは「入り直し」なので再適用が正しい。
+  // ⚠️ 使う場所（下の useShortcutsHeader など）より前で宣言する＝後ろで宣言して前の関数から参照すると、
+  //    React Compiler がこのメモ化を保てない（062 Phase 2）
+  const keepBlockRef = useRef(false);
+  const pushChild = useCallback((href: Parameters<typeof router.push>[0]) => {
+    keepBlockRef.current = true;
+    router.push(href);
+  }, [router]);
+
+  // 検索は pushChild 経由（戻りで上部ブロックの初期値を当て直さない）
   useShortcutsHeader(keyboardShortcutsEnabled, () => setShowShortcutsModal(true), () =>
     scrollViewRef.current?.scrollTo({ y: 0, animated: true }), () => pushChild('/search'));
   const { todayReviewed, todayDue, streak, learned, unlearned, todayCreated,
@@ -1191,17 +1204,6 @@ export default function StatsScreen() {
       setGradeBlockCards(await fetchRankingCards(selectedGradeBlockRef.current));
     }
   }, [db, fetchGradeTotals, fetchRankingCards]);
-
-  // 初期フィルターは「タブに入ったとき」に適用する設定であって、**自分が開いた子画面から
-  // 戻ってきたとき**に適用するものではない（ユーザーはその場所を離れていない）。統計タブは
-  // 検索・カード編集・学習セッション・Pro 案内へ push するので、そこへ出るときに印を付けて
-  // 戻りの focus では上部ブロックを保つ（学習タブの `fromSessionRef` と同じ考え方）。
-  // ⚠️ タブ切替の `router.navigate` には付けない＝そちらは「入り直し」なので再適用が正しい。
-  const keepBlockRef = useRef(false);
-  const pushChild = useCallback((href: Parameters<typeof router.push>[0]) => {
-    keepBlockRef.current = true;
-    router.push(href);
-  }, [router]);
 
   useFocusEffect(
     useCallback(() => {
@@ -1425,7 +1427,7 @@ export default function StatsScreen() {
       dist: { again: item.again, hard: item.hard, normal: item.good, easy: item.easy, unlearned: 0 },
       extra,
     });
-  }, [db]);
+  }, [db, setMonthlySheetData]);
 
   // フォーカス時の Space/Return：今月のシートを開く。今月0件はタップ側
   //（total === 0 のバーは disabled）と同じく no-op。

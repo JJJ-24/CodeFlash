@@ -399,7 +399,9 @@ export function BlockEditor({
   //    「プレビュー＝学習画面と同じ表示」の規約は見えるもの（ボタン）をそろえる話＝動きまでは含まない。
   const speechEnabled = useSettingsStore((s) => s.speechEnabled);
   const speech = useSpeech(scriptLangsForSide(deckSpeechLangs, deckSpeechLangsBack, activeTab !== "front"));
-  const activeBlocks = blocksByTab[activeTab];
+  // ⚠️ state から直接選ぶ（`blocksByTab[activeTab]` にしない）：その場で作るオブジェクトから取り出した値は、
+  //    React Compiler が「後で書き換えられうる」と見て、下の useMemo のメモ化を保てない（062 Phase 2）
+  const activeBlocks = activeTab === "front" ? frontBlocks : activeTab === "back" ? backBlocks : memoBlocks;
   const previewSpeechText = useMemo(
     () => (isPreview ? blocksToSpeech(activeBlocks) : ""),
     [isPreview, activeBlocks],

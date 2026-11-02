@@ -205,6 +205,9 @@ export default function DeckDetailScreen() {
   const headerHeights = useLockedHeaderHeights();
   const { decks, updateDeck, addDeck } = useDeckStore();
   const { cards, setCards, removeCard, reorderCards, takeDuplicated } = useCardStore();
+  // このデッキのカード。⚠️ 参照する関数（handleArchiveSelected など）より前で宣言する＝後ろで宣言すると
+  // React Compiler がこのメモ化を保てない（062 Phase 2）
+  const deckCards = useMemo(() => cards.filter((c) => c.deckId === id), [cards, id]);
   const takePendingFocus = usePendingFocusStore((s) => s.takePendingFocus);
   const setStudyCardIds = useReviewStore((s) => s.setStudyCardIds);
   const { initialFilterPreference, lastDeckDetailFilter, setLastDeckDetailFilter, keyboardShortcutsEnabled, cardSortOrder, setCardSortOrder, manualSortLocked, setManualSortLocked } = useSettingsStore();
@@ -730,7 +733,6 @@ export default function DeckDetailScreen() {
   // ※windowSize を絞る高速化は高速スクロール時のセル透明化とトレードオフのため不採用（828b9d5）。
   const deferredFilter = useDeferredValue(selectedFilter);
   const deferredSort = useDeferredValue(cardSortOrder);
-  const deckCards = useMemo(() => cards.filter((c) => c.deckId === id), [cards, id]);
   const filteredCards = useMemo(
     () => deferredFilter === 'all'
       ? deckCards

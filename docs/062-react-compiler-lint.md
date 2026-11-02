@@ -1,7 +1,7 @@
 # 062 React Compiler の lint の警告を直す
 
 **フェーズ:** Phase 0〜6
-**ステータス:** Phase 1 まで完了（2026-11-03・`purity` をエラーに戻した）。次は Phase 2（`preserve-manual-memoization`）
+**ステータス:** Phase 2 まで完了（2026-11-03・`purity`・`preserve-manual-memoization` をエラーに戻した）。次は Phase 3（`immutability`・残り10件）
 **要ネイティブ再ビルド:** 不要（JS だけ）
 **DB 変更:** なし
 **依存:** 060（eslint-config-expo 58 で規則が入った）
@@ -91,7 +91,11 @@ lint 全体の警告は **381 件**（060 の移行前の基準は 358 件・060
 
 ## Phase 2：`preserve-manual-memoization`（13件）
 
-- [ ] 手書きの `useMemo`/`useCallback` の依存が、コンパイラの推論と食い違うもの。依存を正すか、手書きのメモ化をやめてコンパイラに任せる
+- [x] 手書きの `useMemo`/`useCallback` の依存が、コンパイラの推論と食い違うもの → 2026-11-03。13件すべて直し、`eslint.config.js` の行を消してエラーに戻した（lint 全体 374 → 357 件）。**抑えた行は無し**。手書きのメモ化をやめる直し方は採らなかった＝どのコンポーネントもほかの警告でまだ最適化されていないので、外すとメモ化が無くなり動きが変わる
+  - **宣言より前で参照している（5件）**＝「This value was memoized in source but not in compilation output」。メモ化した値を、それより前の行で作った関数・effect が参照している（実行時には初期化済みなので動きは正しいが、コンパイラは前から参照される値のメモ化を保てない）。宣言を参照より前へ移した：統計の `pushChild`（`useShortcutsHeader` より前へ）・学習タブの `sortedDecks`〜`visibleTags`（state の宣言の直後へ）・カード一覧の `deckCards`（`useCardStore` の直後へ）。`CodeRunnerView` の `handleRun` は大きく依存も多いので、宣言は動かさず、先に参照していた2つの effect（`runTrigger`・`runKeepEditTrigger`）が元からある `handleRunRef` を通して呼ぶ形にした（effect を後ろへ移すと、間にある `editTrigger`・`exitEditTrigger` などの effect との実行順が変わるため）。⚠️ 副産物で Phase 3 の `immutability` の「Cannot access variable before it is declared」4件も消えた（14 → 10件）
+  - **`useState` のセッターを依存に数えられる（7件）**：統計の `openRecordSheet`・`openMonthSheet`、学習画面の `handleFlip`・`handleToggleTagSheet`、`CodeRunnerView` の `handleEditEnd`・`handleEditToggle`・`handleCodeCopy`。普通の `useState` のセッターなのにコンパイラが依存として推論する（理由は追えていない。宣言より前の参照を直した後も残った）。**セッターを依存に足した**＝セッターは常に同じ関数なので動きは変わらない（React も依存に入れてよいとしている）
+  - **依存が後で書き換えられうる（1件）**：`BlockEditor` の `previewSpeechText` の依存 `activeBlocks` を、その場で作るオブジェクト `blocksByTab[activeTab]` から取り出していた（同じ配列が `currentBlocksRef` にも入る）。state から直接選ぶ形（`activeTab === "front" ? frontBlocks : …`）にした
+  - 触った6ファイルはどれもほかの規則（`refs`・`set-state-in-effect`）の警告が残っており、最適化されないまま＝実行時の動きは変わらない（宣言の位置・依存の追加・同じ値の選び方の変更だけ）
 
 ## Phase 3：`immutability`（14件）
 

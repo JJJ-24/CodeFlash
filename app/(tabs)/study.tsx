@@ -117,6 +117,43 @@ export default function StudyScreen() {
   const focusedDeckIdRef = useRef<string | null>(null);
   const focusedTagIdRef = useRef<string | null>(null);
   const fromSessionRef = useRef(false);
+  // ⚠️ 一覧（sortedDecks〜visibleTags）は、参照する effect・関数（下の「タブ復帰でフォーカスを戻す」effect・
+  //    moveStudyFocus など）より前で宣言する＝後ろで宣言すると React Compiler がこのメモ化を保てない（062 Phase 2）
+  // アーカイブ済みデッキは学習対象から除外する
+  const sortedDecks = useMemo(() => sortDecks(decks.filter((d) => !d.archived), deckSortOrder), [decks, deckSortOrder]);
+
+  const sortedTags = useMemo(() => {
+    if (tagSortOrder === 'name') return [...tags].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    if (tagSortOrder === 'cardCount') return [...tags].sort((a, b) => b.cardCount - a.cardCount);
+    return tags;
+  }, [tags, tagSortOrder]);
+
+  const visibleDecks = useMemo(() => {
+    if (!hideEmpty) return sortedDecks;
+    return sortedDecks.filter(deck => {
+      const counts: Record<Filter, number> = {
+        all: deck.cardCount,
+        learned: todayReviewedPerDeck[deck.id] ?? 0,
+        review: dueCounts[deck.id] ?? 0,
+        new: unlearnedPerDeck[deck.id] ?? 0,
+      };
+      return counts[activeFilter] > 0;
+    });
+  }, [sortedDecks, hideEmpty, activeFilter, todayReviewedPerDeck, dueCounts, unlearnedPerDeck]);
+
+  const visibleTags = useMemo(() => {
+    if (!hideEmpty) return sortedTags;
+    return sortedTags.filter(tag => {
+      const counts: Record<Filter, number> = {
+        all: totalPerTag[tag.id] ?? 0,
+        learned: todayReviewedPerTag[tag.id] ?? 0,
+        review: tagDueCounts[tag.id] ?? 0,
+        new: unlearnedPerTag[tag.id] ?? 0,
+      };
+      return counts[activeFilter] > 0;
+    });
+  }, [sortedTags, hideEmpty, activeFilter, totalPerTag, todayReviewedPerTag, tagDueCounts, unlearnedPerTag]);
+
   // タップ起因のフォーカス変化では scrollToIndex 副作用をスキップするためのフラグ
   const skipScrollOnNextFocusRef = useRef(false);
   const initialLoadDoneRef = useRef(false);
@@ -357,41 +394,6 @@ export default function StudyScreen() {
   useKeyCommands([
     { input: KeyCommand.keyInputEnter, handler: () => setShowShortcutsModal(false) },
   ], showShortcutsModal);
-
-  // アーカイブ済みデッキは学習対象から除外する
-  const sortedDecks = useMemo(() => sortDecks(decks.filter((d) => !d.archived), deckSortOrder), [decks, deckSortOrder]);
-
-  const sortedTags = useMemo(() => {
-    if (tagSortOrder === 'name') return [...tags].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
-    if (tagSortOrder === 'cardCount') return [...tags].sort((a, b) => b.cardCount - a.cardCount);
-    return tags;
-  }, [tags, tagSortOrder]);
-
-  const visibleDecks = useMemo(() => {
-    if (!hideEmpty) return sortedDecks;
-    return sortedDecks.filter(deck => {
-      const counts: Record<Filter, number> = {
-        all: deck.cardCount,
-        learned: todayReviewedPerDeck[deck.id] ?? 0,
-        review: dueCounts[deck.id] ?? 0,
-        new: unlearnedPerDeck[deck.id] ?? 0,
-      };
-      return counts[activeFilter] > 0;
-    });
-  }, [sortedDecks, hideEmpty, activeFilter, todayReviewedPerDeck, dueCounts, unlearnedPerDeck]);
-
-  const visibleTags = useMemo(() => {
-    if (!hideEmpty) return sortedTags;
-    return sortedTags.filter(tag => {
-      const counts: Record<Filter, number> = {
-        all: totalPerTag[tag.id] ?? 0,
-        learned: todayReviewedPerTag[tag.id] ?? 0,
-        review: tagDueCounts[tag.id] ?? 0,
-        new: unlearnedPerTag[tag.id] ?? 0,
-      };
-      return counts[activeFilter] > 0;
-    });
-  }, [sortedTags, hideEmpty, activeFilter, totalPerTag, todayReviewedPerTag, tagDueCounts, unlearnedPerTag]);
 
   // ソート・フィルター変更後もフォーカスを同じデッキに維持
   useEffect(() => {

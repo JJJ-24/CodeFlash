@@ -770,7 +770,7 @@ export default function StudySessionScreen() {
     return stopHold;
   }, [completed, stopHold]);
 
-  const handleFlip = useCallback(() => setIsFlipped((v) => !v), []);
+  const handleFlip = useCallback(() => setIsFlipped((v) => !v), [setIsFlipped]);
   const handleToggleMemo = useCallback(() => setShowMemo((v) => !v), []);
 
   // BlocksView 共通ハンドラ
@@ -928,7 +928,7 @@ export default function StudySessionScreen() {
     if (showTagSheet) { setShowTagSheet(false); return; }
     // カーソルは TagSheet が外して（編集の見た目は残す）閉じたら戻す＝ここで外すと編集が終わってしまう
     getAllTags(db).then((rows) => { setAllTags(rows); setShowTagSheet(true); });
-  }, [currentCard, showTagSheet, db]);
+  }, [currentCard, showTagSheet, db, setShowTagSheet]);
 
   // タグの付け外し（即保存）。書き込み後に取り直して表示とDBを一致させる
   const handleToggleCardTag = useCallback(async (tagId: string) => {

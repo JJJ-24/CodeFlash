@@ -40,8 +40,10 @@ export function useStudySession() {
 
   // カードごとの評価履歴: 戻って再評価しない場合も最初の評価を保持する
   const gradedCardsRef = useRef<Map<string, { grade: Grade; nextReviewDate: string; responseTimeMs: number }>>(new Map());
-  // 現在のカードが表示された時刻（回答時間計測用）
-  const cardShownAtRef = useRef<number>(Date.now());
+  // 現在のカードが表示された時刻（回答時間計測用）。
+  // 初期値は使われない＝最初のカードを出す前に loadSession が必ず Date.now() を入れる
+  // （初期値に Date.now() を書くとレンダーのたびに評価される＝react-hooks/purity）
+  const cardShownAtRef = useRef<number>(0);
 
   // レンダーごとに同期 — useFocusEffect から呼ばれる refreshCurrentCard が常に最新値を参照できる
   const queueRef = useRef<Card[]>([]);

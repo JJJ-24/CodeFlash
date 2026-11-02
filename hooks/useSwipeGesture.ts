@@ -30,9 +30,13 @@ export function useSwipeGesture({ screenWidth, currentIndex, goNext, goBack, fli
   const lastNavAtRef = useRef(0);
 
   // JS-thread callbacks for swipe gestures (called via runOnJS — must be named functions)
+  // ⚠️ 下の2つの `Date.now()` の eslint-disable：レンダー中には呼ばれない（スワイプの終わりに runOnJS で呼ぶ）。
+  //    コンパイラは Gesture.Pan() の組み立て（レンダー中のメソッド呼び出し）に渡した関数を「その場で呼ばれうる」と
+  //    見なすので誤検知になる。規則に合わせる書き方は無い（ジェスチャーはレンダー中に組み立てる API）
   function onSwipedLeft() {
     flipCardRef.current?.resetInstant();
     onReset();
+    // eslint-disable-next-line react-hooks/purity -- スワイプの終わりに呼ぶ（上の説明）
     lastNavAtRef.current = Date.now();
     slideInDirRef.current = 1;
     goNext();
@@ -41,6 +45,7 @@ export function useSwipeGesture({ screenWidth, currentIndex, goNext, goBack, fli
   function onSwipedRight() {
     flipCardRef.current?.resetInstant();
     onReset();
+    // eslint-disable-next-line react-hooks/purity -- スワイプの終わりに呼ぶ（上の説明）
     lastNavAtRef.current = Date.now();
     slideInDirRef.current = -1;
     goBack();

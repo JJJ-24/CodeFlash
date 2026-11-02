@@ -21,6 +21,23 @@ export type KeyCommandSpec = {
   closeWindowAlias?: boolean;
 };
 
+/**
+ * 数字キーをまとめて1つで書く spec（062）。`useKeyCommands` の中で数字ごとの spec に広げる（`'0'`〜`'9'` の文字で登録）。
+ * ⚠️ 画面側で `[0, …, 9].map((n) => ({ input: String(n), handler }))` と書かない：レンダー中に呼ぶ関数（`map`）の中で
+ * ハンドラを作ると、React Compiler が「ハンドラがレンダー中に呼ばれうる」と見なし、ハンドラが ref や `Date.now()` に
+ * 触れるだけで lint（`react-hooks/refs`・`purity`）の警告になる。フックへ渡す配列に直接書けば警告にならない。
+ */
+export type DigitKeySpec = {
+  /** 受ける数字（0〜9）。 */
+  digits: number[];
+  modifierFlags?: number;
+  /** 押された数字を受け取る。 */
+  onDigit: (n: number) => void;
+};
+
+/** `useKeyCommands`／`useExclusiveKeyCommands` に渡せる spec。 */
+export type KeyCommandInput = KeyCommandSpec | DigitKeySpec;
+
 // 登録時の定数と、イベント payload の input（特殊キーは小文字の特殊文字列で返る）を
 // 揺らぎなく突き合わせるため、両者を小文字文字列化して比較する。
 const norm = (x: unknown) => String(x).toLowerCase();
@@ -42,8 +59,19 @@ const KEY_MOD_COMMAND = (KeyCommand.constants?.keyModifierCommand as number) ?? 
 const KEY_MOD_SHIFT = (KeyCommand.constants?.keyModifierShift as number) ?? 0;
 export const KEY_ESC_ALT_BACKTICK = '`';
 
-/** Esc（修飾なし）の spec を、代替キー（バッククォート・Cmd+.）へも複製した配列を返す。 */
-function expandEscapeAliases(specs: KeyCommandSpec[]): KeyCommandSpec[] {
+/**
+ * 登録用の spec の配列に広げる：数字キーの spec（`DigitKeySpec`）を数字ごとに、
+ * Esc（修飾なし）の spec を代替キー（バッククォート・Cmd+.）へも複製する。
+ */
+function expandSpecs(input: KeyCommandInput[]): KeyCommandSpec[] {
+  const specs: KeyCommandSpec[] = [];
+  for (const s of input) {
+    if ('digits' in s) {
+      for (const n of s.digits) specs.push({ input: String(n), modifierFlags: s.modifierFlags, handler: () => s.onDigit(n) });
+    } else {
+      specs.push(s);
+    }
+  }
   if (!KEY_ESCAPE) return specs;
   const escNorm = norm(KEY_ESCAPE);
   const out: KeyCommandSpec[] = [];
@@ -221,11 +249,11 @@ function releaseKeyCommands(cmds: { input: string; modifierFlags: number }[]) {
 const exclusiveStack: symbol[] = [];
 const exclusiveTop = () => exclusiveStack[exclusiveStack.length - 1];
 
-export function useKeyCommands(specs: KeyCommandSpec[], active: boolean = true) {
+export function useKeyCommands(specs: KeyCommandInput[], active: boolean = true) {
   const enabled = useSettingsStore((s) => s.keyboardShortcutsEnabled);
-  // Esc spec を代替キー（バッククォート・Cmd+.）へ展開してから登録/マッチに使う。
-  const specsRef = useRef<KeyCommandSpec[]>(specs);
-  specsRef.current = expandEscapeAliases(specs);
+  // 数字キーの spec を数字ごとに・Esc spec を代替キー（バッククォート・Cmd+.）へ広げてから登録/マッチに使う。
+  const specsRef = useRef<KeyCommandSpec[]>([]);
+  specsRef.current = expandSpecs(specs);
 
   // `active`：**そのキーを今どのコンポーネントが担当するか**を決めるゲート。常時マウントされる
   // モーダル（RN Modal は visible=false でも children がマウントされる）は、非表示のあいだ false にして
@@ -270,10 +298,10 @@ export function useKeyCommands(specs: KeyCommandSpec[], active: boolean = true) 
  * - Esc は代替キー（バッククォート・⌘.）にも展開する（`useKeyCommands` と同じ）。
  * - 裏で編集中の入力欄のカーソルを外す／キャンセルで戻す処理は `lib/alertFocus.ts`（アラートの部品が呼ぶ）。
  */
-export function useExclusiveKeyCommands(specs: KeyCommandSpec[], active: boolean) {
+export function useExclusiveKeyCommands(specs: KeyCommandInput[], active: boolean) {
   const enabled = useSettingsStore((s) => s.keyboardShortcutsEnabled);
-  const specsRef = useRef<KeyCommandSpec[]>(specs);
-  specsRef.current = expandEscapeAliases(specs);
+  const specsRef = useRef<KeyCommandSpec[]>([]);
+  specsRef.current = expandSpecs(specs);
   useEffect(() => {
     if (!enabled || !active) return;
     const id = Symbol('exclusive');

@@ -248,8 +248,12 @@ export function useStudyTimer({
   // ズレないので、小さい方＝壁時計が常に正 ②remainingMs を計算に含めることで、
   // React Compiler がメモ化しても tick の毎秒更新で再計算される（Date.now() だけだと
   // deps が [breakEndAt] に縮み、休憩中ずっと初回値で固定され得る）。
+  // ⚠️ eslint-disable（react-hooks/purity）：レンダー中に壁時計を読むのが目的そのもの。マウント時の時刻を
+  //    state に控える形は、学習画面の上に編集などを重ねて戻ったとき（再マウントされない）に古い時刻で導出してしまい、
+  //    上の「パイが実際の残り時間とズレる」が戻る。effect で now を state に入れる形は set-state-in-effect になる
   const breakRemainingMs =
     mode === 'break' && phase === 'running' && breakEndAt != null
+      // eslint-disable-next-line react-hooks/purity -- 壁時計からの導出（上の説明）
       ? Math.min(remainingMs, Math.max(0, breakEndAt - Date.now()))
       : null;
 

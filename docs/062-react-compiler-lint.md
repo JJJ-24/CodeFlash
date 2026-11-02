@@ -1,7 +1,7 @@
 # 062 React Compiler の lint の警告を直す
 
 **フェーズ:** Phase 0〜6
-**ステータス:** 未着手（2026-10-30 チケット作成）。061（iPhone Duo のレイアウト）の後に始める
+**ステータス:** Phase 1 まで完了（2026-11-03・`purity` をエラーに戻した）。次は Phase 2（`preserve-manual-memoization`）
 **要ネイティブ再ビルド:** 不要（JS だけ）
 **DB 変更:** なし
 **依存:** 060（eslint-config-expo 58 で規則が入った）
@@ -46,12 +46,48 @@ lint 全体の警告は **381 件**（060 の移行前の基準は 358 件・060
 
 ## Phase 0：準備
 
-- [ ] 規則ごとに「何を禁じているか」と「このアプリで当たっている型」を整理する（`refs` は型ごとに件数を出す：キーハンドラの最新値／ジェスチャーの最新値／レンダー中の ref 読み書き など）
-- [ ] `refs` の「ハンドラが最新の値を読む」型に、React 19.2 以降の **`useEffectEvent`** が使えるか確かめる（使えれば ref を経由しない形にできる。`useKeyCommands` の作りとの相性を見る）
+- [x] 規則ごとに「何を禁じているか」と「このアプリで当たっている型」を整理する → 下の「Phase 0 で分かったこと」（2026-11-03）
+- [x] `refs` の「ハンドラが最新の値を読む」型に、React 19.2 以降の **`useEffectEvent`** が使えるか確かめる → `useEffect` の中なら使える／**`useFocusEffect` の中では使えない**（下）
+
+### Phase 0 で分かったこと（2026-11-03）
+
+**コンパイラの誤検知の型**：コンパイラは「レンダー中に呼ぶ**普通の関数**に渡した関数」を、その場で呼ばれうると見なす（フックの引数・JSX の props に渡した関数は呼ばれないと分かっている）。仮のファイルで確かめた：
+
+- `useKeyCommands([{ input, handler: h }])` の `h` の中の `Date.now()`・ref の読み書き → 警告なし
+- 同じ `h` を `[0, 1].map(...)` の中で spec にする・`deleteKeySpecs(h)` のようなヘルパーに渡す → 警告になる
+- `Gesture.Pan().onEnd(...)`（レンダー中のメソッドの連なり）に渡した関数の中 → 警告になる
+
+→ ハンドラの中身が正しくても、**作り方（map・ヘルパー・ジェスチャーの組み立て）だけで警告になる**。
+
+**方針（2026-11-03 合意）：誤検知でも、書き方を変えて消せるものは消す**（抑えるのは書き方を変えられないものだけ）。キーの spec は、ヘルパーや `map` を通さず `useKeyCommands` へ渡す配列に直接書けば警告にならないので、**広げる処理をフックの中へ移す**（Esc の代替キーを `useKeyCommands` が広げているのと同じ形）。Phase 1 で数字キー（`DigitKeySpec`＝`{ digits, onDigit }`）を入れた。Phase 5 で同じ形に広げる候補：削除（`deleteKeySpecs` 2件）・アーカイブ（`archiveKeySpecs` 1件）・スクロール（`scrollKeySpecs` 5件＝ref を渡すので `useScrollKeyCommands` のようなフックにする）・`BlockEditor` の装飾キー（2件）＝約10件。
+
+**`useEffectEvent`**（React 19.3 にある・lint も知っている）：
+- `useEffect` の中から呼ぶ → 警告なし
+- **`useFocusEffect(useCallback(…))` の中から呼ぶ → `rules-of-hooks` のエラー**（「Effect の中からしか呼べない」）。`useKeyCommands` は画面のフォーカスで登録するので `useFocusEffect` を使っている＝そのままでは使えない。`useIsFocused()`＋`useEffect` に替える案は、iPadOS 26 のポップ遷移で `isFocused` が誤って揺れる（`useSafeScrollsToTop` を作った理由）ので採らない。
+- → `useKeyCommands` の `specsRef.current = …`（レンダー中の代入）は、**`useLayoutEffect` の中で代入する**形が候補（キーが届くのはコミットの後なので、ハンドラが古くなることは無い）。Phase 5 で確かめる。
+
+**前回の内容を残す型**（`lastInfoModalRef` など＝閉じるフェードの間の中身）：`const [last, setLast] = useState(x); if (x !== null && x !== last) setLast(x);`（React の推奨する「レンダー中に前の値と比べて state を直す」形）は警告なし。Phase 4/5 で使う。
+
+**`refs` 228件の大まかな内訳**（行の書き方での機械的な分類・目安）：
+| 型 | 件数 |
+|---|---|
+| レンダー中に `.current` を読む（前回の内容を残す ref の表示・最新値の写しの読み出しなど） | 124 |
+| レンダー中に `xxxRef.current = 値`（最新値の写し・前回の内容を残す） | 64 |
+| その他（ref やハンドラをヘルパー・map に渡す＝上の誤検知の型 約11／フックが返した ref を JSX の `ref=` に渡す 約16／JSX の `map` の中で ref を使う・タッチの判定 約13） | 40 |
+
+**警告を直すと動きが変わりうる**：コンパイラは警告のある関数（コンポーネント・フック）を**最適化せずに元のまま動かしている**。関数の中の警告が**全部**消えると、その関数から最適化（自動のメモ化）が始まる＝そこで初めて動きが変わりうる。実機で確かめるのはこのとき。抑えた行（`eslint-disable`）も、同じ関数にほかの警告が残っている間は今と同じ動き。
 
 ## Phase 1：`purity`（5件）
 
-- [ ] レンダー中の `Date.now()`・`Math.random()` などを、effect・イベント・初期化関数へ移す
+- [x] レンダー中の `Date.now()`・`Math.random()` などを、effect・イベント・初期化関数へ移す → 2026-11-03。`eslint.config.js` の `purity` の行を消してエラーに戻した（lint 全体 380 → 374 件。数字キーの書き換えで `refs` も1件減った）
+  - 直した（2件）：
+    - `hooks/useStudySession.ts` の `useRef(Date.now())` → `useRef(0)`（最初のカードを出す前に `loadSession` が必ず入れるので初期値は使われない）
+    - `app/settings/notifications.tsx`：数字キーのハンドラから呼ぶ関数の中。数字の spec を `[0..9].map(...)` で作っていたための誤検知 → `useKeyCommands` に数字キーの spec（`DigitKeySpec`＝`{ digits: [0..9], onDigit }`・フックの中で数字ごとに広げる）を足して書き換えた。同じ形の `components/settings/SettingsDetail.tsx`（1〜9）もそろえた
+  - **理由つきで抑えた（3件）**：
+    - `hooks/useSwipeGesture.ts`（2件）：スワイプの終わりに `runOnJS` で呼ぶ関数の中。`Gesture.Pan()` の組み立てに渡しているので誤検知（上の型）。ジェスチャーはレンダー中に組み立てる API なので書き方を変えられない
+    - `hooks/useStudyTimer.ts`（1件）：休憩の残り時間を**レンダー中に壁時計から導出する**のが目的そのもの（コメントに理由）。マウント時の時刻を控える形は、学習画面の上に編集を重ねて戻ったとき（再マウントされない）に古い時刻で導出し、パイがずれる不具合が戻る
+  - 触った関数はどれも同じ関数にほかの規則（`refs`・`set-state-in-effect`）の警告が残っているので、最適化の有無は今と同じ（`useKeyCommands` も `specsRef` の代入が残る）
+  - 数字キーの書き換えは動きが変わりうるので実機で確かめる：通知の編集シートで 時・分の数字入力（`0730`）と曜日の 1〜7、設定の詳細画面の 1〜n（直接選択）
 
 ## Phase 2：`preserve-manual-memoization`（13件）
 

@@ -193,10 +193,10 @@ function ScheduleModal({
       { input: KeyCommand.keyInputRightArrow, modifierFlags: shift, handler: () => stepTime(1, true) },
     ]),
     // 数字：曜日にフォーカス中＝表示の並び順（左から）で 1〜7 を ON/OFF／時・分にフォーカス中＝時刻の直接入力
-    ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ input: String(n), handler: () => {
+    { digits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], onDigit: (n) => {
       if (focus === 'weekdays') { if (n >= 1 && n <= 7) onToggleWeekday(n - 1); return; }
       typeTimeDigit(n);
-    } })),
+    } },
     { input: KeyCommand.keyInputEnter, handler: () => { if (focus === 'label') labelRef.current?.focus(); } },
     { input: ' ', handler: () => { if (focus === 'goal' && goalEnabled) onChangeOnlyIfGoalUnmet(!onlyIfGoalUnmet); } },
     { input: 's', handler: onSave },

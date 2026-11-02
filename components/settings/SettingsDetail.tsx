@@ -147,7 +147,7 @@ export function SettingsDetail({ title, children, overlay, onBack, suspendKeys, 
     { input: ' ', handler: toggle },
     ...deleteKeySpecs(() => focused()?.onDelete?.()),
     ...(extraKeys ?? []),
-    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ input: String(n), handler: () => focused()?.onSelect?.(n - 1) })),
+    { digits: [1, 2, 3, 4, 5, 6, 7, 8, 9], onDigit: (n) => focused()?.onSelect?.(n - 1) },
     { input: '/', modifierFlags: KeyCommand.keyModifierShift, handler: () => setShowShortcuts(true) },
   ], keyNav && !suspendKeys && !showShortcuts && !blockNav);
 

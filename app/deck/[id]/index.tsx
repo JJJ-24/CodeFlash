@@ -200,6 +200,7 @@ export default function DeckDetailScreen() {
   // 毎レンダー renderItem が作り直され全セルが再描画される（並べ替えドロップ時のちらつき要因）。
   // ref 経由で参照し、テーマ変更時は extraData で再描画を促す。
   const themeRef = useRef(theme);
+  // eslint-disable-next-line react-hooks/refs -- 行の描画（renderItem）がレンダー中に読む＝描画の後に写すと行が1つ前の値で描かれる。renderItem を固定して変化は listExtraData で伝える軽さのための作り（docs/062 Phase 5）
   themeRef.current = theme;
   const { width: screenWidth } = useWindowDimensions();
   // 標準ヘッダーと同じ高さ算出（Dynamic Island 補正込み）。lib/useLockedTopInset.ts 参照。
@@ -648,6 +649,7 @@ export default function DeckDetailScreen() {
   // 表示中のデータと同じ deferred 値から決める（即時値だとデータ更新前に判定だけ先に入れ替わる）。
   const listIsDraggable = deferredSort === 'manual' && deferredFilter === 'all' && !manualSortLocked;
   const listIsDraggableRef = useRef(listIsDraggable);
+  // eslint-disable-next-line react-hooks/refs -- 行の描画（renderItem）がレンダー中に読む＝描画の後に写すと行が1つ前の値で描かれる。renderItem を固定して変化は listExtraData で伝える軽さのための作り（docs/062 Phase 5）
   listIsDraggableRef.current = listIsDraggable;
   // ⚠️ 下の renderItem が listIsDraggableRef を読むので、deferred 値と listIsDraggable はその前で決める
   //    （後ろで ref を書き換えると React Compiler の lint〈immutability〉になる・062 Phase 3）
@@ -767,15 +769,21 @@ export default function DeckDetailScreen() {
     }, 100);
   }
 
+  // 行の描画（renderItem）が読む ref はレンダー中に写す（下の理由）
+  /* eslint-disable react-hooks/refs -- 行の描画（renderItem）がレンダー中に読む＝描画の後に写すと行が1つ前の値で描かれる。renderItem を固定して変化は listExtraData で伝える軽さのための作り（docs/062 Phase 5） */
   selectionModeRef.current = selectionMode;
   selectedCardIdsRef.current = selectedCardIds;
   recentlyDuplicatedIdsRef.current = recentlyDuplicatedIds;
-  cardSortOrderRef.current = cardSortOrder;
-  manualSortLockedRef.current = manualSortLocked;
-  selectedFilterRef.current = selectedFilter;
   imageBlockLabelRef.current = t('card.imageBlock');
   // デッキ自体がアーカイブ済みなら配下カードも実質的に学習対象外なのでグレー表示する
   deckArchivedRef.current = !!deck?.archived;
+  /* eslint-enable react-hooks/refs */
+  // ドラッグの終わり・キーのハンドラだけが読む ref は、描画が確定した直後に写す（062）
+  useLayoutEffect(() => {
+    cardSortOrderRef.current = cardSortOrder;
+    manualSortLockedRef.current = manualSortLocked;
+    selectedFilterRef.current = selectedFilter;
+  });
 
   // 034: 隠し TextInput を撤去しネイティブキーコマンドへ。フック規約上 early return より前で呼ぶ
   // 必要があるため、ハンドラが参照する後方定義（startVisibleStudy・focusedCardIndex 等）は
@@ -963,8 +971,10 @@ export default function DeckDetailScreen() {
 
   if (!deck) return null;
 
+  /* eslint-disable react-hooks/refs -- 中身の関数を早期 return より後ろで定義するのでフックで写せない。読むのは行のスワイプのハンドラだけ（docs/062 Phase 5） */
   confirmDeleteCardRef.current = confirmDeleteCard;
   archiveCardRef.current = archiveCard;
+  /* eslint-enable react-hooks/refs */
 
   const selectedCardsList = deckCards.filter((c) => selectedCardIds.has(c.id));
   const allSelectedArchived = selectedCardsList.length > 0 && selectedCardsList.every((c) => c.archived);
@@ -1012,6 +1022,7 @@ export default function DeckDetailScreen() {
 
   const startVisibleStudy = () => requestStudy();
   const startStudyFromCard = (startId: string) => requestStudy(startId);
+  // eslint-disable-next-line react-hooks/refs -- 中身の関数を早期 return より後ろで定義するのでフックで写せない。読むのは行のスワイプのハンドラだけ（docs/062 Phase 5）
   startStudyFromCardRef.current = startStudyFromCard;
 
   // アーカイブ中デッキの2択。

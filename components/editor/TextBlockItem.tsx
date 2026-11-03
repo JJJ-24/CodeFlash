@@ -13,6 +13,7 @@ import { BlockItemHeader } from './BlockItemHeader';
 import { CaretProbe } from './CaretProbe';
 import { MarkdownPalette } from './MarkdownPalette';
 import { MarkdownHelpModal } from './MarkdownHelpModal';
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { useTapToEdit } from '@/hooks/useTapToEdit';
 import { markdownItHighlightColor } from '@/lib/editor/markdownHighlight';
 import { markdownItIns } from '@/lib/editor/markdownItIns';
@@ -114,14 +115,14 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
 
   // 最新の content/onChange を ref 経由で参照する。これによりインラインパレットへ渡す
   // 適用関数の identity を安定化し、毎レンダーで参照が変わって churn するのを防ぐ。
-  const applyImplRef = useRef<(action: MdAction) => void>(() => {});
-  applyImplRef.current = (action: MdAction) => {
+  // 062：最新の関数は描画が確定した直後に写す（useLatestRef）。呼ばれるのはパレット・キーの操作＝その後
+  const applyImplRef = useLatestRef((action: MdAction) => {
     const result = applyAction(block.content, selectionRef.current, action);
     onChange(result.text);
     selectionRef.current = result.selection;
     setPendingSelection(result.selection);
-  };
-  const stableApply = useRef((action: MdAction) => applyImplRef.current(action)).current;
+  });
+  const stableApply = useCallback((action: MdAction) => applyImplRef.current(action), [applyImplRef]);
 
   // フォーカス中でなくなった/アンマウントされた場合の保険。編集中ブロックが tab 切替等で
   // onBlur を経ずに消えても、親の activeApplyRef に stale な関数が残らないよう解除する

@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 
 /**
@@ -37,10 +37,11 @@ import { Platform } from 'react-native';
  */
 export function useSafeScrollsToTop(disarmKey?: unknown): boolean {
   const [armed, setArmed] = useState(false);
-  const keyRef = useRef(disarmKey);
+  // 前の disarmKey は state に持つ（062：ref だとレンダー中に読み書きして lint〈refs〉。React の推奨形）
+  const [prevKey, setPrevKey] = useState(disarmKey);
 
-  if (keyRef.current !== disarmKey) {
-    keyRef.current = disarmKey;
+  if (prevKey !== disarmKey) {
+    setPrevKey(disarmKey);
     // レンダー中の setState（同一コンポーネントへの更新＝React が同期的に再レンダーする）
     if (armed) setArmed(false);
   }

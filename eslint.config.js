@@ -11,9 +11,7 @@ module.exports = defineConfig([
   {
     // eslint-config-expo 58（SDK 58）から React Compiler の診断規則がエラーで入った。
     // 既存コードで 300 件以上あり、SDK 移行（060）とは別に直すので当面は警告にとどめる（docs/062）。
-    // 直し終えた規則は行を消してエラーに戻す（purity・preserve-manual-memoization・immutability・set-state-in-effect は 2026-11-03 に戻した）。
-    rules: {
-      'react-hooks/refs': 'warn',
-    },
+    // 直し終えた規則は行を消してエラーに戻す（2026-11-03 に5つともエラーに戻した＝この欄は空。新しく警告に落とす規則ができたときのために残す）。
+    rules: {},
   },
 ]);

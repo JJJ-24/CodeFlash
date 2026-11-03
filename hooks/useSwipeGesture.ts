@@ -76,6 +76,7 @@ export function useSwipeGesture({ screenWidth, currentIndex, goNext, goBack, fli
     .onUpdate((e) => {
       translateX.value = e.translationX * 0.3;
     })
+    // eslint-disable-next-line react-hooks/refs -- ジェスチャーの組み立て（レンダー中のメソッドの連なり）に渡した関数を、コンパイラが「その場で呼ばれうる」と見なす誤検知。実際は指を離したとき runOnJS で呼ぶ（docs/062 Phase 5）
     .onEnd((e) => {
       const swipeLeft  = e.translationX < -80 || e.velocityX < -500;
       const swipeRight = e.translationX > 80  || e.velocityX > 500;

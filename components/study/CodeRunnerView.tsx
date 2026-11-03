@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import {
   Pressable,
   ScrollView,
@@ -412,13 +412,18 @@ export function CodeRunnerView({
     onForceKeyboardFocus,
     onSelectRequest,
     onRunRequest,
+    // 062：コンパイラがセッターも依存に数える（常に同じ関数なので足しても動きは変わらない）
+    setIsEditing,
+    setProModalVisible,
+    setShowOutputWhileEditing,
   ]);
 
   // RNGH worklet の stale capture を防ぐための安定した ref パターン
   // handleRun は deps が変わるたびに再生成されるが、callHandleRun は常に同じ参照を保つ。
   // worklet は callHandleRun を capture するだけでよく、最新の handleRun は ref 経由で参照される。
   // （handleRunRef の宣言は上＝runTrigger の effect の前）
-  handleRunRef.current = handleRun; // 毎レンダーで最新版に更新
+  // 最新版は描画が確定した直後に写す（062：レンダー中に ref へ書くと lint〈refs〉。呼ぶのはジェスチャー・effect＝その後）
+  useLayoutEffect(() => { handleRunRef.current = handleRun; });
   const callHandleRun = useCallback(() => { handleRunRef.current?.(); }, []);
 
   // パレット onTouchStart: タッチ開始時点でフラグをセットし onBlur の誤終了を防ぐ
@@ -440,6 +445,7 @@ export function CodeRunnerView({
     () =>
       Gesture.Tap()
         .maxDistance(10)
+        // eslint-disable-next-line react-hooks/refs -- ジェスチャーの組み立て（レンダー中のメソッドの連なり）に渡した関数を、コンパイラが「その場で呼ばれうる」と見なす誤検知。実際は指を離したとき runOnJS で呼ぶ（docs/062 Phase 5）
         .onEnd(() => runOnJS(handleEditToggle)()),
     [handleEditToggle],
   );
@@ -448,6 +454,7 @@ export function CodeRunnerView({
     () =>
       Gesture.Tap()
         .maxDistance(10)
+        // eslint-disable-next-line react-hooks/refs -- ジェスチャーの組み立て（レンダー中のメソッドの連なり）に渡した関数を、コンパイラが「その場で呼ばれうる」と見なす誤検知。実際は指を離したとき runOnJS で呼ぶ（docs/062 Phase 5）
         .onEnd(() => runOnJS(callHandleRun)()),
     [callHandleRun],
   );
@@ -467,6 +474,7 @@ export function CodeRunnerView({
       Gesture.Tap()
         .maxDistance(10)
         .enabled(!!editable)
+        // eslint-disable-next-line react-hooks/refs -- ジェスチャーの組み立て（レンダー中のメソッドの連なり）に渡した関数を、コンパイラが「その場で呼ばれうる」と見なす誤検知。実際は指を離したとき runOnJS で呼ぶ（docs/062 Phase 5）
         .onEnd(() => runOnJS(handleCodeAreaTap)()),
     [editable, handleCodeAreaTap],
   );

@@ -1,7 +1,7 @@
 # 062 React Compiler の lint の警告を直す
 
 **フェーズ:** Phase 0〜6
-**ステータス:** Phase 4 まで完了（2026-11-03・`purity`・`preserve-manual-memoization`・`immutability`・`set-state-in-effect` をエラーに戻した）。残りは Phase 5（`refs`・215件）と Phase 6
+**ステータス:** Phase 5 まで完了（2026-11-03・5つの規則をすべてエラーに戻した＝`eslint.config.js` の warn は空）。lint 全体 380 → 49 件。残りは Phase 6（任意）
 **要ネイティブ再ビルド:** 不要（JS だけ）
 **DB 変更:** なし
 **依存:** 060（eslint-config-expo 58 で規則が入った）
@@ -119,7 +119,15 @@ lint 全体の警告は **381 件**（060 の移行前の基準は 358 件・060
 
 ## Phase 5：`refs`（228件）
 
-- [ ] Phase 0 の型ごとに直す。件数が多いので、画面ごと（カード一覧 → `BlockEditor` → 統計 → …）にコミットを分ける
+- [x] 215件 → 2026-11-03 完了。画面ごとではなく**型ごと**にコミットを分けた（同じ型なら直し方も同じ）。抑えた行＝15（下）。lint 全体 264 → 49 件
+  - **A**（58件・448ab84）：`useRef(new Animated.Value(0)).current` → `useState(() => new Animated.Value(0))`
+  - **C**（37件・ae5f86c）：閉じるフェードの間に前回の内容を残す `lastXxxRef` → 共通のフック `hooks/useLastNonNull.ts`（前の値を state に持つ）
+  - **F**（58d6407）：キーのヘルパー（deleteKeySpecs・archiveKeySpecs・scrollKeySpecs）をやめ、`useKeyCommands` の中で広げる形（`{ input: KEY_DELETE_ANY }`・`alsoShift: true`・`{ scroll: {...} }`）
+  - **B**（09663ae）：「ref を使う関数を作る関数」（`rowLayout(i)` など）をレンダー中に呼ばせない＝`(i, e)` を受ける1つの関数に。フックが返したオブジェクトから ref を取り出す（`keys.scrollRef`）のも警告になる＝分割代入で受ける。画面の中の描画関数（`renderRow`）はコンポーネントへ
+  - **E**（7606dec）：ⓘ の中身の控えを ref から state へ
+  - **D**（7606dec・27b70d1・この回）：ハンドラ・effect・タイマーからしか読まない「最新値の ref」を `hooks/useLatestRef.ts`（書き写しは `useLayoutEffect`）へ。宣言と書き写しが離れている画面（カード編集）は宣言はそのまま、書き写しだけ `useLayoutEffect` にまとめる。ref を依存に入れるよう求める exhaustive-deps は依存に足す（ref は常に同じなので動きは変わらない）
+  - **抑えた15行**：カード一覧の行の描画（renderItem）がレンダー中に読む7つ（描画の後に写すと行が1つ前の値で描かれる＝renderItem を固定して変化は listExtraData で伝える軽さのための作り）・カード一覧の行のスワイプの関数3つ（早期 return より後ろで定義＝フックで写せない）・設定の青枠の位置の計算（行の位置の登録簿をレンダー中に読む）・ジェスチャーの組み立てに渡す関数4つ（誤検知）
+  - **新しく最適化された関数の確かめ方**：コンパイラの Babel プラグインに `logger` を渡すと関数ごとに CompileSuccess／CompileError が届く（@babel/core＋@babel/preset-typescript＋babel-plugin-react-compiler で transformSync）。062 の前（64e4418）と比べ、新しく最適化された関数は24個・最適化されなくなった関数は0個。新しく最適化された部品は実機で確かめた（キー操作全般・テキストブロック・設定の青枠・ステータスバーのタップ・統計・読み上げの一覧など）。疑わしい動きは関数の先頭に一時的に `"use no memo"` を書いて切り分ける（テキストブロックのカーソルの位置は最適化と無関係と確認）
 
 ## Phase 6：その他（任意）
 

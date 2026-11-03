@@ -3,6 +3,7 @@ import type { ReactNode, RefObject } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { GestureResponderEvent, LayoutChangeEvent, ScrollViewInstance, StyleProp, ViewStyle } from 'react-native';
 
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { centeredScrollY } from '@/lib/scrollCenter';
 import { useTheme } from '@/lib/theme';
 import { useSettingsStore } from '@/store/settings';
@@ -108,6 +109,9 @@ export function SettingsFocusGroup({ children, style, frame, bleed = 6 }: {
 
   let ring: ReactNode = null;
   const focusedId = ctx?.focusedId ?? null;
+  // ⚠️ 青枠の位置はレンダー中に、行の位置の登録簿（rowsRef）から計算する＝登録簿は変わるたびに relayout で描き直しを頼む作り
+  //    （位置は onLayout で届く＝state にすると行の数だけ描き直しが増える）。ref をレンダー中に読むのはここだけ（docs/062 Phase 5）
+  /* eslint-disable react-hooks/refs */
   if (frame && focusedId && rowsRef.current.has(focusedId)) {
     const base = getOffset();
     const rows = [...rowsRef.current.entries()]
@@ -139,6 +143,7 @@ export function SettingsFocusGroup({ children, style, frame, bleed = 6 }: {
       );
     }
   }
+  /* eslint-enable react-hooks/refs */
 
   const content = (
     <SettingsFocusOffsetContext.Provider value={getOffset}>
@@ -167,13 +172,12 @@ export function useSettingsFocusItem(handlers: SettingsFocusHandlers, claim = fa
   const ctx = useContext(SettingsFocusContext);
   const getOffset = useContext(SettingsFocusOffsetContext);
   const id = useId();
-  const handlersRef = useRef(handlers);
-  handlersRef.current = handlers;
+  const handlersRef = useLatestRef(handlers);
   const register = ctx?.register;
   useEffect(() => {
     if (!register) return;
     return register(id, handlersRef);
-  }, [register, id]);
+  }, [register, id, handlersRef]);
   // 055：`claim` が true になったら、この項目を青枠の対象にする（入力欄にカーソルが入ったとき）。
   const claimFn = ctx?.claim;
   useEffect(() => {
@@ -357,8 +361,7 @@ export function SettingsFocusBarrier({ children, style }: { children: ReactNode;
  */
 export function useFocusRegistry(scrollRef: RefObject<ScrollViewInstance | null>, scrollYRef: RefObject<number>) {
   const [focusedId, setFocusedId] = useState<string | null>(null);
-  const focusedIdRef = useRef<string | null>(null);
-  focusedIdRef.current = focusedId;
+  const focusedIdRef = useLatestRef(focusedId);
   const handlersMap = useRef(new Map<string, { current: SettingsFocusHandlers }>());
   const layoutMap = useRef(new Map<string, { y: number; h: number; getOffset: () => number }>());
   const register = useCallback((id: string, handlers: { current: SettingsFocusHandlers }) => {
@@ -368,7 +371,7 @@ export function useFocusRegistry(scrollRef: RefObject<ScrollViewInstance | null>
       layoutMap.current.delete(id);
       if (focusedIdRef.current === id) setFocusedId(null);
     };
-  }, []);
+  }, [focusedIdRef]);
   const setLayout = useCallback((id: string, y: number, h: number, getOffset: () => number) => {
     layoutMap.current.set(id, { y, h, getOffset });
   }, []);
@@ -380,9 +383,8 @@ export function useFocusRegistry(scrollRef: RefObject<ScrollViewInstance | null>
   // 055：キー以外（入力欄にカーソル・タップ）で青枠を移すのは、キーボードショートカットが ON のときだけ
   //（OFF の人には青枠は意味が無く、タップのたびに枠が出ると邪魔になる）。
   const keyboardShortcutsEnabled = useSettingsStore((s) => s.keyboardShortcutsEnabled);
-  const enabledRef = useRef(keyboardShortcutsEnabled);
-  enabledRef.current = keyboardShortcutsEnabled;
-  const claim = useCallback((id: string) => { if (enabledRef.current) setFocusedId(id); }, []);
+  const enabledRef = useLatestRef(keyboardShortcutsEnabled);
+  const claim = useCallback((id: string) => { if (enabledRef.current) setFocusedId(id); }, [enabledRef]);
   // ショートカットを OFF にしたら（表示画面のキーボードのトグルなど）残っている青枠を消す
   // 062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形
   if (!keyboardShortcutsEnabled && focusedId !== null) setFocusedId(null);

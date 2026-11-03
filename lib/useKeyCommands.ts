@@ -1,9 +1,10 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import type { RefObject } from 'react';
 import type { ScrollViewInstance } from 'react-native';
 import * as KeyCommand from 'react-native-key-command';
 
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { useSettingsStore } from '@/store/settings';
 
 export type KeyCommandSpec = {
@@ -254,8 +255,8 @@ const exclusiveTop = () => exclusiveStack[exclusiveStack.length - 1];
 export function useKeyCommands(specs: KeyCommandInput[], active: boolean = true) {
   const enabled = useSettingsStore((s) => s.keyboardShortcutsEnabled);
   // 数字キーの spec を数字ごとに・Esc spec を代替キー（バッククォート・Cmd+.）へ広げてから登録/マッチに使う。
-  const specsRef = useRef<KeyCommandSpec[]>([]);
-  specsRef.current = expandSpecs(specs);
+  // 最新の spec は描画が確定した直後に写す（useLatestRef）＝登録（フォーカスの effect）もキーのイベントもその後なので読む値は同じ
+  const specsRef = useLatestRef(expandSpecs(specs));
 
   // `active`：**そのキーを今どのコンポーネントが担当するか**を決めるゲート。常時マウントされる
   // モーダル（RN Modal は visible=false でも children がマウントされる）は、非表示のあいだ false にして
@@ -285,7 +286,7 @@ export function useKeyCommands(specs: KeyCommandInput[], active: boolean = true)
         sub.remove();
         releaseKeyCommands(cmds);
       };
-    }, [enabled, active]),
+    }, [enabled, active, specsRef]),
   );
 }
 
@@ -302,8 +303,7 @@ export function useKeyCommands(specs: KeyCommandInput[], active: boolean = true)
  */
 export function useExclusiveKeyCommands(specs: KeyCommandInput[], active: boolean) {
   const enabled = useSettingsStore((s) => s.keyboardShortcutsEnabled);
-  const specsRef = useRef<KeyCommandSpec[]>([]);
-  specsRef.current = expandSpecs(specs);
+  const specsRef = useLatestRef(expandSpecs(specs));
   useEffect(() => {
     if (!enabled || !active) return;
     const id = Symbol('exclusive');
@@ -328,5 +328,5 @@ export function useExclusiveKeyCommands(specs: KeyCommandInput[], active: boolea
       const i = exclusiveStack.indexOf(id);
       if (i !== -1) exclusiveStack.splice(i, 1);
     };
-  }, [enabled, active]);
+  }, [enabled, active, specsRef]);
 }

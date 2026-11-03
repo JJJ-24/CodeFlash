@@ -55,11 +55,12 @@ export function LanguagePickerModal({ visible, value, onSelect, onClose, resolve
   // 矢印は iPad でも登録する（入力欄が無い＝CLAUDE.md「編集が無い画面は両方で登録」）。
   const rows: LanguagePreference[] = ['system', ...SUPPORTED_LANGUAGE_CODES];
   const [focusedIndex, setFocusedIndex] = useState(0);
-  useEffect(() => {
+  // 開いたら今の言語へ。開いた瞬間の値だけを使う（062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形）
+  const [prevVisible, setPrevVisible] = useState(false);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
     if (visible) setFocusedIndex(Math.max(0, rows.indexOf(value)));
-    // 開いた瞬間の値だけを使う（rows は毎回作り直すが中身は固定）。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }
   const move = (dir: 1 | -1) => setFocusedIndex((p) => (p + dir + rows.length) % rows.length);
   const pick = (v: LanguagePreference) => { onSelect(v); onClose(); };
   const pickFocused = () => { const v = rows[focusedIndex]; if (v !== undefined) pick(v); };

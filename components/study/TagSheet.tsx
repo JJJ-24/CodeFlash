@@ -84,9 +84,12 @@ export function TagSheet({ visible, onClose, tags, selectedIds, onToggle: onTogg
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const chipYs = useRef<number[]>([]);
-  useEffect(() => {
+  // 開いたら最初の状態から（062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形）
+  const [prevVisible, setPrevVisible] = useState(false);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
     if (visible) { setFocusedIndex(null); setCreating(false); setNewName(''); setDupError(false); }
-  }, [visible]);
+  }
 
   const itemCount = tags.length + 1; // ＋新規タグ チップを含む
 

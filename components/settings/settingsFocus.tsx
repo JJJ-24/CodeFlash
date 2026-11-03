@@ -384,7 +384,8 @@ export function useFocusRegistry(scrollRef: RefObject<ScrollViewInstance | null>
   enabledRef.current = keyboardShortcutsEnabled;
   const claim = useCallback((id: string) => { if (enabledRef.current) setFocusedId(id); }, []);
   // ショートカットを OFF にしたら（表示画面のキーボードのトグルなど）残っている青枠を消す
-  useEffect(() => { if (!keyboardShortcutsEnabled) setFocusedId(null); }, [keyboardShortcutsEnabled]);
+  // 062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形
+  if (!keyboardShortcutsEnabled && focusedId !== null) setFocusedId(null);
   const registry = useMemo<SettingsFocusRegistry>(() => ({ register, setLayout, focusedId, claim }), [register, setLayout, focusedId, claim]);
 
   const viewportHRef = useRef(0);

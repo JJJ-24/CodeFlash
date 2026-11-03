@@ -53,17 +53,17 @@ export function IconPickerModal({ visible, selected, highlightColor, onSelect: o
   const scrollYRef = useRef(0);
   const viewportHRef = useRef(0);
 
-  // 開いたら選択中アイコンにフォーカス（無ければ先頭）。閉じたら解除。
-  useEffect(() => {
+  // 開いたら選択中アイコンにフォーカス（無ければ先頭）。閉じたら解除。selected は開いた瞬間の値を使う（062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形）
+  const [prevVisible, setPrevVisible] = useState(false);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
     if (visible) {
       const i = flatIcons.findIndex((ic) => ic === selected);
       setFocusedIndex(i >= 0 ? i : 0);
     } else {
       setFocusedIndex(null);
     }
-    // selected は開いた瞬間の値を使えばよいので依存に含めない
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }
 
   // フォーカス中セルが見えるよう自動スクロール（measureLayout で content 基準の y を取得）。
   useEffect(() => {

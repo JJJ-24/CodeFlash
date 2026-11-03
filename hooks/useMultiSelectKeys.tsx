@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { constants as KeyCommand } from 'react-native-key-command';
 
@@ -30,7 +30,12 @@ export function useMultiSelectKeys({ visible, count, onActivate, onClose, scroll
   scrollTo: (index: number) => void;
 }) {
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
-  useEffect(() => { if (visible) setFocusedIndex(null); }, [visible]);
+  // 開いたらフォーカスなしから（062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形）
+  const [prevVisible, setPrevVisible] = useState(false);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (visible) setFocusedIndex(null);
+  }
   const doneIndex = count;
 
   function move(dir: 1 | -1) {

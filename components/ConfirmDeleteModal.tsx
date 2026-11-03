@@ -52,7 +52,12 @@ export function ConfirmDeleteModal({ visible, message, onConfirm, onClose }: Pro
   const cancel = () => { restoreAfterAlert(); onClose(); };
   const confirm = () => { forgetAfterAlert(); onConfirm(); };
   const [selected, setSelected] = useState(false);
-  useEffect(() => { setSelected(false); }, [visible]);
+  // 開閉のたびに未選択へ（062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形）
+  const [prevVisible, setPrevVisible] = useState(visible);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    setSelected(false);
+  }
   useExclusiveKeyCommands([
     { input: 'j', handler: () => setSelected(true) },
     { input: 'k', handler: () => setSelected(true) },

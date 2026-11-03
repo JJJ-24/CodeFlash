@@ -77,7 +77,13 @@ export function ConfirmModal({ visible, title, message, actions, onClose }: Prop
   //   呼び出し側（学習セッションはタイマーで毎秒再描画される）で、配列の参照で判定すると選択が毎回外れる。
   const [focused, setFocused] = useState<number | null>(null);
   const contentKey = `${title ?? ''}\u0000${message}\u0000${actions.map((a) => a.label).join('\u0000')}`;
-  useEffect(() => { setFocused(null); }, [visible, contentKey]);
+  // 062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形
+  const resetKey = `${visible ? 1 : 0}\u0000${contentKey}`;
+  const [prevResetKey, setPrevResetKey] = useState(resetKey);
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey);
+    setFocused(null);
+  }
   const move = (dir: 1 | -1) => {
     const n = actions.length;
     if (n === 0) return;

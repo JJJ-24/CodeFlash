@@ -117,7 +117,12 @@ export function LearningRecordSheet({ visible, onClose, stats, theme }: Props) {
   // ⚠️ Esc は親 stats がシートごと閉じる（選択は一時的な強調で、閉じる階層には数えない）。
   const [selectedBadge, setSelectedBadge] = useState<string | null>(null);
   // 閉じたら上に載っていたモーダルと選択を畳む（表示モードは永続化するのでここでは触らない）。
-  useEffect(() => { if (!visible) { setShowModeInfo(false); setShowShortcutsModal(false); setShowUnlockInfo(false); setShowBadgeInfo(false); setSelectedBadge(null); } }, [visible]);
+  // 062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形
+  const [prevVisible, setPrevVisible] = useState(visible);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (!visible) { setShowModeInfo(false); setShowShortcutsModal(false); setShowUnlockInfo(false); setShowBadgeInfo(false); setSelectedBadge(null); }
+  }
   // 獲得日は保存していない＝日別の系列から導出する（`badgeEarnedDates`）。stats が変わるまで使い回す。
   const earnedDates = useMemo(
     () => (stats ? badgeEarnedDates(stats.dailyCounts, stats.dailyTimeMs) : {}),

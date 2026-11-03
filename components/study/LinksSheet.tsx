@@ -40,7 +40,12 @@ export function LinksSheet({ visible, onClose, links }: Props) {
   // キーボード操作（034）：J/K（iPhoneは↑/↓）でフォーカス、Return/Space でリンク先へ。
   const [focusedIndex, setFocusedIndex] = useState(0);
   const listRef = useRef<FlatList>(null);
-  useEffect(() => { if (visible) setFocusedIndex(0); }, [visible]);
+  // 開いたら先頭へ（062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形）
+  const [prevVisible, setPrevVisible] = useState(false);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (visible) setFocusedIndex(0);
+  }
 
   function move(dir: number) {
     setFocusedIndex((p) => {

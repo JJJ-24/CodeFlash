@@ -102,8 +102,6 @@ function ScheduleModal({
     const id = pushEscDismiss(() => setShowInfo(false));
     return () => removeEscDismiss(id);
   }, [showInfo]);
-  // シートを閉じたら畳む（次に開いたときは説明なしから始める）。
-  useEffect(() => { if (!visible) setShowInfo(false); }, [visible]);
   // ラベル欄にカーソルを置いたとき、末尾まで送ってキーボードの上へ出す。
   // ⚠️ **キーボードのアニメーション（約250ms）を待ってから送る**＝余白（キーボード insets）が
   // 増えるより先に送っても届かない。`automaticallyAdjustKeyboardInsets` 任せにせず明示的に
@@ -113,7 +111,14 @@ function ScheduleModal({
   // ---- 053：キーボード操作（docs/053「通知画面」の編集シート） ----
   const focusOrder: SheetFocus[] = ['hour', 'minute', 'weekdays', 'label', ...(goalEnabled ? ['goal' as const] : [])];
   const [focus, setFocus] = useState<SheetFocus | null>(null);
-  useEffect(() => { if (visible) setFocus(null); }, [visible]);
+  // 閉じたら ⓘ の説明を畳み、開いたらフォーカスなしから
+  // 062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形
+  const [prevVisible, setPrevVisible] = useState(visible);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (!visible) setShowInfo(false);
+    else setFocus(null);
+  }
   const labelRef = useRef<TextInputInstance>(null);
   const [labelEditing, setLabelEditing] = useState(false);
   const scrollYRef = useRef(0);

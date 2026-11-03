@@ -85,11 +85,14 @@ export function DeckSpeechModal({ visible, langs, langsBack, auto, onChange: onC
   useEffect(() => {
     if (!visible) return;
     getConfigurableScriptLanguages().then(setScriptOptions).catch(() => {});
-    // ⚠️ 依存に langsBack を入れない（編集のたびにトグルが作り直され、最後の1件を消した
-    //    瞬間に一覧ごと閉じてしまう）。開いた時点の保存値だけを見る。
-    setSplitSides(Object.keys(langsBack).length > 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
+  // 開いた時点の保存値から作り直す。⚠️ langsBack の変化では作り直さない（編集のたびにトグルが作り直され、
+  // 最後の1件を消した瞬間に一覧ごと閉じてしまう）（062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形）
+  const [prevVisible, setPrevVisible] = useState(false);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (visible) setSplitSides(Object.keys(langsBack).length > 0);
+  }
 
   /** 選べる文字体系（未取得のあいだは設定画面と同じく全部出しておく＝取得後に減る） */
   const scripts = CONFIGURABLE_SCRIPTS.filter(

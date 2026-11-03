@@ -54,14 +54,19 @@ export function PageViewerModal({ page, onClose, deckImages }: Props) {
   const visible = page !== null;
   // 閉じるアニメーションの間も中身を出し続ける（null にすると閉じかけで空になる）
   const [shown, setShown] = useState(page);
-  useEffect(() => { if (page) setShown(page); }, [page]);
+  // 062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形
+  if (page && page !== shown) setShown(page);
   const content = shown?.content ?? '';
   const isJson = useMemo(() => isJsonPage(content), [content]);
   const [tab, setTab] = useState<'preview' | 'source'>('preview');
   const [copied, setCopied] = useState(false);
 
   // 開くたびにプレビューから（最後に選んだ側は覚えない）
-  useEffect(() => { if (visible) setTab('preview'); }, [visible]);
+  const [prevVisible, setPrevVisible] = useState(false);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (visible) setTab('preview');
+  }
   const activeTab = isJson ? 'source' : tab;
 
   const sourceText = useMemo(() => {

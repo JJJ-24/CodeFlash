@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
 import { constants as KeyCommand } from 'react-native-key-command';
 
@@ -32,12 +32,13 @@ export function usePickerKeys<T>({ visible, items, value, onPick, onClose, onPre
 }) {
   const [focusedIndex, setFocusedIndex] = useState(0);
   const count = items.length;
-  useEffect(() => {
-    if (!visible) return;
-    setFocusedIndex(Math.max(0, items.indexOf(value)));
-    // 開いたとき・行数が変わったとき（非同期の読み込みが終わった）だけ置き直す。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, count]);
+  // 開いたとき・行数が変わったとき（非同期の読み込みが終わった）だけ今の値へ置き直す（062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形）
+  const resetKey = visible ? count : -1;
+  const [prevResetKey, setPrevResetKey] = useState(-1);
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey);
+    if (visible) setFocusedIndex(Math.max(0, items.indexOf(value)));
+  }
 
   const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollYRef = useRef(0);

@@ -44,12 +44,19 @@ export function DeckPickerModal({ visible, title, decks, onSelect, onClose, show
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
   const listRef = useRef<FlatList>(null);
 
-  useEffect(() => {
+  // 閉じたら最初の状態へ（062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形）
+  const [prevVisible, setPrevVisible] = useState(visible);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
     if (!visible) {
       setCreating(false);
       setNewName('');
       setSubmitting(false);
       setFocusedIndex(null);
+    }
+  }
+  useEffect(() => {
+    if (!visible) {
       // シートを閉じる際にキーボードを確実に閉じる。autoFocus の入力欄を開いたまま
       // 背景タップ・デッキ選択・親 unmount で閉じると、キーボード非表示通知が届かず
       // グローバル状態が固着して他画面が無限スクロールになるのを防ぐ。

@@ -143,17 +143,18 @@ export function InteractivePreviewModal({ visible, onClose, language, body, prev
 
   // 開くたびに console と WebView をリセット（土台の初期状態から＝反復学習の冪等性）。
   // 実行前/実行後もインライン側の状態（initialRan）に合わせ直す。
-  useEffect(() => {
+  // initialRan / transpileError は閉じている間しか変わらない（モーダル表示中はインラインを操作できない）。
+  // visible の立ち上がりで初期化するのが目的（062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形）
+  const [prevVisible, setPrevVisible] = useState(false);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
     if (visible) {
       setRan(initialRan);
       setLogs(initialLogs(initialRan));
       setPageTitle(null);
       setNonce((n) => n + 1);
     }
-    // initialRan / transpileError は閉じている間しか変わらない（モーダル表示中はインラインを操作できない）。
-    // visible の立ち上がりで初期化するのが目的。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }
 
   // 058：ページ内の入力欄にカーソルがあるか（EDITING_WATCH_SCRIPT が知らせる）。描き直すと入力欄も消えるので戻す
   const pageEditingRef = useRef(false);

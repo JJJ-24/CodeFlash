@@ -847,10 +847,12 @@ function PeriodPickerSheet({
 
   // キーボード操作（034・単一選択）：開いたとき現在値にフォーカス。J/K 移動、Space/Return で確定。
   const [focusedIndex, setFocusedIndex] = useState(0);
-  useEffect(() => {
+  // 062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形
+  const [prevVisible, setPrevVisible] = useState(false);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
     if (visible) { const i = options.findIndex((o) => o.key === value); setFocusedIndex(i >= 0 ? i : 0); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }
   function move(dir: number) { setFocusedIndex((p) => (p + dir + options.length) % options.length); }
   function activateFocused() { const o = options[focusedIndex]; if (o) { onSelect(o.key); onClose(); } }
   useKeyCommands([

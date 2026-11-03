@@ -61,9 +61,18 @@ export function useSwipeGesture({ screenWidth, currentIndex, goNext, goBack, fli
     translateX.value = withSpring(0);
   }
 
+  // 縦の取り消しは 20pt（かつては 10pt）。勢いよく右へ払うと指が上向きに弧を描き、最初に届く位置の時点で
+  // もう横 30pt 前後・縦 10〜16pt 動いている＝10pt だと横の判定より先に取り消しが成り立って空振りしていた
+  // （iOS 26 の「本文のどこからでも戻る」を止めた後に見えるようになった。それまでは先に iOS の戻るが反応していた）。
+  // 縦スクロールは縦の動きが横よりずっと大きいので、20pt でも縦スクロールに譲れる
+  // 左端 24pt から始めた動きは受け取らない（hitSlop の負の値＝受け取る範囲を内側へ縮める）＝iOS の「戻る」（左端の
+  // スワイプ・約 20pt）に任せて、どのカードでも一覧へ戻れるようにする。受け取ると、縦の取り消しを 20pt に広げた
+  // せいでカード送りが取り合いに勝ち、左端から払っても前のカードへ戻る／先頭ではとどまるだけになる。
+  // 包んでいる View は通常モード・全画面モードとも画面の左端から始まる（余白はその内側）
   const panGesture = Gesture.Pan()
+    .hitSlop({ left: -24 })
     .activeOffsetX([-15, 15])
-    .failOffsetY([-10, 10])
+    .failOffsetY([-20, 20])
     .onUpdate((e) => {
       translateX.value = e.translationX * 0.3;
     })

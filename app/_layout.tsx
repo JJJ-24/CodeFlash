@@ -208,9 +208,12 @@ function RootStack() {
       <Stack.Screen name="tags/new" options={{ presentation: 'fullScreenModal', headerShown: false }} />
       <Stack.Screen name="tags/[tagId]/edit" options={{ presentation: 'fullScreenModal', headerShown: false }} />
       <Stack.Screen name="tags/[tagId]/cards" options={{ headerShown: false }} />
+      {/* fullScreenGestureEnabled: false＝iOS 26 からの「本文のどこからでも右スワイプで戻る」を止める（左端からの戻るは残る）。
+          既定（iOS 26 以上で true）のままだと、カードを勢いよく右へスワイプしたとき前のカードではなく一覧へ戻ってしまう
+          （カード送りの横 Pan より先に iOS の戻るが反応する） */}
       <Stack.Screen
         name="study/session"
-        options={{ headerShown: false, animation: 'fade', title: '' }}
+        options={{ headerShown: false, animation: 'fade', title: '', fullScreenGestureEnabled: false }}
       />
       <Stack.Screen name="search" options={{ headerShown: false, animation: 'none' }} />
       <Stack.Screen name="about" options={{ headerShown: false }} />

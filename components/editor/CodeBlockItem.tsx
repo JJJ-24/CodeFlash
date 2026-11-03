@@ -311,7 +311,8 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   // 058：止まり先の青枠と位置（位置はブロックの上端から見た y＝セクションはブロックの直接の子）
   const subRing = (sub: CodeSubStop) =>
     focusedSub === sub ? <View pointerEvents="none" style={[styles.subRing, { borderColor: theme.colors.primary }]} /> : null;
-  const subLayout = (sub: CodeSubStop) => (e: { nativeEvent: { layout: { y: number; height: number } } }) => {
+  // ⚠️ 062：「ref を使う関数を作る関数」をレンダー中に呼ばせない（React Compiler の lint〈refs〉）＝(key, e) を受ける1つの関数にする
+  const onSubLayoutEvent = (sub: CodeSubStop, e: { nativeEvent: { layout: { y: number; height: number } } }) => {
     sectionYRef.current[sub] = e.nativeEvent.layout.y;
     onSubLayout?.(sub, e.nativeEvent.layout.y, e.nativeEvent.layout.height);
   };
@@ -353,7 +354,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   };
   // keepEditing＝編集の見た目を残す（残さないと一覧の後ろでブロックが縮み、閉じたあと伸びてちらつく）
   const langModalShown = useOverlayFocus(langModalVisible, { keepEditing: true });
-  const langKeys = usePickerKeys({
+  const { focusedIndex: langKeysFocusedIndex, onRowLayout: langKeysOnRowLayout, scrollProps: langKeysScrollProps, scrollRef: langKeysScrollRef } = usePickerKeys({
     visible: langModalVisible,
     items: LANGUAGES,
     value: block.language,
@@ -368,7 +369,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
     langFade.setValue(0);
     Animated.timing(langFade, { toValue: 1, duration: 150, useNativeDriver: true }).start();
     const id = setTimeout(() => {
-      langKeys.scrollRef.current?.scrollTo({ y: Math.max(0, selectedLangYRef.current - 40), animated: false });
+      langKeysScrollRef.current?.scrollTo({ y: Math.max(0, selectedLangYRef.current - 40), animated: false });
     }, 30);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -612,7 +613,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
           {/* SQL ブロック固有の初期化SQL（クエリ本体の前にデッキ共通の後で流す）。SQL は Pro 機能のため非Proでは非表示。
               プレビューでは非表示＝学習画面（CodeRunnerView）は土台を使うだけで表示しないため（下の4セクションも同じ） */}
           {block.language === 'sql' && isPro && !isPreview && (
-            <View style={[styles.initSqlSection, { borderTopColor: theme.colors.border }]} onLayout={subLayout('sqlInit')}>
+            <View style={[styles.initSqlSection, { borderTopColor: theme.colors.border }]} onLayout={(e) => onSubLayoutEvent('sqlInit', e)}>
               {subRing('sqlInit')}
               <Pressable style={styles.initSqlHeader} onPress={() => setShowInitSql((v) => !v)} hitSlop={6}>
                 <Ionicons name={showInitSql ? 'chevron-down' : 'chevron-forward'} size={theme.fontSize.sm} color="#C9C9C9" />
@@ -696,7 +697,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
           {/* SQL ブロック：どのデッキ初期化SQLを流すか（045）。HTML と同じ部品・同じ規則。
               SQL は言語自体が Pro 限定なので、表示条件も Pro のみで揃えてある */}
           {block.language === 'sql' && isPro && !isPreview && sqlStages.length > 0 && (
-            <View onLayout={subLayout('sqlStage')}>
+            <View onLayout={(e) => onSubLayoutEvent('sqlStage', e)}>
               <DeckStagePicker
                 kind="sql"
                 stages={sqlStages}
@@ -711,7 +712,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
 
           {/* web 系ブロック固有の HTML/CSS 土台（web プレビューの土台。デッキ共通の後・本文の前に積む）。Pro 機能のため非Proでは非表示 */}
           {isWebLang && isPro && !isPreview && (
-            <View style={[styles.initSqlSection, { borderTopColor: theme.colors.border }]} onLayout={subLayout('htmlInit')}>
+            <View style={[styles.initSqlSection, { borderTopColor: theme.colors.border }]} onLayout={(e) => onSubLayoutEvent('htmlInit', e)}>
               {subRing('htmlInit')}
               <Pressable style={styles.initSqlHeader} onPress={() => setShowInitHtml((v) => !v)} hitSlop={6}>
                 <Ionicons name={showInitHtml ? 'chevron-down' : 'chevron-forward'} size={theme.fontSize.sm} color="#C9C9C9" />
@@ -793,7 +794,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
           {/* web 系ブロック：どのデッキ HTML/CSS 土台を積むか（ブロック土台の下＝本文から近い順＝強い順。SQL と同じ並び）。デッキに土台が無ければ選ぶ対象が
               無いので出さない。Pro 機能のため非Proでは非表示（土台自体も積まれない） */}
           {isWebLang && isPro && !isPreview && deckStages.length > 0 && (
-            <View onLayout={subLayout('htmlStage')}>
+            <View onLayout={(e) => onSubLayoutEvent('htmlStage', e)}>
               <DeckStagePicker
                 kind="html"
                 stages={deckStages}
@@ -816,7 +817,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
           {block.language === 'python' && isPro && pyPageList.length > 0 && (
             <View
               onLayout={(e) => {
-                subLayout('pyPages')(e);
+                onSubLayoutEvent('pyPages', e);
                 pyPagesYRef.current = e.nativeEvent.layout.y;
                 Object.keys(pyPageRowsRef.current).forEach((k) => reportPyPageRow(Number(k)));
               }}
@@ -837,7 +838,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
           {/* html ブロック：実行前プレビューに本文も描画するか（土台に書き足して完成させる出題向け）。
               既定 OFF＝「表示結果を予想させる」出題の答えを先に見せない。Pro 機能のため非Proでは非表示 */}
           {block.language === 'html' && isPro && !isPreview && (
-            <View style={[styles.initSqlSection, { borderTopColor: theme.colors.border }]} onLayout={subLayout('previewInit')}>
+            <View style={[styles.initSqlSection, { borderTopColor: theme.colors.border }]} onLayout={(e) => onSubLayoutEvent('previewInit', e)}>
               {subRing('previewInit')}
               <View style={styles.initSqlHeader}>
                 {/* 状態はスイッチが示すのでアイコンは置かない。幅だけ残して折りたたみの行とラベルの書き出しをそろえる */}
@@ -911,16 +912,16 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
         <Pressable style={[styles.overlay, bandAvoid]} onPress={() => setLangModalVisible(false)}>
           <View style={[styles.langModal, { backgroundColor: theme.colors.surface, width: Math.max(220, width * 0.5) }]}>
             <Text style={[styles.langModalTitle, { color: theme.colors.text, fontSize: theme.fontSize.md }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>{t('editor.selectLanguage')}</Text>
-            <ScrollView ref={langKeys.scrollRef} {...langKeys.scrollProps}>
+            <ScrollView ref={langKeysScrollRef} {...langKeysScrollProps}>
               {LANGUAGES.map((lang, i) => (
                 <TouchableOpacity
                   key={lang}
                   onLayout={(e) => {
-                    langKeys.rowLayout(i)(e);
+                    langKeysOnRowLayout(i, e);
                     if (block.language === lang) selectedLangYRef.current = e.nativeEvent.layout.y;
                   }}
                   // 背景＝キーのフォーカス（開いたときは今の言語）。選択中の言語は文字色と ✓ で示す
-                  style={[styles.langOption, langKeys.focusedIndex === i && { backgroundColor: theme.colors.primaryLight }]}
+                  style={[styles.langOption, langKeysFocusedIndex === i && { backgroundColor: theme.colors.primaryLight }]}
                   onPress={() => {
                     selectLanguage(lang);
                     setLangModalVisible(false);

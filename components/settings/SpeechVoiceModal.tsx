@@ -102,11 +102,11 @@ export function SpeechVoiceModal({ visible, language, value, peers, onSelect, on
   // 表示中だけ担当する（非表示のあいだ登録を持たない）。試聴を Space にしないのは、聞き比べて
   // いるときに選ぶつもりのない声を選んでしまわないため。
   const items: (string | null)[] = [null, ...voices.map((v) => v.identifier)];
-  const keys = usePickerKeys({
+  const { focusedIndex: keysFocusedIndex, onRowLayout: keysOnRowLayout, scrollProps: keysScrollProps, scrollRef: keysScrollRef } = usePickerKeys({
     visible, items, value, onPick: onSelect, onClose,
     onPreview: (id) => preview(id === null ? undefined : voices.find((v) => v.identifier === id)),
   });
-  const focusBg = (i: number) => (keys.focusedIndex === i ? { backgroundColor: theme.colors.primaryLight } : null);
+  const focusBg = (i: number) => (keysFocusedIndex === i ? { backgroundColor: theme.colors.primaryLight } : null);
 
   const rowStyle = {
     flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10,
@@ -142,9 +142,9 @@ export function SpeechVoiceModal({ visible, language, value, peers, onSelect, on
               {t('settings.speechVoiceHint', { name: speechLanguageLabel(language, t, peers) })}
             </Text>
           </View>
-          <ScrollView ref={keys.scrollRef} {...keys.scrollProps}>
+          <ScrollView ref={keysScrollRef} {...keysScrollProps}>
             {/* 「自動」＝端末の既定に任せる（選択の取り消し） */}
-            <Pressable onPress={() => { onSelect(null); onClose(); }} style={[rowStyle, focusBg(0)]} onLayout={keys.rowLayout(0)}>
+            <Pressable onPress={() => { onSelect(null); onClose(); }} style={[rowStyle, focusBg(0)]} onLayout={(e) => keysOnRowLayout(0, e)}>
               {previewButton()}
               <Text
                 style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}
@@ -163,7 +163,7 @@ export function SpeechVoiceModal({ visible, language, value, peers, onSelect, on
                 key={v.identifier}
                 onPress={() => { onSelect(v.identifier); onClose(); }}
                 style={[rowStyle, focusBg(i + 1)]}
-                onLayout={keys.rowLayout(i + 1)}
+                onLayout={(e) => keysOnRowLayout(i + 1, e)}
               >
                 {previewButton(v)}
                 <Text

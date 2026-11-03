@@ -28,6 +28,41 @@ type ModalConfig =
   | { kind: 'info'; title?: string; message: string }
   | { kind: 'confirm'; title?: string; message: string; actions: ModalAction[] };
 
+type DataRowSpec = { title: string; info: string; onPress: () => void; showInfo: boolean; setShowInfo: (v: boolean) => void };
+
+/**
+ * データ管理の1行（タイトル＋ⓘ＋›、ⓘ の説明は行の中）。
+ * ⚠️ 062：かつては画面の中の関数（renderRow）をレンダー中に呼んでいた＝ハンドラを関数に渡す形で React Compiler の
+ *    lint〈refs〉の誤検知になった。コンポーネントにしても View の並びは同じ（SettingsFocusGroup の直接の子のまま）
+ */
+function DataRow({ row }: { row: DataRowSpec }) {
+  const theme = useTheme();
+  return (
+    <SettingsFocusGroup>
+      <SettingsFocusRow onActivate={row.onPress}>
+      <Pressable style={styles.dataRow} onPress={row.onPress}>
+        <Text style={[styles.dataRowTitle, { color: theme.colors.text, fontSize: theme.fontSize.md, flexShrink: 1 }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>{row.title}</Text>
+        <Pressable onPress={() => row.setShowInfo(!row.showInfo)} hitSlop={8}>
+          <Ionicons
+            name={row.showInfo ? 'information-circle' : 'information-circle-outline'}
+            size={Math.max(theme.fontSize.lg, 20)}
+            color={theme.colors.textTertiary}
+          />
+        </Pressable>
+        <View style={{ flex: 1 }} />
+        <Ionicons name="chevron-forward" size={theme.fontSize.lg} color={theme.colors.iconSubtle} />
+      </Pressable>
+      {/* 説明は行の中＝青枠が説明ごと囲む（行のあいだに区切り線しか無いので、青枠を区切り線まで広げるため） */}
+      {row.showInfo && (
+        <View style={[styles.syncInfoBox, { backgroundColor: theme.colors.background }]}>
+          <InfoContent text={row.info} />
+        </View>
+      )}
+      </SettingsFocusRow>
+    </SettingsFocusGroup>
+  );
+}
+
 export default function DataSettingsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -265,7 +300,7 @@ export default function DataSettingsScreen() {
   const [showTsvExportInfo, setShowTsvExportInfo] = useState(false);
   const [showTsvImportInfo, setShowTsvImportInfo] = useState(false);
 
-  const rows: { title: string; info: string; onPress: () => void; showInfo: boolean; setShowInfo: (v: boolean) => void }[] = [
+  const rows: DataRowSpec[] = [
     { title: t('dataManagement.exportTitle'), info: t('dataManagement.exportInfo'), onPress: handleExport, showInfo: showExportInfo, setShowInfo: setShowExportInfo },
     { title: t('dataManagement.importTitle'), info: t('dataManagement.importInfo'), onPress: handleImport, showInfo: showImportInfo, setShowInfo: setShowImportInfo },
     { title: t('dataManagement.exportTsv'), info: t('dataManagement.exportTsvInfo'), onPress: handleTsvExport, showInfo: showTsvExportInfo, setShowInfo: setShowTsvExportInfo },
@@ -276,30 +311,6 @@ export default function DataSettingsScreen() {
   const rowPairs = [[rows[0], rows[1]], [rows[2], rows[3]]];
 
   // 053 Phase 4：各行は Return だけ（専用キーは付けない＝文字キーは手が触れて押しうる。Return は右端で押し間違えにくい）
-  const renderRow = (row: (typeof rows)[number]) => (
-    <SettingsFocusGroup key={row.title}>
-      <SettingsFocusRow onActivate={row.onPress}>
-      <Pressable style={styles.dataRow} onPress={row.onPress}>
-        <Text style={[styles.dataRowTitle, { color: theme.colors.text, fontSize: theme.fontSize.md, flexShrink: 1 }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>{row.title}</Text>
-        <Pressable onPress={() => row.setShowInfo(!row.showInfo)} hitSlop={8}>
-          <Ionicons
-            name={row.showInfo ? 'information-circle' : 'information-circle-outline'}
-            size={Math.max(theme.fontSize.lg, 20)}
-            color={theme.colors.textTertiary}
-          />
-        </Pressable>
-        <View style={{ flex: 1 }} />
-        <Ionicons name="chevron-forward" size={theme.fontSize.lg} color={theme.colors.iconSubtle} />
-      </Pressable>
-      {/* 説明は行の中＝青枠が説明ごと囲む（行のあいだに区切り線しか無いので、青枠を区切り線まで広げるため） */}
-      {row.showInfo && (
-        <View style={[styles.syncInfoBox, { backgroundColor: theme.colors.background }]}>
-          <InfoContent text={row.info} />
-        </View>
-      )}
-      </SettingsFocusRow>
-    </SettingsFocusGroup>
-  );
 
   const shortcutSections = [
     { title: t('shortcut.catFocus'), items: [
@@ -364,9 +375,9 @@ export default function DataSettingsScreen() {
         rowPairs.map((pair, i) => (
           // 上下の余白を区切り線までの距離（gap 12＋区切り線の余白 8＝20）とそろえる＝青枠の中で文字が上下の真ん中に来る
           <SettingsFocusGroup key={i} frame bleed={24} style={[styles.card, { backgroundColor: theme.colors.surface, paddingVertical: 20 }]}>
-            {renderRow(pair[0])}
+            <DataRow row={pair[0]} />
             <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 8 }} />
-            {renderRow(pair[1])}
+            <DataRow row={pair[1]} />
           </SettingsFocusGroup>
         ))
       )}

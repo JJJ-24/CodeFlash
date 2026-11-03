@@ -75,8 +75,8 @@ export function SpeechLanguageModal({ visible, script, value, onSelect, onClose,
   // 053：J/K・Return/Space（選んで閉じる）・Esc。表示中だけ担当する（非表示のあいだ登録を持たない）。
   // 一覧は非同期に読むので、読み終えて行数が変わったら選ばれている行へ置き直す（フック側）。
   const items: (string | null)[] = allowInherit ? [null, ...rows] : rows;
-  const keys = usePickerKeys({ visible, items, value, onPick: onSelect, onClose });
-  const focusBg = (i: number) => (keys.focusedIndex === i ? { backgroundColor: theme.colors.primaryLight } : null);
+  const { focusedIndex: keysFocusedIndex, onRowLayout: keysOnRowLayout, scrollProps: keysScrollProps, scrollRef: keysScrollRef } = usePickerKeys({ visible, items, value, onPick: onSelect, onClose });
+  const focusBg = (i: number) => (keysFocusedIndex === i ? { backgroundColor: theme.colors.primaryLight } : null);
   const offset = allowInherit ? 1 : 0;
 
   return (
@@ -110,7 +110,7 @@ export function SpeechLanguageModal({ visible, script, value, onSelect, onClose,
                 : t('settings.speechScriptLangHint', { name: scriptName })}
             </Text>
           </View>
-          <ScrollView ref={keys.scrollRef} {...keys.scrollProps}>
+          <ScrollView ref={keysScrollRef} {...keysScrollProps}>
             {/* 050 Phase 2：デッキ側だけに出す「上書きしない」行。声ピッカーの「自動」と同じ役割で、
                 ⚠️ **これが無いとデッキの上書きを解除できない**（一度選ぶと元に戻せなくなる）。 */}
             {allowInherit && (
@@ -121,7 +121,7 @@ export function SpeechLanguageModal({ visible, script, value, onSelect, onClose,
                   paddingHorizontal: 16, paddingVertical: 12,
                   borderBottomWidth: 1, borderBottomColor: theme.colors.border,
                 }, focusBg(0)]}
-                onLayout={keys.rowLayout(0)}
+                onLayout={(e) => keysOnRowLayout(0, e)}
               >
                 <Text
                   style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}
@@ -152,7 +152,7 @@ export function SpeechLanguageModal({ visible, script, value, onSelect, onClose,
                   paddingHorizontal: 16, paddingVertical: 12,
                   borderBottomWidth: 1, borderBottomColor: theme.colors.border,
                 }, focusBg(i + offset)]}
-                onLayout={keys.rowLayout(i + offset)}
+                onLayout={(e) => keysOnRowLayout(i + offset, e)}
               >
                 <Text
                   style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}

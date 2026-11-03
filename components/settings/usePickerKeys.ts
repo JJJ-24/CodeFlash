@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
 import { constants as KeyCommand } from 'react-native-key-command';
 
@@ -12,7 +12,7 @@ import { useKeyCommands } from '@/lib/useKeyCommands';
  * - 開いたときのフォーカスは**いま選ばれている行**（どこから動かせばよいかが一目で分かる）。
  *   一覧を非同期に読む画面（言語・声）は、読み終えて行数が変わったときに選ばれている行へ置き直す。
  * - 行が画面外なら見える位置までスクロールする：各行（**ScrollView の中身の直接の子**）に
- *   `rowLayout(i)` を当て、ScrollView に `scrollRef` と `scrollProps` を渡す。
+ *   `onLayout={(e) => keys.onRowLayout(i, e)}` を当て、ScrollView に `scrollRef` と `scrollProps` を渡す。
  * - 矢印は iPad でも登録する（一覧に入力欄は無い）。ただしカードエディタ・学習セッションの上に出す一覧は
  *   `arrows: false`＝iPad で登録すると矢印のキャッシュが残り、編集中のカーソル移動を奪う（054 のアラートと同じ）。
  * - 表示中だけキーを担当する（親は `suspendKeys` / `active` でキーを手放していること）。
@@ -77,16 +77,17 @@ export function usePickerKeys<T>({ visible, items, value, onPick, onClose, onPre
     ...(onPreview ? [{ input: 's', handler: () => { if (focusedIndex < count) onPreview(items[focusedIndex]); } }] : []),
   ], visible);
 
+  // ⚠️ 062：行の位置は `onRowLayout(i, e)` の1つで受ける（かつての `rowLayout(i)` は「ref を使う関数を作る関数」を
+  //    レンダー中に呼ばせる形で、React Compiler の lint〈refs〉に掛かった）。使う側は `onLayout={(e) => keys.onRowLayout(i, e)}`
+  const onViewportLayout = useCallback((e: LayoutChangeEvent) => { viewportHRef.current = e.nativeEvent.layout.height; }, []);
+  const onScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => { scrollYRef.current = e.nativeEvent.contentOffset.y; }, []);
+  const onRowLayout = useCallback((i: number, e: LayoutChangeEvent) => {
+    layouts.current.set(i, { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height });
+  }, []);
   return {
     focusedIndex,
     scrollRef,
-    scrollProps: {
-      onLayout: (e: LayoutChangeEvent) => { viewportHRef.current = e.nativeEvent.layout.height; },
-      onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => { scrollYRef.current = e.nativeEvent.contentOffset.y; },
-      scrollEventThrottle: 16,
-    },
-    rowLayout: (i: number) => (e: LayoutChangeEvent) => {
-      layouts.current.set(i, { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height });
-    },
+    scrollProps: { onLayout: onViewportLayout, onScroll, scrollEventThrottle: 16 },
+    onRowLayout,
   };
 }

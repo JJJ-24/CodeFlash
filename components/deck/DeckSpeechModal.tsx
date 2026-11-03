@@ -116,7 +116,8 @@ export function DeckSpeechModal({ visible, langs, langsBack, auto, onChange: onC
   const scrollRef = useRef<ScrollViewInstance>(null);
   /** 各行の Y 座標（ScrollView の中身の直接の子の位置）＝フォーカス移動時に見える位置へ送る */
   const rowYRef = useRef<Record<string, number>>({});
-  const rowLayout = (key: string) => (e: { nativeEvent: { layout: { y: number } } }) => { rowYRef.current[key] = e.nativeEvent.layout.y; };
+  // ⚠️ 062：「ref を使う関数を作る関数」をレンダー中に呼ばせない（React Compiler の lint〈refs〉）＝(key, e) を受ける1つの関数にする
+  const onRowLayout = (key: string, e: { nativeEvent: { layout: { y: number } } }) => { rowYRef.current[key] = e.nativeEvent.layout.y; };
 
   // 閉じたらフォーカスを捨てる（次に開いたとき前回の位置が残っていると驚く＝DeckStagesModal と同じ）
   useEffect(() => {
@@ -196,7 +197,7 @@ export function DeckSpeechModal({ visible, langs, langsBack, auto, onChange: onC
       <Pressable
         key={`${back ? 'back' : 'front'}-${script}`}
         style={[styles.row, { borderColor: theme.colors.border }, focusRing(`${back ? 'back' : 'front'}-${script}`, 12)]}
-        onLayout={rowLayout(`${back ? 'back' : 'front'}-${script}`)}
+        onLayout={(e) => onRowLayout(`${back ? 'back' : 'front'}-${script}`, e)}
         onPress={() => setPicking({ script, back })}
       >
         <Text
@@ -301,7 +302,7 @@ export function DeckSpeechModal({ visible, langs, langsBack, auto, onChange: onC
                 選べる文字体系が無くてもこの行は出す。ピッカー先頭の「アプリ設定」が唯一の解除手段。 */}
             <Pressable
               style={[styles.row, { borderColor: theme.colors.border }, focusRing('auto', 12)]}
-              onLayout={rowLayout('auto')}
+              onLayout={(e) => onRowLayout('auto', e)}
               onPress={() => setPickingAuto(true)}
             >
               <Text
@@ -333,7 +334,7 @@ export function DeckSpeechModal({ visible, langs, langsBack, auto, onChange: onC
             ) : (
               <>
                 {/* 051：既定 OFF。ON のときだけ裏面の一覧が続く */}
-                <View style={[styles.toggleRow, { borderColor: theme.colors.border }, focusRing('split', 8)]} onLayout={rowLayout('split')}>
+                <View style={[styles.toggleRow, { borderColor: theme.colors.border }, focusRing('split', 8)]} onLayout={(e) => onRowLayout('split', e)}>
                   <Text
                     style={[styles.rowTitle, { color: theme.colors.text, fontSize: theme.fontSize.md }]}
                     maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}

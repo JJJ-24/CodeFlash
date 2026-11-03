@@ -42,7 +42,7 @@ export function DeckStageChoiceModal({ visible, kind, stages, activeStageId, onS
   }, [visible, fade]);
 
   const items: (string | null)[] = [null, ...stages.map((st) => st.id)];
-  const picker = usePickerKeys({
+  const { focusedIndex: pickerFocusedIndex, onRowLayout: pickerOnRowLayout, scrollProps: pickerScrollProps, scrollRef: pickerScrollRef } = usePickerKeys({
     visible,
     items,
     value: activeStageId,
@@ -70,7 +70,7 @@ export function DeckStageChoiceModal({ visible, kind, stages, activeStageId, onS
               {t(keys.pickerLabel)}
             </Text>
           </View>
-          <ScrollView ref={picker.scrollRef} {...picker.scrollProps}>
+          <ScrollView ref={pickerScrollRef} {...pickerScrollProps}>
             {items.map((id, i) => {
               const stage = id ? stages.find((st) => st.id === id) : undefined;
               const label = id === null
@@ -80,8 +80,8 @@ export function DeckStageChoiceModal({ visible, kind, stages, activeStageId, onS
                 <Pressable
                   key={id ?? '__none'}
                   onPress={() => { onSelect(id); onClose(); }}
-                  onLayout={picker.rowLayout(i)}
-                  style={[rowStyle, picker.focusedIndex === i && { backgroundColor: theme.colors.primaryLight }]}
+                  onLayout={(e) => pickerOnRowLayout(i, e)}
+                  style={[rowStyle, pickerFocusedIndex === i && { backgroundColor: theme.colors.primaryLight }]}
                 >
                   <Text
                     style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}

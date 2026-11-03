@@ -52,8 +52,8 @@ export function SpeechAutoModal({ visible, value, onSelect, onClose, allowInheri
 
   // 053：J/K・Return/Space（選んで閉じる）・Esc。表示中だけ担当する。
   const items: (SpeechAutoMode | null)[] = allowInherit ? [null, ...SPEECH_AUTO_MODES] : [...SPEECH_AUTO_MODES];
-  const keys = usePickerKeys({ visible, items, value, onPick: onSelect, onClose });
-  const focusBg = (i: number) => (keys.focusedIndex === i ? { backgroundColor: theme.colors.primaryLight } : null);
+  const { focusedIndex: pickerFocused, scrollRef: pickerScrollRef, scrollProps: pickerScrollProps, onRowLayout } = usePickerKeys({ visible, items, value, onPick: onSelect, onClose });
+  const focusBg = (i: number) => (pickerFocused === i ? { backgroundColor: theme.colors.primaryLight } : null);
 
   const rowStyle = {
     flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10,
@@ -85,10 +85,10 @@ export function SpeechAutoModal({ visible, value, onSelect, onClose, allowInheri
               {t('settings.speechAutoHint')}
             </Text>
           </View>
-          <ScrollView ref={keys.scrollRef} {...keys.scrollProps}>
+          <ScrollView ref={pickerScrollRef} {...pickerScrollProps}>
             {/* デッキ側だけに出す「上書きしない」行。⚠️ これが無いとデッキの上書きを解除できない。 */}
             {allowInherit && (
-              <Pressable onPress={() => { onSelect(null); onClose(); }} style={[rowStyle, focusBg(0)]} onLayout={keys.rowLayout(0)}>
+              <Pressable onPress={() => { onSelect(null); onClose(); }} style={[rowStyle, focusBg(0)]} onLayout={(e) => onRowLayout(0, e)}>
                 <Text
                   style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
@@ -114,7 +114,7 @@ export function SpeechAutoModal({ visible, value, onSelect, onClose, allowInheri
                 key={mode}
                 onPress={() => { onSelect(mode); onClose(); }}
                 style={[rowStyle, focusBg(allowInherit ? i + 1 : i)]}
-                onLayout={keys.rowLayout(allowInherit ? i + 1 : i)}
+                onLayout={(e) => onRowLayout(allowInherit ? i + 1 : i, e)}
               >
                 <Text
                   style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}

@@ -15,6 +15,7 @@ import DraggableFlatList, { RenderItemParams, ScaleDecorator } from 'react-nativ
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { constants as KeyCommand } from 'react-native-key-command';
 
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { ArchivePill, useArchivePill } from '@/components/ArchivePill';
 import { CountBadge } from '@/components/CountBadge';
@@ -263,8 +264,7 @@ export default function HomeScreen() {
   ]);
   const { archivePill, showArchivePill } = useArchivePill();
   // フォーカス effect（deps 空）から最新の一覧を参照するための ref
-  const displayedDecksRef = useRef(displayedDecks);
-  displayedDecksRef.current = displayedDecks;
+  const displayedDecksRef = useLatestRef(displayedDecks);
 
   // ⚠️ フォーカスの effect は、中で使う setFocusDeckId・listRef・displayedDecksRef の宣言より後ろに置く
   //    （前に置くと React Compiler の lint〈immutability〉になる・062 Phase 3）

@@ -1,14 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import {
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useRef,
-  useState,
-  type Dispatch,
-  type Ref,
-  type SetStateAction
-} from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Dispatch, type Ref, type SetStateAction, useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Keyboard,
@@ -343,8 +334,7 @@ export function BlockEditor({
   // 059：Python の「デッキのページ」の一覧の開閉（ブロックごと）。J/K の止まり先が開閉に依存する（開いているときだけ URL に止まる）ので、
   // コードブロックではなくここで持つ。キーのハンドラから読むので ref にも控える
   const [pyPagesOpenMap, setPyPagesOpenMap] = useState<Record<string, boolean>>({});
-  const pyPagesOpenRef = useRef(pyPagesOpenMap);
-  pyPagesOpenRef.current = pyPagesOpenMap;
+  const pyPagesOpenRef = useRef(pyPagesOpenMap); // 最新値は下の useLayoutEffect で写す
   // 059：止まっている URL のページを見る画面を開く（Return／V）
   const [pyPageOpenTriggerMap, setPyPageOpenTriggerMap] = useState<Record<string, { index: number; n: number }>>({});
   // 058：止まり先の位置（ブロックの上端から見た y・高さ）。キーは `${ブロック}:${止まり先}`
@@ -486,17 +476,23 @@ export function BlockEditor({
 
   const currentBlocks = blocksByTab[activeTab];
 
-  // Sync mutable state into refs so key handlers always see fresh values
-  activeTabRef.current = activeTab;
-  editorModeRef.current = editorMode;
-  isSortModeRef.current = isSortMode;
-  isPreviewRef.current = isPreview;
-  currentBlocksRef.current = currentBlocks;
-  focusedBlockIndexRef.current = focusedBlockIndex;
-  focusedSubRef.current = focusedSub;
-  addMenuVisibleRef.current = addMenuVisible;
-  addMenuFocusIndexRef.current = addMenuFocusIndex;
-  footerFocusRef.current = footerFocus;
+  // キーのハンドラが今の値を読めるよう、state を ref へ写す。
+  // ⚠️ 062：レンダー中ではなく描画が確定した直後（useLayoutEffect）に写す＝キーは描画の確定後に届くので読む値は同じ
+  //   （レンダー中に ref へ書くと React Compiler の lint〈refs〉）。宣言は上（それより前の関数が使う）のまま、写すのだけここ。
+  //   ⚠️ これらの ref を**レンダー中に読まない**（1つ前の値が読める）＝読むのはキー・タッチのハンドラと effect だけ
+  useLayoutEffect(() => {
+    activeTabRef.current = activeTab;
+    editorModeRef.current = editorMode;
+    isSortModeRef.current = isSortMode;
+    isPreviewRef.current = isPreview;
+    currentBlocksRef.current = currentBlocks;
+    focusedBlockIndexRef.current = focusedBlockIndex;
+    focusedSubRef.current = focusedSub;
+    addMenuVisibleRef.current = addMenuVisible;
+    addMenuFocusIndexRef.current = addMenuFocusIndex;
+    footerFocusRef.current = footerFocus;
+    pyPagesOpenRef.current = pyPagesOpenMap;
+  });
 
   // 056：末尾の止まり先。タグが1つも無ければタグ欄には止めない（選べるものが無い）・アーカイブは編集時のみ。
   const footerStops: FooterFocus[] = [
@@ -563,19 +559,19 @@ export function BlockEditor({
 
   // 055 と同じ：項目の中をタップしたら青枠をそこへ移す（ショートカット ON のときだけ・スクロールの指は除く）
   const footerTouchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const tapToClaimFooter = (stop: FooterFocus) => ({
-    onTouchStart: (e: GestureResponderEvent) => {
-      footerTouchStartRef.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
-    },
-    onTouchEnd: (e: GestureResponderEvent) => {
-      const s = footerTouchStartRef.current;
-      footerTouchStartRef.current = null;
-      if (!s || !keyboardShortcutsEnabled || isSortModeRef.current || isPreviewRef.current) return;
-      if (Math.abs(e.nativeEvent.pageX - s.x) < 10 && Math.abs(e.nativeEvent.pageY - s.y) < 10) focusFooter(stop);
-    },
-    onTouchCancel: () => { footerTouchStartRef.current = null; },
-  });
-  const footerLayout = (stop: FooterFocus) => (e: LayoutChangeEvent) => {
+  // ⚠️ 062：「ref を使う関数を作る関数」をレンダー中に呼ばせない（React Compiler の lint〈refs〉）＝(stop, e) を受ける関数にして、
+  //    JSX では `onTouchEnd={(e) => onFooterTouchEnd("tags", e)}` のように渡す
+  const onFooterTouchStart = (e: GestureResponderEvent) => {
+    footerTouchStartRef.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+  };
+  const onFooterTouchEnd = (stop: FooterFocus, e: GestureResponderEvent) => {
+    const s = footerTouchStartRef.current;
+    footerTouchStartRef.current = null;
+    if (!s || !keyboardShortcutsEnabled || isSortModeRef.current || isPreviewRef.current) return;
+    if (Math.abs(e.nativeEvent.pageX - s.x) < 10 && Math.abs(e.nativeEvent.pageY - s.y) < 10) focusFooter(stop);
+  };
+  const onFooterTouchCancel = () => { footerTouchStartRef.current = null; };
+  const onFooterLayout = (stop: FooterFocus, e: LayoutChangeEvent) => {
     footerLayoutRef.current[stop] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height };
   };
 
@@ -1036,9 +1032,9 @@ export function BlockEditor({
           style={styles.addArea}
           onLayout={(e) => {
             addAreaYRef.current = e.nativeEvent.layout.y;
-            footerLayout("add")(e);
+            onFooterLayout("add", e);
           }}
-          {...tapToClaimFooter("add")}
+          onTouchStart={onFooterTouchStart} onTouchEnd={(e) => onFooterTouchEnd("add", e)} onTouchCancel={onFooterTouchCancel}
         >
           {addMenuVisible ? (
             <View
@@ -1189,7 +1185,7 @@ export function BlockEditor({
       {/* タグ選択・アーカイブ・デッキ名（編集モードだけ）。タグとアーカイブはデッキ編集と同じ白枠 */}
       {isEditMode && (
         <>
-          <View style={[styles.whiteCard, styles.tagSection, { backgroundColor: theme.colors.surface }]} onLayout={footerLayout("tags")} {...tapToClaimFooter("tags")}>
+          <View style={[styles.whiteCard, styles.tagSection, { backgroundColor: theme.colors.surface }]} onLayout={(e) => onFooterLayout("tags", e)} onTouchStart={onFooterTouchStart} onTouchEnd={(e) => onFooterTouchEnd("tags", e)} onTouchCancel={onFooterTouchCancel}>
             <Text
               style={[
                 styles.tagLabel,
@@ -1212,8 +1208,8 @@ export function BlockEditor({
           {onArchivedChange && (
             <View
               style={[styles.whiteCard, styles.archiveCard, { backgroundColor: theme.colors.surface }]}
-              onLayout={footerLayout("archive")}
-              {...tapToClaimFooter("archive")}
+              onLayout={(e) => onFooterLayout("archive", e)}
+              onTouchStart={onFooterTouchStart} onTouchEnd={(e) => onFooterTouchEnd("archive", e)} onTouchCancel={onFooterTouchCancel}
             >
               <View style={styles.archiveRow}>
                 <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}>

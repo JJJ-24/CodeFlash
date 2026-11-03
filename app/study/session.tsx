@@ -31,6 +31,7 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path, Text as SvgText } from "react-native-svg";
 
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { BlocksView } from "@/components/study/BlocksView";
 import { FlipCard, type FlipCardRef } from "@/components/study/FlipCard";
@@ -394,15 +395,12 @@ export default function StudySessionScreen() {
   const [interactivePreviewOpen, setInteractivePreviewOpen] = useState(false);
   const interactivePreviewCtx = useMemo(() => ({ setOpen: setInteractivePreviewOpen }), []);
   // 時間切れ処理（handleTimerFinish＝useCallback）から最新の開閉状態を読むための ref。
-  const showTimerMenuRef = useRef(false);
-  showTimerMenuRef.current = showTimerMenu;
+  const showTimerMenuRef = useLatestRef(showTimerMenu);
   // 046: モーダルの二重表示を避けるための現在値参照（タイマー終了アラートと目標達成アラート）。
   // RN の <Modal> を2枚同時に visible にすると iOS で present/dismiss が重なって VC が wedged になる
   // （画面がフリーズする既知の不具合。タイマー長押しメニューで実際に踏んでいる）。
-  const showTimerEndModalRef = useRef(false);
-  showTimerEndModalRef.current = showTimerEndModal;
-  const showGoalModalRef = useRef(false);
-  showGoalModalRef.current = showGoalModal;
+  const showTimerEndModalRef = useLatestRef(showTimerEndModal);
+  const showGoalModalRef = useLatestRef(showGoalModal);
   const [kbHeight, setKbHeight] = useState(0);
 
   // キーボード表示時に paddingBottom を追加してスクロール余白を確保する。
@@ -549,7 +547,7 @@ export default function StudySessionScreen() {
     } else {
       setShowTimerEndModal(true);
     }
-  }, []);
+  }, [showGoalModalRef, showTimerMenuRef]);
   const handleBreakTransition = useCallback(() => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   }, []);
@@ -629,7 +627,7 @@ export default function StudySessionScreen() {
     } else {
       setShowGoalModal(true);
     }
-  }, [goalActive, db, studyGoalCount, studyGoalReachedBehavior, showGoalPill]);
+  }, [goalActive, db, studyGoalCount, studyGoalReachedBehavior, showGoalPill, showTimerEndModalRef, showTimerMenuRef]);
 
   const timerBlinking = timer.phase === "finished" && studyTimerEndBehavior === "blink";
   // 終了時の動作＝「なし」: モーダルも点滅も触覚も出さないが、**満円だけは残す**
@@ -660,8 +658,7 @@ export default function StudySessionScreen() {
   //    両方引くと二重になる。
   // ⚠️ カードが無いとき（完了画面など）に引いても無害＝次のカードで `goNext`/`loadSession` が
   //    `cardShownAt` を引き直すため、ずれは持ち越されない。
-  const onBreakRef = useRef(onBreak);
-  onBreakRef.current = onBreak;
+  const onBreakRef = useLatestRef(onBreak);
   const awayAtRef = useRef<number | null>(null);
   const appActiveRef = useRef(AppState.currentState === "active");
   const screenFocusedRef = useRef(isScreenFocused);
@@ -674,7 +671,7 @@ export default function StudySessionScreen() {
     } else if (awayAtRef.current === null && !onBreakRef.current) {
       awayAtRef.current = Date.now();
     }
-  }, [shiftCardShownAt]);
+  }, [shiftCardShownAt, onBreakRef]);
   useEffect(() => {
     const sub = AppState.addEventListener("change", (next) => {
       appActiveRef.current = next === "active";
@@ -712,8 +709,7 @@ export default function StudySessionScreen() {
     canSpeak && !onBreak && autoText.trim() !== "" && autoSpeaksSide(autoMode, isFlipped);
   // 読む内容は ref で最新値を参照し、effect の依存には入れない（入れると設定変更・声の一覧取得
   // （`knownVoiceIds`）・速度変更のたびに同じカードを読み直す）。
-  const autoSpeakRef = useRef({ autoSpeakNow, autoText, speak: speech.speak });
-  autoSpeakRef.current = { autoSpeakNow, autoText, speak: speech.speak };
+  const autoSpeakRef = useLatestRef({ autoSpeakNow, autoText, speak: speech.speak });
   // ⚠️ 依存は「上の stop effect と同じ値のうち、面が変わるもの」だけ（`showMemo`・`onBreak` は含めない）。
   //    stop effect（直前に宣言）→ この effect の順で同じコミットに走るので
   //    「止める → 自動なら読む」になり、メモの開閉・休憩の開始/終了では止める側だけが走る。
@@ -721,7 +717,7 @@ export default function StudySessionScreen() {
   useEffect(() => {
     const { autoSpeakNow: now, autoText: text, speak } = autoSpeakRef.current;
     if (now) speak(text);
-  }, [currentCard?.id, isFlipped]);
+  }, [currentCard?.id, isFlipped, autoSpeakRef]);
   // 円が非表示（ring=start/off）でもマウントはする（開始時の表示→フェードアウトと終了通知は
   // コンポーネント側の ringMode が担当）。カード内上部の余白は円非表示でも確保する
   // （フェードアウト後もゴースト円が常時タップ対象として残るため、1行目右側のボタン類と競合させない）。
@@ -743,10 +739,8 @@ export default function StudySessionScreen() {
   // 常に最新の navigateWithSlide / currentIndex を ref 経由で参照する（毎レンダー更新）。
   const holdTimersRef = useRef<{ delay?: ReturnType<typeof setTimeout>; interval?: ReturnType<typeof setInterval> }>({});
   const pressNavigatedRef = useRef(false);
-  const curIdxRef = useRef(currentIndex);
-  curIdxRef.current = currentIndex;
-  const navigateRef = useRef(swipe.navigateWithSlide);
-  navigateRef.current = swipe.navigateWithSlide;
+  const curIdxRef = useLatestRef(currentIndex);
+  const navigateRef = useLatestRef(swipe.navigateWithSlide);
 
   const stopHold = useCallback(() => {
     const t = holdTimersRef.current;
@@ -764,7 +758,7 @@ export default function StudySessionScreen() {
         navigateRef.current(direction); // 連続送り（RAPID_WINDOW 内＝スナップでパラパラ）
       }, HOLD_REPEAT_MS);
     }, HOLD_INITIAL_DELAY_MS);
-  }, [stopHold]);
+  }, [stopHold, navigateRef]);
 
   // セッション完了時・アンマウント時にリピートを必ず止める（指を離せず button がアンマウントされても安全）
   useEffect(() => {
@@ -922,13 +916,12 @@ export default function StudySessionScreen() {
   // カード編集モーダルでタグを変更して戻ったとき即反映するため、フォーカス復帰時にも取り直す
   // （本文の refreshCurrentCard と同じタイミング）。currentCard を deps に入れると
   // カード切替でも再実行されてしまうため ref 経由で読む。
-  const currentCardIdRef = useRef<string | null>(null);
-  currentCardIdRef.current = currentCard?.id ?? null;
+  const currentCardIdRef = useLatestRef(currentCard?.id ?? null);
   useFocusEffect(
     useCallback(() => {
       const id = currentCardIdRef.current;
       if (id) getTagsByCardId(db, id).then(setCardTags);
-    }, [db]),
+    }, [db, currentCardIdRef]),
   );
 
   // タグシートの開閉トグル（タグ行タップ / T キー）。開くたびに全タグを取り直す

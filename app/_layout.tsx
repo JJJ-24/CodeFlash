@@ -254,6 +254,7 @@ function SyncNoticeBanner({ isDark }: { isDark: boolean }) {
   useEffect(() => {
     // noticeId が変化した瞬間に表示（同じ内容でも showNotice のたびに id が進むので再点灯する）。
     if (noticeId === 0) return; // 初期状態（まだ何も通知していない）
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- アニメーションと順番を守りながら変える（docs/062 Phase 4）
     setVisible(true);
     Animated.timing(opacity, { toValue: 1, duration: 200, useNativeDriver: true }).start();
     const timer = setTimeout(() => {

@@ -607,6 +607,7 @@ export function BlockEditor({
 
   // タブ切替でブロックフォーカスをリセット＋スクロール位置を個別に復元
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- フォーカスの関数が ref（focusedSubRef）も書くのでレンダー中に呼べない・スクロールと順番を守る（docs/062 Phase 4）
     setFocusedBlockIndex(null);
     setFooterFocus(null);
     scrollRef.current?.scrollTo({
@@ -619,6 +620,7 @@ export function BlockEditor({
   // functional update にすることで、同一コミット内で先に走る [activeTab] effect の
   // setFocusedBlockIndex(null) をバッチ後の最新値として参照できる（古い値で上書きしない）
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- フォーカスの関数が ref（focusedSubRef）も書くのでレンダー中に呼べない・スクロールと順番を守る（docs/062 Phase 4）
     setFocusedBlockIndex((prev) => {
       if (prev !== null && prev >= currentBlocks.length) {
         return currentBlocks.length > 0 ? currentBlocks.length - 1 : null;

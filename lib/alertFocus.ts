@@ -122,6 +122,7 @@ export function useAlertPresence(visible: boolean, opts?: { keepEditing?: boolea
     () => visible && !(enabled && TextInput.State.currentlyFocusedInput()),
   );
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 入力欄のカーソルを外す順番と表示を遅らせる処理に絡む（docs/062 Phase 4）
     if (!visible) { setShown(false); return; }
     openAlerts += 1;
     // 最初のアラートが開くときに控えを取り直す（前のアラートが onClose を通らずに閉じて残った控えで、

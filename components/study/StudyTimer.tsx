@@ -228,6 +228,7 @@ export function StudyTimer({
     cancelAnimation(transient);
     transient.value = 1;
     if (breakMode || phase !== 'running' || forceVisible) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- アニメーションと順番を守りながら変える（docs/062 Phase 4）
       setTransientShown(true);
       return;
     }

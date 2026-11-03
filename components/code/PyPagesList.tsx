@@ -69,6 +69,7 @@ export function PyPagesList({ pages, expanded, onToggleExpanded, deckImages, onI
     if (!openTrigger || openTrigger.n === lastTriggerN.current) return;
     lastTriggerN.current = openTrigger.n;
     const page = pages[openTrigger.index];
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- キー（トリガー）を受けて変える。ref で処理済みの番号を控えているのでレンダー中に移せない（docs/062 Phase 4）
     if (page) open(page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openTrigger]);

@@ -889,6 +889,7 @@ export default function StudySessionScreen() {
   // 新しいカードに移ったらフリップ・メモをリセット、スライドイン開始
   useEffect(() => {
     swipe.applySlideIn(screenWidth);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- カード送りのスライドイン・裏返しのリセット・スクロールと順番を守る（docs/062 Phase 4）
     setIsFlipped(false);
     setShowMemo(false);
     setShowTagSheet(false);

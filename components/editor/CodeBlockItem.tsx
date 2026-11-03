@@ -302,6 +302,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   // 058：Return＝欄を開いて（折りたたみなら展開して）入力を始める
   useEffect(() => {
     if (!initEditTrigger || initEditTrigger.n === 0) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
     if (initEditTrigger.sub === 'sqlInit') { setShowInitSql(true); enterInitSqlEdit(); }
     else { setShowInitHtml(true); enterInitHtmlEdit(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -316,10 +317,12 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
     if (autoFocus) { setFocused(true); setTimeout(() => codeInputRef.current?.focus(), 50); onAutoFocused?.(); }
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
     if ((editTrigger ?? 0) > 0) { setFocused(true); setTimeout(() => codeInputRef.current?.focus(), 50); }
   }, [editTrigger]);
 
@@ -327,6 +330,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   useEffect(() => {
     if ((restoreTrigger ?? 0) > 0) {
       restoreSelection();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
       setFocused(true); setTimeout(() => codeInputRef.current?.focus(), 50);
     }
   }, [restoreTrigger, restoreSelection]);
@@ -381,6 +385,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
 
   // 058：G＝言語の一覧を開く（プレビューでは言語を変えられない）
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
     if ((langPickerTrigger ?? 0) > 0 && !isPreview) setLangModalVisible(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [langPickerTrigger]);
@@ -393,6 +398,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
         return;
       }
       if (PRO_LANGUAGES.includes(block.language) && !isPro) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
         setProModalVisible(true);
         return;
       }
@@ -406,6 +412,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
 
   useEffect(() => {
     if (isPreview) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
       setFocused(false);
       codeInputRef.current?.blur();
       // 土台/初期化のセクションはプレビューでは描画しないので、フォーカス状態も戻す。
@@ -417,6 +424,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
 
   useEffect(() => {
     if (collapsed) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
       setFocused(false);
       codeInputRef.current?.blur();
     } else if (prevCollapsedRef.current === true) {

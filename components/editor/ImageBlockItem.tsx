@@ -56,6 +56,7 @@ export function ImageBlockItem({ block, onChange, onDelete, onMoveUp, onMoveDown
 
   useEffect(() => {
     if (collapsed) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
       setFocused(false);
       altInputRef.current?.blur();
     } else if (prevCollapsedRef.current === true) {

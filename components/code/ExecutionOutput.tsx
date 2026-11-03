@@ -252,6 +252,7 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
     if (keyTrigger.n === handledKeyRef.current) return;
     handledKeyRef.current = keyTrigger.n;
     if (keyTrigger.action === 'toggleSource') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- キー（トリガー）を受けて変える。ref で処理済みの番号を控えているのでレンダー中に移せない（docs/062 Phase 4）
       if (activeHtml && hasSource) setPreviewTab(activeTab === 'preview' ? 'source' : 'preview');
     } else if (keyTrigger.action === 'expand') {
       if (activeHtml && onExpand) onExpand();

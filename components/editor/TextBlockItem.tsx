@@ -155,6 +155,7 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
       // 新規/自動フォーカスは末尾にカーソル（onFocus がこの値を復元する）。
       const len = block.content.length;
       selectionRef.current = { start: len, end: len };
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
       setFocused(true); setTimeout(() => inputRef.current?.focus(), 50); onAutoFocused?.();
     }
   }, []);
@@ -164,6 +165,7 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
       // E/Return での編集開始は末尾にカーソル（従来挙動を維持）。
       const len = block.content.length;
       selectionRef.current = { start: len, end: len };
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
       setFocused(true); setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [editTrigger]);
@@ -183,6 +185,7 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
 
   useEffect(() => {
     if (isPreview) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
       setFocused(false);
       inputRef.current?.blur();
     }
@@ -190,6 +193,7 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
 
   useEffect(() => {
     if (collapsed) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
       setFocused(false);
       inputRef.current?.blur();
     } else if (prevCollapsedRef.current === true) {

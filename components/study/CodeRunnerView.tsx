@@ -227,6 +227,7 @@ export function CodeRunnerView({
   useEffect(() => {
     reset();
     isEditingRef.current = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
     setIsEditing(false);
   }, [block.content]);
 
@@ -292,6 +293,7 @@ export function CodeRunnerView({
       restoreSelection();
       isEditingRef.current = true;
       onEditRequest?.();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
       setIsEditing(true);
       onEditFocus?.();
     }
@@ -307,6 +309,7 @@ export function CodeRunnerView({
 
   // 外部からの強制終了（別ブロックが編集開始した時）
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
     if (exitEditTrigger) handleEditEnd();
   }, [exitEditTrigger]);
 

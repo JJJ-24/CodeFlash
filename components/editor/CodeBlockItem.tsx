@@ -22,6 +22,7 @@ import { LegacyScrollView as GHScrollView } from 'react-native-gesture-handler';
 
 import { BlockItemHeader } from './BlockItemHeader';
 import { CaretProbe } from './CaretProbe';
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { AppSwitch } from '@/components/AppSwitch';
 import { ExecutionOutput, type OutputKeyTrigger } from '@/components/code/ExecutionOutput';
 import { RUN_STOP_BG, RunButtonIcon } from '@/components/code/RunButtonIcon';
@@ -200,8 +201,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
     if (r) onSubLayout?.(`pyPage:${i}`, pyPagesYRef.current + r.y, r.h);
   };
 
-  const contentRef = useRef(block.content);
-  contentRef.current = block.content;
+  const contentRef = useLatestRef(block.content);
 
   // SQL 実行時にクエリ本体の前に流す初期化SQL（デッキ共通 → ブロック固有）。SQL 以外は undefined
   // 045: デッキ側は deckSqlStageId で選ばれた1つ（未指定＝先頭・削除済み参照は積まない）。
@@ -283,7 +283,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
     // 末尾だと iOS が右へスクロールして行の頭が隠れたため。今は幅が固定で折り返すので要らない）
     setSelectionToPos(contentRef.current.length);
     setTimeout(() => codeInputRef.current?.focus(), 50);
-  }, [setSelectionToPos]);
+  }, [setSelectionToPos, contentRef]);
 
   const tapToEdit = useTapToEdit(enterEditMode);
 

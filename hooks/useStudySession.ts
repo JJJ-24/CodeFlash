@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useSQLiteContext } from 'expo-sqlite';
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { useSettingsStore } from '@/store/settings';
 
 import { getCardById, getCardsByIds, getUnlearnedCardIdsByDeckId, getUnlearnedCardIdsByTagId } from '@/lib/database/cards';
@@ -45,11 +46,9 @@ export function useStudySession() {
   // （初期値に Date.now() を書くとレンダーのたびに評価される＝react-hooks/purity）
   const cardShownAtRef = useRef<number>(0);
 
-  // レンダーごとに同期 — useFocusEffect から呼ばれる refreshCurrentCard が常に最新値を参照できる
-  const queueRef = useRef<Card[]>([]);
-  const currentIndexRef = useRef(0);
-  queueRef.current = queue;
-  currentIndexRef.current = currentIndex;
+  // 最新値を持つ ref — useFocusEffect から呼ばれる refreshCurrentCard が常に最新値を参照できる
+  const queueRef = useLatestRef(queue);
+  const currentIndexRef = useLatestRef(currentIndex);
 
   const loadSession = useCallback(
     async (params: { deckId?: string; tagId?: string; cardIds?: string[]; filter?: 'all' | 'today' | 'due' | 'unlearned'; shuffle?: boolean }) => {
@@ -217,7 +216,7 @@ export function useStudySession() {
         setResult((r) => ({ ...r, totalCards: newQueue.length }));
       }
     }
-  }, [db]);
+  }, [db, queueRef, currentIndexRef]);
 
   const finishSession = useCallback(() => {
     setCompleted(true);

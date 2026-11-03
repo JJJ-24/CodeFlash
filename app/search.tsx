@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { constants as KeyCommand } from 'react-native-key-command';
 
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { searchCards, SEARCH_DATE_RESULT_LIMIT, SEARCH_RESULT_LIMIT } from '@/lib/database/cards';
 import type { SearchField } from '@/lib/database/cards';
 import { getAllDecks } from '@/lib/database/decks';
@@ -263,7 +264,8 @@ export default function SearchScreen() {
   const [showSearchInfo, setShowSearchInfo] = useState(false);
   // ⓘ は「検索の説明（タイトル行）」と「検索結果の説明（件数行）」で中身が違う。
   // 閉じるフェード中に入れ替わらないよう、開いた瞬間の対象を保持する。
-  const infoIsResultsRef = useRef(false);
+  // ⓘ が「結果」の説明か「検索」の説明か（062：開くときのタップで state に控える＝閉じるフェードの間も中身は変わらない。ref だとレンダー中に読むので lint〈refs〉）
+  const [infoIsResults, setInfoIsResults] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [statsCardId, setStatsCardId] = useState<string | null>(null);
   const [datePickerVisible, setDatePickerVisible] = useState(false);
@@ -532,8 +534,7 @@ export default function SearchScreen() {
     if (editingRef.current) { Keyboard.dismiss(); return; }
     router.back();
   }
-  const handleEscRef = useRef(handleEsc);
-  handleEscRef.current = handleEsc;
+  const handleEscRef = useLatestRef(handleEsc);
 
   // ?（Shift+/）= ショートカット一覧を開く／表示中は Esc・Return で閉じる（共通フック）。
   // 入力欄フォーカス中は TextInput が消費するため発火しない。
@@ -592,7 +593,7 @@ export default function SearchScreen() {
           >
             {t('card.searchTitle')}
           </Text>
-          <Pressable onPress={() => { blurIfNoShortcuts(); infoIsResultsRef.current = false; setShowSearchInfo(true); }} hitSlop={8} accessibilityLabel={t('card.searchInfoLabel')}>
+          <Pressable onPress={() => { blurIfNoShortcuts(); setInfoIsResults(false); setShowSearchInfo(true); }} hitSlop={8} accessibilityLabel={t('card.searchInfoLabel')}>
             <Ionicons name="information-circle-outline" size={Math.max(theme.fontSize.lg, 20)} color={theme.colors.textTertiary} />
           </Pressable>
         </View>
@@ -802,7 +803,7 @@ export default function SearchScreen() {
               : t('card.searchResultCount', { count: results.length })}
           </Text>
           <Pressable
-            onPress={() => { blurIfNoShortcuts(); infoIsResultsRef.current = true; setShowSearchInfo(true); }}
+            onPress={() => { blurIfNoShortcuts(); setInfoIsResults(true); setShowSearchInfo(true); }}
             hitSlop={8}
             accessibilityLabel={t('card.searchResultsInfoLabel')}
           >
@@ -987,8 +988,8 @@ export default function SearchScreen() {
 
       <InfoModal
         visible={showSearchInfo}
-        title={infoIsResultsRef.current ? t('card.searchResults') : t('card.searchTitle')}
-        message={<InfoContent text={t(infoIsResultsRef.current ? 'card.searchResultsInfoMessage' : 'card.searchInfoMessage')} />}
+        title={infoIsResults ? t('card.searchResults') : t('card.searchTitle')}
+        message={<InfoContent text={t(infoIsResults ? 'card.searchResultsInfoMessage' : 'card.searchInfoMessage')} />}
         onClose={() => setShowSearchInfo(false)}
       />
 

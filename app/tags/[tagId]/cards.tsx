@@ -108,7 +108,8 @@ export default function TagCardsScreen() {
   const [showTagCardsInfo, setShowTagCardsInfo] = useState(false);
   // ⓘ を開いた時点が選択モードだったか。閉じるフェード中に selectionMode が変わっても
   // 中身が入れ替わらないよう、state ではなく開いた瞬間の値を保持する。
-  const infoIsSelectRef = useRef(false);
+  // ⓘ が選択モードの説明か（062：開くときのタップで state に控える＝閉じるフェードの間も中身は変わらない。ref だとレンダー中に読むので lint〈refs〉）
+  const [infoIsSelect, setInfoIsSelect] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteModalMessage, setDeleteModalMessage] = useState('');
   const [pendingDeleteCard, setPendingDeleteCard] = useState<Card | null>(null);
@@ -514,7 +515,7 @@ export default function TagCardsScreen() {
                 {selectionMode ? t('card.selectHint') : t('tag.cardListTitle')}
               </Text>
               <Pressable
-                onPress={() => { infoIsSelectRef.current = selectionMode; setShowTagCardsInfo(true); }}
+                onPress={() => { setInfoIsSelect(selectionMode); setShowTagCardsInfo(true); }}
                 hitSlop={8}
                 accessibilityLabel={selectionMode ? t('tag.cardSelectInfoLabel') : t('tag.cardListInfoLabel')}
               >
@@ -673,8 +674,8 @@ export default function TagCardsScreen() {
       <CardStatsSheet cardId={statsCardId} onClose={() => setStatsCardId(null)} />
       <InfoModal
         visible={showTagCardsInfo}
-        title={infoIsSelectRef.current ? t('card.selectHint') : t('tag.cardListTitle')}
-        message={<InfoContent text={t(infoIsSelectRef.current ? 'tag.cardSelectInfoMessage' : 'tag.cardListInfoMessage')} />}
+        title={infoIsSelect ? t('card.selectHint') : t('tag.cardListTitle')}
+        message={<InfoContent text={t(infoIsSelect ? 'tag.cardSelectInfoMessage' : 'tag.cardListInfoMessage')} />}
         onClose={() => setShowTagCardsInfo(false)}
       />
       <ShortcutsModal

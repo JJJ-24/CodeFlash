@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { cancelBreakEndNotification, scheduleBreakEndNotification } from '@/lib/notifications';
 import { isTimerStale, useStudyTimerStore } from '@/store/studyTimer';
 
@@ -49,13 +50,10 @@ export function useStudyTimer({
 }: UseStudyTimerOptions) {
   const { phase, mode, cycleIndex, cycleCount, remainingMs, totalMs, breakEndAt, epoch, hydrated, togglePause, restart } =
     useStudyTimerStore();
-  const onFinishRef = useRef(onFinish);
-  onFinishRef.current = onFinish;
-  const breakCallbacksRef = useRef({ onBreakStart, onBreakEnd, onBreakElapsed });
-  breakCallbacksRef.current = { onBreakStart, onBreakEnd, onBreakElapsed };
+  const onFinishRef = useLatestRef(onFinish);
+  const breakCallbacksRef = useLatestRef({ onBreakStart, onBreakEnd, onBreakElapsed });
   // AppState リスナー（依存を固定したい）から最新の設定を読むための ref
-  const configRef = useRef({ enabled, minutes, breakMinutes, cycles });
-  configRef.current = { enabled, minutes, breakMinutes, cycles };
+  const configRef = useLatestRef({ enabled, minutes, breakMinutes, cycles });
 
   /**
    * 日をまたいだ中断なら畳んで新しいタイマーを始める（`isTimerStale` の条件は store 側）。
@@ -74,7 +72,7 @@ export function useStudyTimer({
         .start(cfg.minutes * 60_000, { cycleCount: cfg.cycles, breakMs: cfg.breakMinutes * 60_000 });
     }
     return true;
-  }, []);
+  }, [configRef]);
 
   // 休憩からの離脱を一元化: 実休憩時間を統計除外へ通知 → stop なら停止／それ以外は次の学習へ。
   // mode ガードで二重解決（AppState リスナーと tick effect の競合等）を防ぐ。
@@ -93,7 +91,7 @@ export function useStudyTimer({
       breakCallbacksRef.current.onBreakEnd?.();
     }
     cancelBreakEndNotification();
-  }, []);
+  }, [breakCallbacksRef]);
 
   // 復帰時解決: JS 停止中（バックグラウンド・デッキ切替）に休憩が終わっていたら即遷移する。
   // バックグラウンド中に学習は進まない設計なので、飛び越すべき遷移は最大1つ（多段解決ループ不要）。
@@ -205,7 +203,7 @@ export function useStudyTimer({
       // ⚠️ この記録で store が変わることが保存のトリガーでもある（remainingMs は購読していない）。
       st.noteActive(Date.now());
     };
-  }, [studyCounting, epoch]);
+  }, [studyCounting, epoch, breakCallbacksRef, onFinishRef]);
 
   // 休憩 tick: 壁時計ベース。suspended・appActive を条件に含めない（編集モーダル上・完了画面でも進む。
   // バックグラウンドでは JS ごと止まるが、復帰時に resolveBreak が breakEndAt から解決する）。

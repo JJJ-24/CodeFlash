@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect } from 'react';
 import { Platform, Pressable, useWindowDimensions } from 'react-native';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useNavigation } from 'expo-router';
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { HEADER_BUTTON_HIT_SLOP, HeaderTapToTop } from '@/components/HeaderTapToTop';
 import { useBandContent, useVerticalBand } from '@/components/HorizontalSafeAreaLayout';
 import { TabBandColumn, type TabBandButton } from '@/components/TabBand';
@@ -45,11 +46,9 @@ export function useShortcutsHeader(
   // 標準ヘッダーも左右の safe area を自分で避けるので、safe area の内側から測った値をそのまま使える
   const sides = useHeaderSides();
   // 毎レンダー新しい関数が来ても setOptions をやり直さないよう ref 経由で呼ぶ
-  const headerTapRef = useRef(onHeaderTap);
-  headerTapRef.current = onHeaderTap;
+  const headerTapRef = useLatestRef(onHeaderTap);
   const hasHeaderTap = onHeaderTap != null;
-  const searchRef = useRef(onSearch);
-  searchRef.current = onSearch;
+  const searchRef = useLatestRef(onSearch);
   const band = useVerticalBand();
   useBandContent(band ? <TabBandColumn onSearch={onSearch} buttons={bandButtons} /> : null);
   // 帯があるときはヘッダーに検索を出さない（帯に出す）
@@ -77,6 +76,6 @@ export function useShortcutsHeader(
         )
         : undefined,
     });
-  }, [enabled, theme, onPress, navigation, hasHeaderTap, hasSearch, headerInset, sides]);
+  }, [enabled, theme, onPress, navigation, hasHeaderTap, hasSearch, headerInset, sides, headerTapRef, searchRef]);
   return band != null;
 }

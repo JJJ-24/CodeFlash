@@ -14,6 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { themedAccentColor, useTheme } from '@/lib/theme';
 import type { StudyTimerElementMode } from '@/store/settings';
 import type { StudyTimerPhase } from '@/store/studyTimer';
@@ -94,10 +95,8 @@ export function StudyTimer({
   const { t } = useTranslation();
   // effect から最新の残り時間・全体を読むための ref（下の開始ヒントの effect とパイの effect が使う）。
   // ⚠️ それらの effect より前で宣言する＝後ろで書き換えると React Compiler の lint〈immutability〉になる（062 Phase 3）
-  const remainingRef = useRef(remainingMs);
-  remainingRef.current = remainingMs;
-  const totalRef = useRef(totalMs);
-  totalRef.current = totalMs;
+  const remainingRef = useLatestRef(remainingMs);
+  const totalRef = useLatestRef(totalMs);
 
   // 開始/再スタート（epoch が進む）から3秒間、円の左に「⏱ N分」を表示して設定時間を思い出せるようにする。
   // 表示設定（円/数字）に関係なく常に出す：数字ON でも残り分数は floor 表示で開始直後に 5→4 と
@@ -182,7 +181,7 @@ export function StudyTimer({
     if (counting) {
       progress.value = withTiming(0, { duration: remainingRef.current, easing: Easing.linear });
     }
-  }, [counting, epoch, phase, progress]);
+  }, [counting, epoch, phase, progress, remainingRef, totalRef]);
 
   // 12時起点・時計回りに欠ける表現:
   // rotate(-90) でパス始点を12時に置くと、offset = C*(1+fraction) は

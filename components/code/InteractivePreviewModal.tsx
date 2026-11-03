@@ -8,6 +8,7 @@ import { transform } from 'sucrase';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { LANG_LABELS } from '@/lib/code-execution/constants';
 import { buildInteractiveWebSandboxHtml } from '@/lib/code-execution/sandbox';
 import type { LogEntry } from '@/lib/code-execution/types';
@@ -234,8 +235,7 @@ export function InteractivePreviewModal({ visible, onClose, language, body, prev
   // 058：R＝▶ 実行（再実行）・⇧R＝⟲ 実行前に戻す（ボタンが出ているときだけ）。インラインのプレビュー枠と同じ意味。
   // ページの keydown とは競合しない：入力欄の外のキーは、アプリが登録していない `a` も含めてページに届いていない
   //  （2026-09-28 実機確認）。入力欄にカーソルがあるときは入力欄が先に受け取る。
-  const canResetRef = useRef(false);
-  canResetRef.current = ran && canShowPreRun;
+  const canResetRef = useLatestRef(ran && canShowPreRun);
   // 058：Esc はアプリの他の画面と同じ順＝ページの入力欄にカーソルがあればまず外す（そのあと R／⇧R が効く）→ 閉じる。
   const handleEscape = () => {
     if (pageEditingRef.current) {

@@ -280,7 +280,8 @@ export default function DeckDetailScreen() {
   const [deleteModalMessage, setDeleteModalMessage] = useState('');
   // アーカイブ中デッキで学習を開始しようとしたときの2択ダイアログ（startId=「ここから学習」の起点）
   const [archivedStudyPrompt, setArchivedStudyPrompt] = useState<{ startId: string | null } | null>(null);
-  const promptHasUnarchiveRef = useRef(false);
+  // 確認の「解除して学習」の有無の控え（下で直す。⚠️ state の宣言は早期 return より前に置く）
+  const [keptPromptHasUnarchive, setKeptPromptHasUnarchive] = useState(false);
   const pendingDeleteActionRef = useRef<(() => Promise<void>) | null>(null);
   const focusedCardIdRef = useRef<string | null>(null);
   const [focusedCardId, setFocusedCardIdState] = useState<string | null>(null);
@@ -1022,7 +1023,10 @@ export default function DeckDetailScreen() {
   const promptStudyIds = promptSlice.filter((c) => !c.archived).map((c) => c.id);
   // 閉じる瞬間（フェード中）にボタンが2→1へ減って見えないよう、直前の選択肢構成を保持する
   // （InfoModal の lastInfoModalRef と同じ流儀）。
-  if (archivedStudyPrompt) promptHasUnarchiveRef.current = promptStudyIds.length > 0;
+  // 確認を開いている間の「解除して学習」の有無を、閉じるフェードの間も残す（062：前の値と比べてレンダー中に控える。
+  // useLastNonNull はフックなので早期 return より後ろで呼べない＝state だけ上で宣言してある）
+  if (archivedStudyPrompt && (promptStudyIds.length > 0) !== keptPromptHasUnarchive) setKeptPromptHasUnarchive(promptStudyIds.length > 0);
+  const promptHasUnarchive = archivedStudyPrompt ? promptStudyIds.length > 0 : keptPromptHasUnarchive;
 
   const unarchiveAndStudy = async () => {
     setArchivedStudyPrompt(null);
@@ -1635,10 +1639,10 @@ export default function DeckDetailScreen() {
         visible={!!archivedStudyPrompt}
         title={t('deck.archivedStudyTitle')}
         // 「記録は残りません」は閲覧にしか当てはまらないので、解除も選べるときは両方の結果を書く
-        message={t(promptHasUnarchiveRef.current ? 'deck.archivedStudyMessageWithUnarchive' : 'deck.archivedStudyMessage')}
+        message={t(promptHasUnarchive ? 'deck.archivedStudyMessageWithUnarchive' : 'deck.archivedStudyMessage')}
         actions={[
           { label: t('deck.archivedStudyBrowse'), onPress: browseArchivedDeck },
-          ...(promptHasUnarchiveRef.current
+          ...(promptHasUnarchive
             ? [{ label: t('deck.archivedStudyUnarchive'), onPress: unarchiveAndStudy, secondary: true }]
             : []),
         ]}

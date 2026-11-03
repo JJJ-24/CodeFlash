@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -15,6 +15,7 @@ import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import { useSettingsStore } from '@/store/settings';
 
 import { usePickerKeys } from './usePickerKeys';
+import { useReadyFade } from './useReadyFade';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
@@ -51,13 +52,15 @@ export function SpeechVoiceModal({ visible, language, value, peers, onSelect, on
   // 開くたびに取り直す。取り直す前に空にする（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
   const loadKey = visible ? language : null;
   const [prevLoadKey, setPrevLoadKey] = useState<string | null>(null);
+  /** 一覧が届いた読み込みの key（開くフェードを一覧が届いてから始めるため） */
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   if (loadKey !== prevLoadKey) {
     setPrevLoadKey(loadKey);
-    if (loadKey !== null) setVoices([]);
+    if (loadKey !== null) { setVoices([]); setLoadedKey(null); }
   }
   useEffect(() => {
     if (!visible) return;
-    getVoicesForLanguage(language).then(setVoices);
+    getVoicesForLanguage(language).then((list) => { setVoices(list); setLoadedKey(language); });
   }, [visible, language]);
 
   // ⚠️ 閉じたら必ず止める（閉じたのに喋り続けるのを防ぐ）。アンマウント時も同じ。
@@ -92,15 +95,8 @@ export function SpeechVoiceModal({ visible, language, value, peers, onSelect, on
     </Pressable>
   );
 
-  // 開くフェードは JS でやる（Modal は `animationType="none"`）。iOS は VC のトランジション中に
-  // タッチを配送しないので、`fade` のままだと**開いた直後の操作が空振りする**（CLAUDE.md の
-  // 中央ダイアログの項）。閉じるときは従来どおり即時。
-  const fade = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!visible) return;
-    fade.setValue(0);
-    Animated.timing(fade, { toValue: 1, duration: 150, useNativeDriver: true }).start();
-  }, [visible, fade]);
+  // 開くフェード。⚠️ 一覧が届いてから始める（空のまま見せると小さい箱が一瞬出てちらつく・useReadyFade）
+  const fade = useReadyFade(visible, loadedKey === loadKey);
 
   // 053：J/K・Return/Space（選んで閉じる）・Esc・**S＝フォーカス中の声を試聴**（行の左端の ▶ と同じ）。
   // 表示中だけ担当する（非表示のあいだ登録を持たない）。試聴を Space にしないのは、聞き比べて

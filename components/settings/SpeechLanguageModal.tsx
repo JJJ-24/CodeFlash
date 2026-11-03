@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -7,6 +7,7 @@ import { getSpeechLanguagesFor, speechLanguageLabel, type SpeechScript } from '@
 import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 
 import { usePickerKeys } from './usePickerKeys';
+import { useReadyFade } from './useReadyFade';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
@@ -53,24 +54,19 @@ export function SpeechLanguageModal({ visible, script, value, onSelect, onClose,
   // ⚠️ 開くたびに取り直す（文字体系が違えば一覧も別物）。取り直す前に空にする（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
   const loadKey = visible ? script : null;
   const [prevLoadKey, setPrevLoadKey] = useState<string | null>(null);
+  /** 一覧が届いた読み込みの key（開くフェードを一覧が届いてから始めるため） */
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   if (loadKey !== prevLoadKey) {
     setPrevLoadKey(loadKey);
-    if (loadKey !== null) setLanguages([]);
+    if (loadKey !== null) { setLanguages([]); setLoadedKey(null); }
   }
   useEffect(() => {
     if (!visible) return;
-    getSpeechLanguagesFor(script).then(setLanguages);
+    getSpeechLanguagesFor(script).then((list) => { setLanguages(list); setLoadedKey(script); });
   }, [visible, script]);
 
-  // 開くフェードは JS でやる（Modal は `animationType="none"`）。iOS は VC のトランジション中に
-  // タッチを配送しないので、`fade` のままだと**開いた直後の操作が空振りする**（CLAUDE.md の
-  // 中央ダイアログの項）。閉じるときは従来どおり即時。
-  const fade = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!visible) return;
-    fade.setValue(0);
-    Animated.timing(fade, { toValue: 1, duration: 150, useNativeDriver: true }).start();
-  }, [visible, fade]);
+  // 開くフェード。⚠️ 一覧が届いてから始める（空のまま見せると小さい箱が一瞬出てちらつく・useReadyFade）
+  const fade = useReadyFade(visible, loadedKey === loadKey);
 
   // 端末に音声が1つも無い場合でも現在値は選べるようにしておく。
   // ⚠️ 「アプリ設定に従う」を選んでいるとき（value === null）は現在値が無いので空のままにする。

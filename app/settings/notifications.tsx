@@ -29,7 +29,7 @@ import {
   cancelAllScheduledNotifications, isPermissionGranted, requestPermission, scheduleFromDb,
 } from '@/lib/notifications';
 import { useTheme, MAX_FONT_MULTIPLIER, themedFrameBorder } from '@/lib/theme';
-import { deleteKeySpecs, useKeyCommands } from '@/lib/useKeyCommands';
+import { KEY_DELETE_ANY, useKeyCommands } from '@/lib/useKeyCommands';
 import { useSettingsStore } from '@/store/settings';
 import type { NotificationSchedule } from '@/types';
 
@@ -206,7 +206,7 @@ function ScheduleModal({
     { input: ' ', handler: () => { if (focus === 'goal' && goalEnabled) onChangeOnlyIfGoalUnmet(!onlyIfGoalUnmet); } },
     { input: 's', handler: onSave },
     { input: 's', modifierFlags: KeyCommand.keyModifierCommand, handler: onSave },
-    ...(isNew ? [] : deleteKeySpecs(onDelete)),
+    ...(isNew ? [] : [{ input: KEY_DELETE_ANY, handler: onDelete }]),
   ], visible);
   // Esc は入力中も発火する（修飾なしでも入力欄が消費しない）＝入力中ならまずカーソルを外す。
   // 次に開いている ⓘ の説明（escStack）→ シートを閉じる（従来の SettingsDetail の Esc と同じ順）。

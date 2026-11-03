@@ -19,6 +19,8 @@ export type KeyCommandSpec = {
    * 立てる Esc は**常時有効のフック**に置く（オーバーレイ表示中に外れるフックだとその間だけ窓が閉じる）。
    */
   closeWindowAlias?: boolean;
+  /** true で ⇧ 付きにも同じ処理を割り当てる（アーカイブの E と ⇧E＝⇧E はどの画面でもアーカイブ）。 */
+  alsoShift?: boolean;
 };
 
 /**
@@ -35,8 +37,22 @@ export type DigitKeySpec = {
   onDigit: (n: number) => void;
 };
 
+/**
+ * 画面スクロールのキーをまとめて1つで書く spec（062）。U/D＝段階、PgUp/PgDn＝同、Home/End＝最上部/最下部、
+ * ⇧U/⇧D＝Home/End の無いキーボード向けの最上部/最下部（8つ）に広げる。`guard` が true を返す間は無視する
+ * （サブモーダル表示中の抑止）。フォーム系の画面（デッキ/タグの新規・編集）・ショートカット一覧が使う。
+ */
+export type ScrollKeySpec = {
+  scroll: {
+    scrollRef: RefObject<ScrollViewInstance | null>;
+    scrollYRef: RefObject<number>;
+    step?: number;
+    guard?: () => boolean;
+  };
+};
+
 /** `useKeyCommands`／`useExclusiveKeyCommands` に渡せる spec。 */
-export type KeyCommandInput = KeyCommandSpec | DigitKeySpec;
+export type KeyCommandInput = KeyCommandSpec | DigitKeySpec | ScrollKeySpec;
 
 // 登録時の定数と、イベント payload の input（特殊キーは小文字の特殊文字列で返る）を
 // 揺らぎなく突き合わせるため、両者を小文字文字列化して比較する。
@@ -68,8 +84,13 @@ function expandSpecs(input: KeyCommandInput[]): KeyCommandSpec[] {
   for (const s of input) {
     if ('digits' in s) {
       for (const n of s.digits) specs.push({ input: String(n), modifierFlags: s.modifierFlags, handler: () => s.onDigit(n) });
+    } else if ('scroll' in s) {
+      specs.push(...scrollSpecs(s.scroll));
+    } else if (s.input === KEY_DELETE_ANY) {
+      for (const input of [KEY_DELETE, ...KEY_DELETE_FORWARD_CANDIDATES]) specs.push({ ...s, input });
     } else {
       specs.push(s);
+      if (s.alsoShift) specs.push({ ...s, modifierFlags: (s.modifierFlags ?? 0) | KEY_MOD_SHIFT });
     }
   }
   if (!KEY_ESCAPE) return specs;
@@ -104,22 +125,13 @@ export const KEY_DELETE = '\b';
 export const KEY_DELETE_FORWARD_CANDIDATES = ['\u007F', '\uF728'];
 
 /**
- * 削除ハンドラを Backspace と前方 Delete（候補すべて）へ割り当てる spec を返す。
- * どのキーボードでも削除できるよう、削除系ショートカットはこれを spread して使う。
+ * 削除のキー（Backspace と前方 Delete の候補すべて）。spec の `input` にこれを書くと、`useKeyCommands` の中で
+ * それぞれのキーに広げる（どのキーボードでも削除できるように）：`{ input: KEY_DELETE_ANY, handler }`。
+ * ⚠️ 062：かつてのヘルパー（deleteKeySpecs(handler)）は、レンダー中に呼ぶ関数へハンドラを渡すので React Compiler の
+ *    lint（refs）の誤検知になった＝フックへ渡す配列に直接書く形にした。アーカイブの E/⇧E は `alsoShift: true`、
+ *    画面スクロールは `{ scroll: { … } }`（ScrollKeySpec）。
  */
-export const deleteKeySpecs = (handler: () => void): KeyCommandSpec[] => [
-  { input: KEY_DELETE, handler },
-  ...KEY_DELETE_FORWARD_CANDIDATES.map((input) => ({ input, handler })),
-];
-
-/**
- * アーカイブの E を ⇧E にも割り当てる spec を返す。カード編集はフォーカス中の E が「ブロック編集」なので
- * ⇧E がアーカイブで、その手癖がどの画面でも効くようにする（⇧E＝アーカイブは全画面で同じ意味）。
- */
-export const archiveKeySpecs = (handler: () => void): KeyCommandSpec[] => [
-  { input: 'e', handler },
-  { input: 'e', modifierFlags: KEY_MOD_SHIFT, handler },
-];
+export const KEY_DELETE_ANY = '\u0000delete-any';
 
 /**
  * PageUp / PageDown キー（フルサイズ外付けキーボードのみ。iPad/Mac ノートには無い）。
@@ -138,18 +150,8 @@ export const KEY_PAGE_DOWN = (KeyCommand.constants?.keyInputPageDown as string) 
 export const KEY_HOME = (KeyCommand.constants?.keyInputHome as string) || '\uF729';
 export const KEY_END = (KeyCommand.constants?.keyInputEnd as string) || '\uF72B';
 
-/**
- * \u753B\u9762\u30B9\u30AF\u30ED\u30FC\u30EB\u306E\u5171\u901A\u30AD\u30FC spec\uFF08U/D\uFF1D\u6BB5\u968E\u3001PgUp/PgDn\uFF1D\u540C\u3001Home/End\uFF1D\u6700\u4E0A\u90E8/\u6700\u4E0B\u90E8\u3001
- * \u21E7U/\u21E7D\uFF1DHome/End \u306E\u7121\u3044\u30AD\u30FC\u30DC\u30FC\u30C9\u5411\u3051\u306E\u6700\u4E0A\u90E8/\u6700\u4E0B\u90E8\uFF09\u3002
- * \u30D5\u30A9\u30FC\u30E0\u7CFB\u30E2\u30FC\u30C0\u30EB\uFF08\u30C7\u30C3\u30AD/\u30BF\u30B0\u306E\u65B0\u898F\u30FB\u7DE8\u96C6\uFF09\u306E\u30E1\u30A4\u30F3 spec \u914D\u5217\u3078 spread \u3057\u3066\u4F7F\u3046\u3002
- * `guard` \u304C true \u3092\u8FD4\u3059\u9593\u306F\u7121\u8996\u3059\u308B\uFF08\u30B5\u30D6\u30E2\u30FC\u30C0\u30EB\u8868\u793A\u4E2D\u306E\u6291\u6B62\uFF09\u3002
- */
-export function scrollKeySpecs(opts: {
-  scrollRef: RefObject<ScrollViewInstance | null>;
-  scrollYRef: RefObject<number>;
-  step?: number;
-  guard?: () => boolean;
-}): KeyCommandSpec[] {
+/** ScrollKeySpec を8つのキーに広げる（型の説明は ScrollKeySpec）。 */
+function scrollSpecs(opts: ScrollKeySpec['scroll']): KeyCommandSpec[] {
   const { scrollRef, scrollYRef, step = 240, guard } = opts;
   const blocked = () => guard?.() === true;
   const scrollBy = (delta: number) => {
@@ -164,7 +166,7 @@ export function scrollKeySpecs(opts: {
     { input: KEY_PAGE_DOWN, handler: () => { if (blocked()) return; scrollBy(step); } },
     { input: KEY_HOME, handler: () => { if (blocked()) return; toTop(); } },
     { input: KEY_END, handler: () => { if (blocked()) return; toEnd(); } },
-    // Home/End \u306E\u7121\u3044\u30AD\u30FC\u30DC\u30FC\u30C9\u5411\u3051\uFF1AShift+U=\u6700\u4E0A\u90E8 / Shift+D=\u6700\u4E0B\u90E8\u3002
+    // Home/End の無いキーボード向け：Shift+U=最上部 / Shift+D=最下部。
     { input: 'u', modifierFlags: KEY_MOD_SHIFT, handler: () => { if (blocked()) return; toTop(); } },
     { input: 'd', modifierFlags: KEY_MOD_SHIFT, handler: () => { if (blocked()) return; toEnd(); } },
   ];

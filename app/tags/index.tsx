@@ -29,7 +29,7 @@ import { InfoModal } from '@/components/InfoModal';
 import { InfoContent } from '@/components/InfoContent';
 import { localizeSections, ShortcutsModal } from '@/components/study/ShortcutsModal';
 import { DRAG_LOCK_ACTIVATION_DISTANCE } from '@/lib/dragLock';
-import { deleteKeySpecs, useKeyCommands } from '@/lib/useKeyCommands';
+import { KEY_DELETE_ANY, useKeyCommands } from '@/lib/useKeyCommands';
 import { useLockedHeaderHeights } from '@/lib/useLockedTopInset';
 import { useListNavigation } from '@/hooks/useListNavigation';
 import { useTheme, MAX_FONT_MULTIPLIER, SHADOW, themedFrameBorder } from '@/lib/theme';
@@ -404,14 +404,14 @@ export default function TagsScreen() {
     // タグ新規/編集と同じく `,`/`.` でも色を送る（カラーピッカー表示中だけ）
     { input: '.', handler: () => { if (showColorPicker) cycleColor(1); } },
     { input: ',', handler: () => { if (showColorPicker) cycleColor(-1); } },
-    ...deleteKeySpecs(() => {
+    { input: KEY_DELETE_ANY, handler: () => {
       if (showColorPicker) return;
       if (selectionMode) {
         if (selectedTagIds.size > 0) setShowBulkDeleteModal(true);
       } else if (focusedTagIndex !== null && sortedTags[focusedTagIndex]) {
         confirmDelete(sortedTags[focusedTagIndex]);
       }
-    }),
+    } },
     { input: 's', handler: () => { if (showColorPicker) return; if (selectionMode) exitSelectionMode(); else enterSelectionMode(); } },
     {
       input: 'p',

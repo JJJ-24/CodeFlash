@@ -26,7 +26,7 @@ import { resolveTagColor } from '@/lib/tagColors';
 import { stepTagColor, TagColorPicker } from '@/components/TagColorPicker';
 import { deleteTag, updateTag } from '@/lib/database/tags';
 import { useDismissKeyboardOnLeave } from '@/hooks/useDismissKeyboardOnLeave';
-import { deleteKeySpecs, scrollKeySpecs, useKeyCommands, useShortcutsToggleKeys } from '@/lib/useKeyCommands';
+import { KEY_DELETE_ANY, useKeyCommands, useShortcutsToggleKeys } from '@/lib/useKeyCommands';
 import { localizeSections, ShortcutsModal } from '@/components/study/ShortcutsModal';
 import { useTagStore } from '@/store/tags';
 import { useSettingsStore } from '@/store/settings';
@@ -118,7 +118,7 @@ export default function EditTagScreen() {
     { input: 'x', handler: () => { handleClose(); } },
     // ⌘W = 閉じる（X と同じ。ウィンドウを閉じる OS 慣習＝CLAUDE.md「迷ったら⌘」）
     { input: 'w', modifierFlags: KeyCommand.keyModifierCommand, handler: () => { handleClose(); } },
-    ...deleteKeySpecs(() => { confirmDelete(); }), // 削除（Backspace/Delete）
+    { input: KEY_DELETE_ANY, handler: () => { confirmDelete(); } }, // 削除（Backspace/Delete）
     // 画面スクロール（U/D＝段階、PgUp/PgDn＝同、Home/End＝最上部/最下部、⇧U/⇧D＝端）。
     // 055：J/K＝項目のフォーカス・Return＝入力を始める・`,`/`.`＝色を送る（デッキ画面とそろえて H/L・矢印は使わない）
     { input: 'j', handler: () => { nav.moveFocus(1); } },
@@ -126,7 +126,7 @@ export default function EditTagScreen() {
     { input: ',', handler: () => { nav.focused()?.onLeft?.(); } },
     { input: '.', handler: () => { nav.focused()?.onRight?.(); } },
     { input: KeyCommand.keyInputEnter, handler: () => { nav.focused()?.onActivate?.(); } },
-    ...scrollKeySpecs({ scrollRef, scrollYRef }),
+    { scroll: { scrollRef, scrollYRef } },
     {
       input: KeyCommand.keyInputEscape,
       handler: () => {

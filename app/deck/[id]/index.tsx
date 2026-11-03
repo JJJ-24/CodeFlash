@@ -55,7 +55,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { localizeSections, ShortcutsModal } from '@/components/study/ShortcutsModal';
 import { CardStatsSheet } from '@/components/stats/CardStatsSheet';
 import { HeaderBottomLine } from '@/components/HeaderBottomLine';
-import { archiveKeySpecs, deleteKeySpecs, useKeyCommands } from '@/lib/useKeyCommands';
+import { KEY_DELETE_ANY, useKeyCommands } from '@/lib/useKeyCommands';
 import { useLockedHeaderHeights } from '@/lib/useLockedTopInset';
 import { createDeck, setDeckArchived } from '@/lib/database/decks';
 import { useCardStore } from '@/store/cards';
@@ -862,14 +862,14 @@ export default function DeckDetailScreen() {
         if (selectedFilter === 'all' && cardSortOrder === 'manual') setManualSortLocked(!manualSortLocked);
       },
     },
-    ...deleteKeySpecs(() => {
+    { input: KEY_DELETE_ANY, handler: () => {
       if (showDeckPicker || statsCardId !== null) return;
       if (selectionMode) {
         if (selectedCardIds.size > 0 && !isProcessing) handleDeleteSelected();
       } else if (focusedCardIndex !== null && displayedCards[focusedCardIndex]) {
         confirmDeleteCard(displayedCards[focusedCardIndex]);
       }
-    }),
+    } },
     {
       input: 's',
       handler: () => {
@@ -887,7 +887,7 @@ export default function DeckDetailScreen() {
     // E = アーカイブ切替（全画面で E に統一）。Delete と同じ「選択モード＝選択カード／
     //   通常モード＝フォーカスカード」の流儀。復習/新規フィルターではアーカイブすると
     //   その行が消えるため、キー操作にはピル通知を添える（スワイプはボタン表示があるので不要）。
-    ...archiveKeySpecs(() => {
+    { input: 'e', alsoShift: true, handler: () => {
       if (showDeckPicker || statsCardId !== null) return;
       if (selectionMode) {
         if (selectedCardIds.size > 0 && !isProcessing) handleArchiveSelected();
@@ -896,7 +896,7 @@ export default function DeckDetailScreen() {
         archiveCard(card);
         showArchivePill(!card.archived);
       }
-    }),
+    } },
     {
       input: 'p',
       handler: () => {

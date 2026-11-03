@@ -35,7 +35,7 @@ import type { ScriptLangs, SpeechAutoMode } from '@/lib/speech';
 import type { DeckImage, DeckStage } from '@/types';
 import { createDeck } from '@/lib/database/decks';
 import { useDismissKeyboardOnLeave } from '@/hooks/useDismissKeyboardOnLeave';
-import { scrollKeySpecs, useKeyCommands, useShortcutsToggleKeys } from '@/lib/useKeyCommands';
+import { useKeyCommands, useShortcutsToggleKeys } from '@/lib/useKeyCommands';
 import { localizeSections, ShortcutsModal } from '@/components/study/ShortcutsModal';
 import { DECK_STAGE_SHEET_SHORTCUT_SECTIONS } from '@/lib/deckFormShortcuts';
 import { useDeckStore } from '@/store/decks';
@@ -233,7 +233,7 @@ export default function NewDeckScreen() {
     { input: '.', handler: () => { if (subModalOpen()) return; nav.focused()?.onRight?.(); } },
     { input: KeyCommand.keyInputEnter, handler: () => { if (subModalOpen()) return; nav.focused()?.onActivate?.(); } },
     { input: ' ', handler: () => { if (subModalOpen()) return; nav.focused()?.onToggle?.(); } },
-    ...scrollKeySpecs({ scrollRef, scrollYRef, guard: subModalOpen }),
+    { scroll: { scrollRef, scrollYRef, guard: subModalOpen } },
     {
       input: KeyCommand.keyInputEscape,
       handler: () => {

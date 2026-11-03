@@ -29,7 +29,7 @@ import { DoneFocusRing, useMultiSelectKeys } from '@/hooks/useMultiSelectKeys';
 import { useDismissKeyboardOnLeave } from '@/hooks/useDismissKeyboardOnLeave';
 import { JumpPill, useJumpIndicator } from '@/hooks/useJumpIndicator';
 import { useListNavigation } from '@/hooks/useListNavigation';
-import { deleteKeySpecs, useKeyCommands, useShortcutsToggleKeys } from '@/lib/useKeyCommands';
+import { KEY_DELETE_ANY, useKeyCommands, useShortcutsToggleKeys } from '@/lib/useKeyCommands';
 import { useLockedHeaderHeights } from '@/lib/useLockedTopInset';
 import { useTheme, MAX_FONT_MULTIPLIER, SHADOW, themedFrameBorder } from '@/lib/theme';
 import { useResponsiveSize } from '@/lib/useResponsiveSize';
@@ -498,7 +498,7 @@ export default function SearchScreen() {
     // ショートカット一覧（OK のみ）表示中は Return=OK で閉じる。他オーバーレイ表示中は無効。
     { input: KeyCommand.keyInputEnter, handler: () => { if (showShortcutsModal) { setShowShortcutsModal(false); return; } if (overlayOpen()) return; openFocusedCard(); } },
     // Delete＝検索文字クリア＆入力欄へカーソル（Backspace/前方Delete 両対応）。
-    ...deleteKeySpecs(() => { if (overlayOpen()) return; setQuery(''); inputRef.current?.focus(); }),
+    { input: KEY_DELETE_ANY, handler: () => { if (overlayOpen()) return; setQuery(''); inputRef.current?.focus(); } },
     // / ＝検索欄へカーソル（文字は消さず編集開始）。入力欄フォーカス中は TextInput が '/' を
     // 文字入力に消費するため発火せず、カーソル無し時だけ効く（住み分け）。
     { input: '/', handler: () => { if (overlayOpen()) return; inputRef.current?.focus(); } },

@@ -28,7 +28,7 @@ import { useResponsiveSize } from '@/lib/useResponsiveSize';
 import { useBlockMetrics } from '@/lib/blockMetrics';
 import { localizeSections, ShortcutsModal } from '@/components/study/ShortcutsModal';
 import { HeaderBottomLine } from '@/components/HeaderBottomLine';
-import { archiveKeySpecs, deleteKeySpecs, useKeyCommands } from '@/lib/useKeyCommands';
+import { KEY_DELETE_ANY, useKeyCommands } from '@/lib/useKeyCommands';
 import { useLockedHeaderHeights } from '@/lib/useLockedTopInset';
 import { useListNavigation } from '@/hooks/useListNavigation';
 import { deleteCard, getCardsByTagId, setCardArchived, setCardsArchived } from '@/lib/database/cards';
@@ -321,7 +321,7 @@ export default function TagCardsScreen() {
     // E = アーカイブ切替（全画面で E に統一）。Delete と同じ「選択モード＝選択カード／
     //   通常モード＝フォーカスカード」の流儀。「有効」フィルターではアーカイブすると
     //   その行が消えるため、キー操作にはピル通知を添える（スワイプはボタン表示があるので不要）。
-    ...archiveKeySpecs(() => {
+    { input: 'e', alsoShift: true, handler: () => {
       if (statsCardId !== null) return;
       if (selectionMode) {
         handleArchiveSelected();
@@ -330,7 +330,7 @@ export default function TagCardsScreen() {
         archiveCard(card);
         showArchivePill(!card.archived);
       }
-    }),
+    } },
     { input: 's', handler: () => { if (statsCardId !== null) return; if (selectionMode) exitSelectionMode(); else if (cards.length > 0) enterSelectionMode(); } },
     { input: '1', handler: () => { if (statsCardId !== null || selectionMode) return; setLastTagCardFilter('all'); } },
     { input: '2', handler: () => { if (statsCardId !== null || selectionMode) return; setLastTagCardFilter('active'); } },
@@ -346,10 +346,10 @@ export default function TagCardsScreen() {
         if (focusedCardIndex !== null && displayedCards[focusedCardIndex]) navigateToEdit(displayedCards[focusedCardIndex]);
       },
     },
-    ...deleteKeySpecs(() => {
+    { input: KEY_DELETE_ANY, handler: () => {
       if (statsCardId !== null || selectionMode) return;
       if (focusedCardIndex !== null && displayedCards[focusedCardIndex]) confirmDeleteCard(displayedCards[focusedCardIndex]);
-    }),
+    } },
     { input: 'n', handler: () => { if (statsCardId !== null || selectionMode) return; setShowDeckPicker(true); } },
     // ⌘N = 同じ（新規作成・追加の OS 慣習。⌘付きはどの画面でも同じ意味＝CLAUDE.md「迷ったら⌘」）
     { input: 'n', modifierFlags: KeyCommand.keyModifierCommand, handler: () => { if (statsCardId !== null || selectionMode) return; setShowDeckPicker(true); } },

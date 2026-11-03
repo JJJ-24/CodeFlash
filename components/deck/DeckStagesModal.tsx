@@ -12,7 +12,7 @@ import { generateId } from '@/lib/database/utils';
 import { DECK_STAGE_KEYS, type DeckStageKind } from '@/lib/deckStageLabels';
 import { pagesFromDeckStages } from '@/lib/deckStages';
 import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
-import { deleteKeySpecs, useKeyCommands } from '@/lib/useKeyCommands';
+import { KEY_DELETE_ANY, useKeyCommands } from '@/lib/useKeyCommands';
 import { useSheetKeyboardLift } from '@/lib/useSheetKeyboardLift';
 import type { DeckImage, DeckStage } from '@/types';
 import { forgetAfterAlert, restoreAfterAlert, useOverlayFocus } from '@/lib/alertFocus';
@@ -156,7 +156,7 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
     // ⌘N = 同じ（新規作成・追加の OS 慣習。⌘付きはどの画面でも同じ意味＝CLAUDE.md「迷ったら⌘」）
     { input: 'n', modifierFlags: KeyCommand.keyModifierCommand, handler: handleAdd },
     { input: KeyCommand.keyInputEnter, handler: () => { if (addFocused) handleAdd(); else if (focusedStage) setEditingId(focusedStage.id); } },
-    ...deleteKeySpecs(() => { if (focusedStage) setPendingDelete(focusedStage); }),
+    { input: KEY_DELETE_ANY, handler: () => { if (focusedStage) setPendingDelete(focusedStage); } },
     // 059：V＝フォーカス中の土台をページとして見る（名前が URL の土台だけ。058 のプレビュー枠の V と同じ「見る」）
     { input: 'v', handler: () => { if (focusedStage && isPageStage(focusedStage)) setViewingStage(focusedStage); } },
   // 削除確認（アラート）は表示中にキーを独占する（054）ので、ここでは止めない・閉じない。

@@ -7,7 +7,7 @@ import { constants as KeyCommand } from 'react-native-key-command';
 
 import { restoreAfterAlert, useAlertPresence } from '@/lib/alertFocus';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
-import { useKeyCommands, scrollKeySpecs } from '@/lib/useKeyCommands';
+import { useKeyCommands } from '@/lib/useKeyCommands';
 import { useProStore } from '@/store/pro';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
@@ -71,7 +71,7 @@ export function ShortcutsModal({ visible, onClose, sections, groups, subtitle, m
     scrollRef.current?.scrollTo({ y: Math.max(0, offsetRef.current + d), animated: true });
 
   // 表示中のキー：?（Shift+/）で閉じる、J/K・U/D・PgUp/PgDn・矢印でスクロール、
-  // Home/End・⇧U/⇧D で最上部/最下部へ（scrollKeySpecs の共通8spec）。
+  // Home/End・⇧U/⇧D で最上部/最下部へ（useKeyCommands の ScrollKeySpec＝共通の8つ）。
   // Esc 閉じは各画面側（常時有効な Esc フック）が担当する。ここで Esc を登録すると、内容一致の
   // ネイティブ登録仕様により、閉じる際に各画面の常時 Esc フックの Esc まで巻き添え削除してしまうため入れない。
   // 一覧表示中は各画面側がメインキーを解除しているので、ここで同じ J/K/U/D 等を登録しても衝突しない。
@@ -80,7 +80,7 @@ export function ShortcutsModal({ visible, onClose, sections, groups, subtitle, m
     { input: '/', modifierFlags: KeyCommand.keyModifierShift, handler: onClose },
     { input: 'j', handler: () => scrollBy(SCROLL_STEP) },
     { input: 'k', handler: () => scrollBy(-SCROLL_STEP) },
-    ...scrollKeySpecs({ scrollRef, scrollYRef: offsetRef, step: SCROLL_STEP }),
+    { scroll: { scrollRef, scrollYRef: offsetRef, step: SCROLL_STEP } },
     ...(((Platform as any).isPad ? [] : [
       { input: KeyCommand.keyInputDownArrow, handler: () => scrollBy(SCROLL_STEP) },
       { input: KeyCommand.keyInputUpArrow, handler: () => scrollBy(-SCROLL_STEP) },

@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShortcutsModal } from '@/components/study/ShortcutsModal';
 import { HeaderBottomLine } from '@/components/HeaderBottomLine';
 import { popEscDismiss } from '@/lib/escStack';
-import { deleteKeySpecs, useKeyCommands } from '@/lib/useKeyCommands';
+import { KEY_DELETE_ANY, useKeyCommands } from '@/lib/useKeyCommands';
 import { useHeaderHorizontal, useSimpleHeaderHeights } from '@/lib/useLockedTopInset';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { useSettingsStore } from '@/store/settings';
@@ -145,7 +145,7 @@ export function SettingsDetail({ title, children, overlay, onBack, suspendKeys, 
     // Return＝開く・入る／Space＝スイッチの ON/OFF（Phase 3 で分けた。docs/053「トグルは Space だけ」）
     { input: KeyCommand.keyInputEnter, handler: activate },
     { input: ' ', handler: toggle },
-    ...deleteKeySpecs(() => focused()?.onDelete?.()),
+    { input: KEY_DELETE_ANY, handler: () => focused()?.onDelete?.() },
     ...(extraKeys ?? []),
     { digits: [1, 2, 3, 4, 5, 6, 7, 8, 9], onDigit: (n) => focused()?.onSelect?.(n - 1) },
     { input: '/', modifierFlags: KeyCommand.keyModifierShift, handler: () => setShowShortcuts(true) },

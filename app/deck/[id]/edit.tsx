@@ -37,7 +37,7 @@ import type { DeckIconName } from '@/lib/deckIcons';
 import type { DeckImage, DeckStage } from '@/types';
 import { deleteDeck, setDeckArchived, updateDeck } from '@/lib/database/decks';
 import { useDismissKeyboardOnLeave } from '@/hooks/useDismissKeyboardOnLeave';
-import { archiveKeySpecs, deleteKeySpecs, scrollKeySpecs, useKeyCommands, useShortcutsToggleKeys } from '@/lib/useKeyCommands';
+import { KEY_DELETE_ANY, useKeyCommands, useShortcutsToggleKeys } from '@/lib/useKeyCommands';
 import { ArchivePill, useArchivePill } from '@/components/ArchivePill';
 import { localizeSections, ShortcutsModal } from '@/components/study/ShortcutsModal';
 import { DECK_STAGE_SHEET_SHORTCUT_SECTIONS } from '@/lib/deckFormShortcuts';
@@ -194,8 +194,8 @@ export default function EditDeckScreen() {
     // 052: ⇧R = このデッキの読み上げ ON/OFF（R＝読み上げの設定を開く、の Shift 版。E＝アーカイブと同じ「トグルはキー1つ」）
     { input: 'r', modifierFlags: KeyCommand.keyModifierShift, handler: () => { if (subModalOpen()) return; Keyboard.dismiss(); setSpeechDisabled((v) => !v); } },
     // アーカイブ切替（全画面で E に統一）。欄が画面外でも分かるよう中央ピルで通知＋ヘッダーにアイコン（ModalFormHeader）
-    ...archiveKeySpecs(() => { if (subModalOpen()) return; Keyboard.dismiss(); const next = !archived; setArchived(next); showArchivePill(next); }),
-    ...deleteKeySpecs(() => { if (subModalOpen()) return; confirmDelete(); }), // 削除（Backspace/Delete）
+    { input: 'e', alsoShift: true, handler: () => { if (subModalOpen()) return; Keyboard.dismiss(); const next = !archived; setArchived(next); showArchivePill(next); } },
+    { input: KEY_DELETE_ANY, handler: () => { if (subModalOpen()) return; confirmDelete(); } }, // 削除（Backspace/Delete）
     // 画面スクロール（U/D＝段階、PgUp/PgDn＝同、Home/End＝最上部/最下部、⇧U/⇧D＝端）。
     // 055：J/K＝項目のフォーカス・Return＝開く/入力を始める・Space＝スイッチ・`,`/`.`＝色を送る
     //（H/L は使わない＝H は「HTML/CSS 土台を開く」。矢印も使わない＝この画面は iPad のフォーカスエンジン対策で不使用）
@@ -208,7 +208,7 @@ export default function EditDeckScreen() {
     { input: '.', handler: () => { if (subModalOpen()) return; nav.focused()?.onRight?.(); } },
     { input: KeyCommand.keyInputEnter, handler: () => { if (subModalOpen()) return; nav.focused()?.onActivate?.(); } },
     { input: ' ', handler: () => { if (subModalOpen()) return; nav.focused()?.onToggle?.(); } },
-    ...scrollKeySpecs({ scrollRef, scrollYRef, guard: subModalOpen }),
+    { scroll: { scrollRef, scrollYRef, guard: subModalOpen } },
     {
       input: KeyCommand.keyInputEscape,
       handler: () => {

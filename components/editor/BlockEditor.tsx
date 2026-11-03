@@ -43,7 +43,7 @@ import { scriptLangsForSide, type ScriptLangs } from "@/lib/speech";
 import { useSpeech } from "@/hooks/useSpeech";
 import { EXECUTABLE_LANGUAGES } from "@/lib/code-execution/constants";
 import { isRemoteKeyboardEvent } from "@/lib/keyboardEvent";
-import { deleteKeySpecs, KEY_DELETE, KEY_END, KEY_HOME, KEY_PAGE_DOWN, KEY_PAGE_UP, useKeyCommands } from "@/lib/useKeyCommands";
+import { KEY_DELETE_ANY, KEY_DELETE, KEY_END, KEY_HOME, KEY_PAGE_DOWN, KEY_PAGE_UP, useKeyCommands } from "@/lib/useKeyCommands";
 import { InteractivePreviewContext } from "@/lib/InteractivePreviewContext";
 import type { MdAction } from "@/lib/editor/applyMarkdown";
 import { MAX_FONT_MULTIPLIER, SHADOW, useTheme } from "@/lib/theme";
@@ -1312,12 +1312,11 @@ export function BlockEditor({
   const CMD = KeyCommand.keyModifierCommand;
   const CMD_SHIFT = KeyCommand.keyModifierCommand | KeyCommand.keyModifierShift;
   // ⌘⇧8（箇条書き）/ ⌘⇧9（引用）: Shift+数字が '8'/'*' のどちらの input 表現で届くか環境差が
-  // あるため、両候補＋修飾違いを登録して取りこぼさない（deleteKeySpecs と同じ防御的多重登録）。
-  const numDeco = (base: string, shifted: string, action: MdAction) => [
-    { input: base, modifierFlags: CMD_SHIFT, handler: () => applyDeco(action) },
-    { input: shifted, modifierFlags: CMD_SHIFT, handler: () => applyDeco(action) },
-    { input: shifted, modifierFlags: CMD, handler: () => applyDeco(action) },
-  ];
+  // あるため、両候補＋修飾違いを登録して取りこぼさない（KEY_DELETE_ANY と同じ防御的多重登録）。
+  // ⚠️ 3つずつを作る小さなヘルパーにしない＝レンダー中に呼ぶ関数でハンドラを作ると React Compiler の lint〈refs〉の
+  //    誤検知になる（062）。そのまま並べて書く
+  const BULLET: MdAction = { kind: "prefix", prefix: "- " };
+  const QUOTE: MdAction = { kind: "prefix", prefix: "> " };
   const decoSpecs = [
     { input: "b", modifierFlags: CMD, handler: () => applyDeco({ kind: "wrap", left: "**", right: "**" }) },
     { input: "i", modifierFlags: CMD, handler: () => applyDeco({ kind: "wrap", left: "*", right: "*" }) },
@@ -1326,8 +1325,12 @@ export function BlockEditor({
     { input: "x", modifierFlags: CMD_SHIFT, handler: () => applyDeco({ kind: "wrap", left: "~~", right: "~~" }) },
     { input: "m", modifierFlags: CMD_SHIFT, handler: () => applyDeco({ kind: "highlight" }) },
     { input: "h", modifierFlags: CMD_SHIFT, handler: () => applyDeco({ kind: "heading" }) },
-    ...numDeco("8", "*", { kind: "prefix", prefix: "- " }),
-    ...numDeco("9", "(", { kind: "prefix", prefix: "> " }),
+    { input: "8", modifierFlags: CMD_SHIFT, handler: () => applyDeco(BULLET) },
+    { input: "*", modifierFlags: CMD_SHIFT, handler: () => applyDeco(BULLET) },
+    { input: "*", modifierFlags: CMD, handler: () => applyDeco(BULLET) },
+    { input: "9", modifierFlags: CMD_SHIFT, handler: () => applyDeco(QUOTE) },
+    { input: "(", modifierFlags: CMD_SHIFT, handler: () => applyDeco(QUOTE) },
+    { input: "(", modifierFlags: CMD, handler: () => applyDeco(QUOTE) },
   ];
 
   // 034: 既存の handleKeyPress(key) ディスパッチをそのまま流用し、各キーから呼ぶ。
@@ -1366,7 +1369,7 @@ export function BlockEditor({
     { input: "r", handler: () => handleKeyPress("r") },
     // D は並び替えモードの「下に移動」専用。編集モードの削除は Backspace/Delete キー。
     { input: "d", handler: () => handleKeyPress("d") },
-    ...deleteKeySpecs(() => handleKeyPress(KEY_DELETE)),
+    { input: KEY_DELETE_ANY, handler: () => handleKeyPress(KEY_DELETE) },
     { input: "x", handler: () => handleKeyPress("x") },
     { input: "s", handler: () => handleKeyPress("s") },
     { input: "c", handler: () => handleKeyPress("c") },

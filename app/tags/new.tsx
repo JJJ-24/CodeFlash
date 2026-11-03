@@ -25,7 +25,7 @@ import { FormBottomBar } from '@/components/FormBottomBar';
 import { ModalFormHeader } from '@/components/ModalFormHeader';
 import { createTag } from '@/lib/database/tags';
 import { useDismissKeyboardOnLeave } from '@/hooks/useDismissKeyboardOnLeave';
-import { scrollKeySpecs, useKeyCommands, useShortcutsToggleKeys } from '@/lib/useKeyCommands';
+import { useKeyCommands, useShortcutsToggleKeys } from '@/lib/useKeyCommands';
 import { localizeSections, ShortcutsModal } from '@/components/study/ShortcutsModal';
 import { usePendingFocusStore } from '@/store/pendingFocus';
 import { useTagStore } from '@/store/tags';
@@ -113,7 +113,7 @@ export default function NewTagScreen() {
     { input: ',', handler: () => { if (subModalOpen()) return; nav.focused()?.onLeft?.(); } },
     { input: '.', handler: () => { if (subModalOpen()) return; nav.focused()?.onRight?.(); } },
     { input: KeyCommand.keyInputEnter, handler: () => { if (subModalOpen()) return; nav.focused()?.onActivate?.(); } },
-    ...scrollKeySpecs({ scrollRef, scrollYRef, guard: subModalOpen }),
+    { scroll: { scrollRef, scrollYRef, guard: subModalOpen } },
     {
       input: KeyCommand.keyInputEscape,
       handler: () => {

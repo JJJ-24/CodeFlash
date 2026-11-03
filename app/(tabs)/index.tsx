@@ -203,37 +203,6 @@ export default function HomeScreen() {
     getAllDecks(db).then(setDecks);
   }, [dataRevision, db, setDecks]);
 
-  useFocusEffect(
-    useCallback(() => {
-      isFocusedRef.current = true;
-      // 新規デッキ作成から戻った場合は、作成デッキへフォーカス＋スクロール（スクロール位置復元はしない）。
-      const pendingFocusDeck = takePendingFocus('deck')?.id ?? null;
-      let tid1: ReturnType<typeof setTimeout>;
-      if (pendingFocusDeck) {
-        setFocusDeckId(pendingFocusDeck);
-        restorationEndTimeRef.current = 0;
-        tid1 = setTimeout(() => {
-          if (!isFocusedRef.current) return;
-          const idx = displayedDecksRef.current.findIndex((d) => d.id === pendingFocusDeck);
-          if (idx !== -1) listRef.current?.scrollToIndex({ index: idx, viewPosition: 0.5, animated: true });
-        }, 120);
-      } else {
-        const targetOffset = savedScrollOffsetRef.current;
-        restorationEndTimeRef.current = Date.now() + 800;
-        tid1 = setTimeout(() => {
-          listRef.current?.scrollToOffset({ offset: targetOffset, animated: false });
-        }, 50);
-      }
-      return () => {
-        isFocusedRef.current = false;
-        clearTimeout(tid1);
-        restorationEndTimeRef.current = 0;
-        savedScrollOffsetRef.current = scrollOffsetRef.current;
-      };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
-  );
-
   async function handleDelete(id: string) {
     await deleteDeck(db, id);
     removeDeck(id);
@@ -296,6 +265,39 @@ export default function HomeScreen() {
   // フォーカス effect（deps 空）から最新の一覧を参照するための ref
   const displayedDecksRef = useRef(displayedDecks);
   displayedDecksRef.current = displayedDecks;
+
+  // ⚠️ フォーカスの effect は、中で使う setFocusDeckId・listRef・displayedDecksRef の宣言より後ろに置く
+  //    （前に置くと React Compiler の lint〈immutability〉になる・062 Phase 3）
+  useFocusEffect(
+    useCallback(() => {
+      isFocusedRef.current = true;
+      // 新規デッキ作成から戻った場合は、作成デッキへフォーカス＋スクロール（スクロール位置復元はしない）。
+      const pendingFocusDeck = takePendingFocus('deck')?.id ?? null;
+      let tid1: ReturnType<typeof setTimeout>;
+      if (pendingFocusDeck) {
+        setFocusDeckId(pendingFocusDeck);
+        restorationEndTimeRef.current = 0;
+        tid1 = setTimeout(() => {
+          if (!isFocusedRef.current) return;
+          const idx = displayedDecksRef.current.findIndex((d) => d.id === pendingFocusDeck);
+          if (idx !== -1) listRef.current?.scrollToIndex({ index: idx, viewPosition: 0.5, animated: true });
+        }, 120);
+      } else {
+        const targetOffset = savedScrollOffsetRef.current;
+        restorationEndTimeRef.current = Date.now() + 800;
+        tid1 = setTimeout(() => {
+          listRef.current?.scrollToOffset({ offset: targetOffset, animated: false });
+        }, 50);
+      }
+      return () => {
+        isFocusedRef.current = false;
+        clearTimeout(tid1);
+        restorationEndTimeRef.current = 0;
+        savedScrollOffsetRef.current = scrollOffsetRef.current;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [setFocusDeckId])
+  );
 
   // キーボードでの手動並べ替え（U=上へ / D=下へ）。手動ソート時のみ。フォーカスは ID 追跡で自動追従。
   // 並べ替え不可の状態ではカード一覧・タグ管理と同じ案内アラートを出す（無反応だと原因が

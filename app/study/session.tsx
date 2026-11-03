@@ -216,6 +216,9 @@ export default function StudySessionScreen() {
   // 初回フォーカス（画面遷移）かどうかを追跡するフラグ
   const isFirstFocusRef = useRef(true);
   const statusBarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // ⚠️ 下のフォーカスの effect が使うので、その前で宣言する（後ろだと React Compiler の lint〈immutability〉・062 Phase 3）。
+  //    隠し方の説明は下の useLayoutEffect
+  const [statusBarHidden, setStatusBarHidden] = useState(false);
   useFocusEffect(
     useCallback(() => {
       isScreenFocusedRef.current = true;
@@ -297,7 +300,6 @@ export default function StudySessionScreen() {
   // カードが無い間（読み込み中など）はセッションの種類で代える
   const sessionTitle = headerDeck?.name ?? sessionLabel?.text ?? t("study.title");
 
-  const [statusBarHidden, setStatusBarHidden] = useState(false);
   // ステータスバーを隠すのはこの画面の指定（view controller）で行う＝この画面を離れれば自動で戻る。
   // ⚠️ <StatusBar hidden>（expo-status-bar）は使わない＝iOS 27 SDK（UIScene）では効かない（app/_layout.tsx の statusBarStyle の説明）。
   // かつて WKWebView の後始末がアプリ全体のステータスバーを壊すので命令型で再アサートしていたが、画面ごとの指定は壊されない
@@ -886,7 +888,6 @@ export default function StudySessionScreen() {
   // 新しいカードに移ったらフリップ・メモをリセット、スライドイン開始
   useEffect(() => {
     swipe.applySlideIn(screenWidth);
-    swipe.currentIndexSV.value = currentIndex;
     setIsFlipped(false);
     setShowMemo(false);
     setShowTagSheet(false);

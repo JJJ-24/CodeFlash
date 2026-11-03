@@ -259,6 +259,12 @@ export function BlockEditor({
     back: 0,
     memo: 0,
   });
+  // スクロール位置をタブごとに記録する（ScrollView の onScroll）。
+  // ⚠️ 書き換えはここ（scrollPosRef を読む effect より前）で定義する＝effect が読んだ後に JSX の中で書き換えると、
+  //    React Compiler の lint〈immutability〉になる（062 Phase 3）
+  const recordScrollPos = (y: number) => {
+    scrollPosRef.current[activeTabRef.current] = y;
+  };
   const blockPositions = useRef<Record<string, { y: number; h: number }>>({});
 
   // 装飾パレットは各テキストブロックが直下にインライン描画する（InputAccessoryView 廃止）。
@@ -1666,10 +1672,7 @@ export function BlockEditor({
         // （ModalFormHeader の onHeaderPress → scrollToTop）。iPhone の OS はステータスバーにしか反応しない。
         scrollsToTop={!(Platform as any).isPad}
         scrollEventThrottle={100}
-        onScroll={(e) => {
-          scrollPosRef.current[activeTabRef.current] =
-            e.nativeEvent.contentOffset.y;
-        }}
+        onScroll={(e) => recordScrollPos(e.nativeEvent.contentOffset.y)}
       >
         <Pressable
           style={[styles.content, { flexGrow: 1 }, isPreview && { paddingHorizontal: 16 + 28 + (activeTab === "memo" ? 12 : 0) }]}

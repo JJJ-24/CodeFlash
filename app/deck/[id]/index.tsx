@@ -667,6 +667,23 @@ export default function DeckDetailScreen() {
   const handleArchiveRow = useCallback((item: Card) => archiveCardRef.current(item), []);
   const handleStudyFromHere = useCallback((item: Card) => startStudyFromCardRef.current(item.id), []);
 
+  // フィルター/ソート切替の体感レスポンス改善（500枚級デッキ対策）:
+  // 選択 state（ブロックのハイライト・カウント表示）は即時に描画し、リスト本体の
+  // データ入れ替え（表示ウィンドウ内セル≒windowSize分の同期再構築＝重い）は
+  // useDeferredValue で次のレンダーに分離する。総コストは不変だがタップへの応答が
+  // 先に画面へ出るため「押しても固まっている」感が消える。両側に多数のカードがある
+  // フィルター同士（すべて↔復習など）や並び順が変わるソート切替で効く。
+  // ※windowSize を絞る高速化は高速スクロール時のセル透明化とトレードオフのため不採用（828b9d5）。
+  const deferredFilter = useDeferredValue(selectedFilter);
+  const deferredSort = useDeferredValue(cardSortOrder);
+  // ドラッグ並べ替えが実際に効く状態か（セル内の ScaleDecorator 有無・スワイプ可否の判定）。
+  // 表示中のデータと同じ deferred 値から決める（即時値だとデータ更新前に判定だけ先に入れ替わる）。
+  const listIsDraggable = deferredSort === 'manual' && deferredFilter === 'all' && !manualSortLocked;
+  const listIsDraggableRef = useRef(listIsDraggable);
+  listIsDraggableRef.current = listIsDraggable;
+  // ⚠️ 下の renderItem が listIsDraggableRef を読むので、deferred 値と listIsDraggable はその前で決める
+  //    （後ろで ref を書き換えると React Compiler の lint〈immutability〉になる・062 Phase 3）
+
   const renderItem = useCallback(({ item, drag, isActive }: RenderItemParams<Card>) => {
     const theme = themeRef.current;
     const isSelMode = selectionModeRef.current;
@@ -724,15 +741,6 @@ export default function DeckDetailScreen() {
     [selectionMode, selectedCardIds, focusedCardId, deck?.archived, manualSortLocked, theme.dark, theme.fontScale, theme.colors.background],
   );
 
-  // フィルター/ソート切替の体感レスポンス改善（500枚級デッキ対策）:
-  // 選択 state（ブロックのハイライト・カウント表示）は即時に描画し、リスト本体の
-  // データ入れ替え（表示ウィンドウ内セル≒windowSize分の同期再構築＝重い）は
-  // useDeferredValue で次のレンダーに分離する。総コストは不変だがタップへの応答が
-  // 先に画面へ出るため「押しても固まっている」感が消える。両側に多数のカードがある
-  // フィルター同士（すべて↔復習など）や並び順が変わるソート切替で効く。
-  // ※windowSize を絞る高速化は高速スクロール時のセル透明化とトレードオフのため不採用（828b9d5）。
-  const deferredFilter = useDeferredValue(selectedFilter);
-  const deferredSort = useDeferredValue(cardSortOrder);
   const filteredCards = useMemo(
     () => deferredFilter === 'all'
       ? deckCards
@@ -767,11 +775,6 @@ export default function DeckDetailScreen() {
   useLayoutEffect(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [deferredFilter]);
-  // ドラッグ並べ替えが実際に効く状態か（セル内の ScaleDecorator 有無・スワイプ可否の判定）。
-  // 表示中のデータと同じ deferred 値から決める（即時値だとデータ更新前に判定だけ先に入れ替わる）。
-  const listIsDraggable = deferredSort === 'manual' && deferredFilter === 'all' && !manualSortLocked;
-  const listIsDraggableRef = useRef(listIsDraggable);
-  listIsDraggableRef.current = listIsDraggable;
   // リストの種別（DraggableFlatList/FlatList）はロックでは変えない。ロックで種別を切り替えると
   // 再マウントでスクロール位置が先頭に戻るため。ロック中の「ドラッグしないリスト」は
   // activationDistance でコンテナ Pan を殺して作る（lib/dragLock.ts）。

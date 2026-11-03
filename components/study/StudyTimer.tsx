@@ -92,6 +92,12 @@ export function StudyTimer({
 }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
+  // effect から最新の残り時間・全体を読むための ref（下の開始ヒントの effect とパイの effect が使う）。
+  // ⚠️ それらの effect より前で宣言する＝後ろで書き換えると React Compiler の lint〈immutability〉になる（062 Phase 3）
+  const remainingRef = useRef(remainingMs);
+  remainingRef.current = remainingMs;
+  const totalRef = useRef(totalMs);
+  totalRef.current = totalMs;
 
   // 開始/再スタート（epoch が進む）から3秒間、円の左に「⏱ N分」を表示して設定時間を思い出せるようにする。
   // 表示設定（円/数字）に関係なく常に出す：数字ON でも残り分数は floor 表示で開始直後に 5→4 と
@@ -161,10 +167,6 @@ export function StudyTimer({
   // パイの進行は reanimated の UI スレッドで連続アニメーションさせる（store の秒粒度更新だとカクつく）。
   // counting 中は「現在の残り割合 → 0」へ残り時間ぶんの線形アニメーション、停止時は現在値へスナップ。
   const progress = useSharedValue(1);
-  const remainingRef = useRef(remainingMs);
-  remainingRef.current = remainingMs;
-  const totalRef = useRef(totalMs);
-  totalRef.current = totalMs;
   useEffect(() => {
     cancelAnimation(progress);
     if (phase === 'finished') {

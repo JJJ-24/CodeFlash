@@ -1,7 +1,7 @@
 # 062 React Compiler の lint の警告を直す
 
 **フェーズ:** Phase 0〜6
-**ステータス:** Phase 2 まで完了（2026-11-03・`purity`・`preserve-manual-memoization` をエラーに戻した）。次は Phase 3（`immutability`・残り10件）
+**ステータス:** Phase 3 まで完了（2026-11-03・`purity`・`preserve-manual-memoization`・`immutability` をエラーに戻した）。次は Phase 4（`set-state-in-effect`・70件）
 **要ネイティブ再ビルド:** 不要（JS だけ）
 **DB 変更:** なし
 **依存:** 060（eslint-config-expo 58 で規則が入った）
@@ -99,7 +99,12 @@ lint 全体の警告は **381 件**（060 の移行前の基準は 358 件・060
 
 ## Phase 3：`immutability`（14件）
 
-- [ ] props・state・フックの戻り値を直接書き換えている箇所
+- [x] props・state・フックの戻り値を直接書き換えている箇所 → 2026-11-03。10件すべて直し、`eslint.config.js` の行を消してエラーに戻した（lint 全体 357 → 347 件）。**抑えた行は無し**。実際は「書き換え」よりも**宣言・書き換えの位置**の問題がほとんどだった
+  - **宣言より前から参照（3件）**：ホームのフォーカスの effect（`useFocusEffect`）が、後ろで宣言する `setFocusDeckId`・`listRef`（`useListNavigation` の戻り値）を使っていた → effect を宣言の後ろへ移した（`useListNavigation` に effect は無いので順番の影響なし）。学習画面の `statusBarHidden` の `useState` を、使うフォーカスの effect の前へ移した
+    - ⚠️ ホームは移したら隠れていた `purity`（フォーカスの effect の中の `Date.now()`）がエラーで出た。`useCallback` の依存が `[]` で、中で呼ぶ `setFocusDeckId` が入っていなかったのが引き金（外すと消える・仮のファイルでは再現しない）。`setFocusDeckId` は `useListNavigation` の中で `useCallback(…, [])` で作った常に同じ関数なので、**依存に足した**（effect が余計に走り直すことはない）
+  - **effect・フックに渡した後で ref を書き換え（5件）**：先に effect や `useCallback` が読む ref を、それより後ろで書き換えていた → 書き換えを前へ移した。カード一覧の `listIsDraggableRef`（`renderItem` が読む）は、元になる deferred 値（`useDeferredValue`）ごと `renderItem` の前へ。`StudyTimer` の `remainingRef`・`totalRef` は開始ヒントの effect の前へ。`BlockEditor` の `scrollPosRef` は `onScroll` の中で中身を書き換えていたので、書き換えを `recordScrollPos()` にまとめ、`scrollPosRef` の宣言の直後（読む effect より前）で定義した（⚠️ オブジェクトを作り直して `current` ごと入れ替える形でも警告は消えなかった＝問題は書き換え方ではなく位置）
+  - **フックの戻り値の書き換え（2件）**：学習画面の effect が `swipe.currentIndexSV.value = currentIndex`（`useSwipeGesture` が返した共有値）と書いていた → 写す effect を `useSwipeGesture` の中へ移し、`currentIndexSV` は戻り値から外した（使っていたのは学習画面のこの1行だけ）
+  - 触った6ファイルはどれもほかの規則（`refs`・`set-state-in-effect`）の警告が残っており、最適化されないまま＝実行時の動きは変わらない（宣言・effect の位置の入れ替えだけ。effect の実行順が変わったのはホームのフォーカスの effect と学習画面の `currentIndexSV` の写しで、どちらも互いに依存しない）
 
 ## Phase 4：`set-state-in-effect`（70件）
 

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
 import { Easing, runOnJS, runOnUI, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
@@ -25,6 +25,12 @@ export function useSwipeGesture({ screenWidth, currentIndex, goNext, goBack, fli
   const translateX = useSharedValue(0);
   const slideX = useSharedValue(0);
   const currentIndexSV = useSharedValue(currentIndex);
+  // 先頭のカードでは右スワイプで戻らない（onEnd が UI スレッドで読む）。カードが変わったら写す。
+  // ⚠️ 呼び出し側（学習画面）で `swipe.currentIndexSV.value = …` と書き換えない＝フックが返した値の書き換えは
+  //    React Compiler の lint〈immutability〉になる（062 Phase 3）。ここ（作ったフックの中）で写す
+  useEffect(() => {
+    currentIndexSV.value = currentIndex;
+  }, [currentIndex, currentIndexSV]);
   const slideInDirRef = useRef(0);
   // 直前にめくった時刻（連打判定用）。RAPID_WINDOW_MS と比較する。
   const lastNavAtRef = useRef(0);
@@ -140,7 +146,6 @@ export function useSwipeGesture({ screenWidth, currentIndex, goNext, goBack, fli
   }
 
   return {
-    currentIndexSV,
     panGesture,
     cardAnimStyle,
     navigateWithSlide,

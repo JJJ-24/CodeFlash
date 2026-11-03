@@ -2,6 +2,7 @@ import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import { useTranslation } from 'react-i18next';
 import {
@@ -272,8 +273,7 @@ export default function DeckDetailScreen() {
   const [showDeckPicker, setShowDeckPicker] = useState(false);
   const [infoModal, setInfoModal] = useState<{ title?: string; message: React.ReactNode } | null>(null);
   // 閉じる（infoModal=null）瞬間にフェード中の中身が空にならないよう、直前の内容を保持する。
-  const lastInfoModalRef = useRef<{ title?: string; message: React.ReactNode } | null>(null);
-  if (infoModal) lastInfoModalRef.current = infoModal;
+  const lastInfoModal = useLastNonNull(infoModal);
   const [pendingMoveDeck, setPendingMoveDeck] = useState<Deck | null>(null);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -1646,8 +1646,8 @@ export default function DeckDetailScreen() {
       />
       <InfoModal
         visible={!!infoModal}
-        title={lastInfoModalRef.current?.title}
-        message={lastInfoModalRef.current?.message ?? ''}
+        title={lastInfoModal?.title}
+        message={lastInfoModal?.message ?? ''}
         onClose={() => setInfoModal(null)}
       />
       <ConfirmModal

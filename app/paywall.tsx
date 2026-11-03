@@ -1,5 +1,5 @@
 import { Stack, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { constants as KeyCommand } from 'react-native-key-command';
 import { useTranslation } from 'react-i18next';
 import {
@@ -12,6 +12,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { InfoModal } from '@/components/InfoModal';
 import { useKeyCommands } from '@/lib/useKeyCommands';
@@ -91,8 +92,7 @@ export default function PaywallScreen() {
   const [trialConfirmVisible, setTrialConfirmVisible] = useState(false);
   const [infoModal, setInfoModal]   = useState<{ message: string; onClose?: () => void } | null>(null);
   // 閉じる（null）瞬間にフェード中の中身が空にならないよう、直前の内容を保持する。
-  const lastInfoModalRef = useRef<{ message: string; onClose?: () => void } | null>(null);
-  if (infoModal) lastInfoModalRef.current = infoModal;
+  const lastInfoModal = useLastNonNull(infoModal);
 
   // Esc / B = 戻る。体験開始確認・情報モーダル（アラート）の Return/Esc はアラート自身が受け持つ（054＝表示中はキーを独占）。
   const goBack = () => router.back();
@@ -320,7 +320,7 @@ export default function PaywallScreen() {
       />
       <InfoModal
         visible={infoModal !== null}
-        message={lastInfoModalRef.current?.message ?? ''}
+        message={lastInfoModal?.message ?? ''}
         onClose={() => {
           const cb = infoModal?.onClose;
           setInfoModal(null);

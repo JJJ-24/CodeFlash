@@ -15,6 +15,7 @@ import DraggableFlatList, { RenderItemParams, ScaleDecorator } from 'react-nativ
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { constants as KeyCommand } from 'react-native-key-command';
 
+import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { ArchivePill, useArchivePill } from '@/components/ArchivePill';
 import { CountBadge } from '@/components/CountBadge';
 import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal';
@@ -182,8 +183,7 @@ export default function HomeScreen() {
   // U/D 並べ替え不可時の案内（カード一覧・タグ管理と同方針・文言も card.* を流用）。
   // 閉じる瞬間にフェード中の中身が空にならないよう直前内容を ref で保持する。
   const [reorderInfo, setReorderInfo] = useState<React.ReactNode | null>(null);
-  const lastReorderInfoRef = useRef<React.ReactNode | null>(null);
-  if (reorderInfo) lastReorderInfoRef.current = reorderInfo;
+  const lastReorderInfo = useLastNonNull(reorderInfo);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [pendingDeleteDeck, setPendingDeleteDeck] = useState<Deck | null>(null);
   const scrollOffsetRef = useRef(0);
@@ -678,7 +678,7 @@ export default function HomeScreen() {
       <InfoModal
         visible={reorderInfo !== null}
         title={t('card.reorderDisabledTitle')}
-        message={reorderInfo ?? lastReorderInfoRef.current}
+        message={lastReorderInfo}
         onClose={() => setReorderInfo(null)}
       />
       <ShortcutsModal

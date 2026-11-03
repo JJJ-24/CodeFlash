@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -93,8 +94,7 @@ export default function StudyScreen() {
 
   const [infoModal, setInfoModal] = useState<{ title?: string; message: React.ReactNode } | null>(null);
   // 閉じる（null）瞬間にフェード中の中身が空にならないよう、直前の内容を保持する。
-  const lastInfoModalRef = useRef<{ title?: string; message: React.ReactNode } | null>(null);
-  if (infoModal) lastInfoModalRef.current = infoModal;
+  const lastInfoModal = useLastNonNull(infoModal);
   const [dueCounts, setDueCounts] = useState<Record<string, number>>({});
   const [tagDueCounts, setTagDueCounts] = useState<Record<string, number>>({});
   const [todayReviewedPerDeck, setTodayReviewedPerDeck] = useState<Record<string, number>>({});
@@ -756,8 +756,8 @@ export default function StudyScreen() {
 
       <InfoModal
         visible={!!infoModal}
-        title={lastInfoModalRef.current?.title}
-        message={lastInfoModalRef.current?.message ?? ''}
+        title={lastInfoModal?.title}
+        message={lastInfoModal?.message ?? ''}
         onClose={() => setInfoModal(null)}
       />
     </View>

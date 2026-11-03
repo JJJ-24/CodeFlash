@@ -1,5 +1,6 @@
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useTranslation } from 'react-i18next';
@@ -113,7 +114,7 @@ export default function TagsScreen() {
   const filterBlockMinHeight = bm.minHeightFor(blockLabelFontSize);
   // カラーピッカーの開くフェード（Modal は `animationType="none"`）。iOS は VC のトランジション中に
   // タッチを配送しないので、`fade` のままだと開いた直後の操作が空振りする（CLAUDE.md の中央ダイアログの項）。
-  const colorPickerFade = useRef(new Animated.Value(0)).current;
+  const [colorPickerFade] = useState(() => new Animated.Value(0));
   const lastFocusTimeRef = useRef(0);
   const scrollOffsetRef = useRef(0);
   const savedScrollOffsetRef = useRef(0);
@@ -242,8 +243,7 @@ export default function TagsScreen() {
   // フィルター条件が無いため sort/locked の2種のみ。閉じる瞬間にフェード中の中身が
   // 空にならないよう直前内容を ref で保持する（カード一覧 lastInfoModalRef と同パターン）。
   const [reorderInfo, setReorderInfo] = useState<React.ReactNode | null>(null);
-  const lastReorderInfoRef = useRef<React.ReactNode | null>(null);
-  if (reorderInfo) lastReorderInfoRef.current = reorderInfo;
+  const lastReorderInfo = useLastNonNull(reorderInfo);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [pendingDeleteTag, setPendingDeleteTag] = useState<TagWithCount | null>(null);
 
@@ -879,7 +879,7 @@ export default function TagsScreen() {
       <InfoModal
         visible={reorderInfo !== null}
         title={t('card.reorderDisabledTitle')}
-        message={reorderInfo ?? lastReorderInfoRef.current}
+        message={lastReorderInfo}
         onClose={() => setReorderInfo(null)}
       />
       <ShortcutsModal

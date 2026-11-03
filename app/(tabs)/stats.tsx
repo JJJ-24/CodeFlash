@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, V
 import { constants as KeyCommand } from 'react-native-key-command';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import Svg, { Path, Circle, Text as SvgText } from 'react-native-svg';
 
@@ -1041,8 +1042,7 @@ export default function StatsScreen() {
   const [monthlySheetData, setMonthlySheetData] = useState<{ dist: GradeDistribution; title: string; extra: ContextTimeStats } | null>(null);
   // 閉じるスライドアウト（250ms）中に中身が空になって高さが潰れないよう直前内容を保持して渡す
   //（lastSectionInfoRef と同じパターン。今日/全体シートは state が残るため不要）。
-  const lastMonthlySheetRef = useRef<{ dist: GradeDistribution; title: string; extra: ContextTimeStats } | null>(null);
-  if (monthlySheetData) lastMonthlySheetRef.current = monthlySheetData;
+  const lastMonthlySheet = useLastNonNull(monthlySheetData);
   // ドーナツ（全体/デッキ）に添える文脈別の学習日数・平均時間。
   const [sheetExtra, setSheetExtra] = useState<ContextTimeStats | null>(null);
   // 今日のサマリーシート専用（初学カード数・今日の平均回答時間）
@@ -1062,8 +1062,7 @@ export default function StatsScreen() {
   }, [db, setRecordSheetVisible]);
   const [sectionInfoModal, setSectionInfoModal] = useState<{ title: string; message: React.ReactNode } | null>(null);
   // 閉じる（null）瞬間にフェード中の中身が空にならないよう、直前の内容を保持する。
-  const lastSectionInfoRef = useRef<{ title: string; message: React.ReactNode } | null>(null);
-  if (sectionInfoModal) lastSectionInfoRef.current = sectionInfoModal;
+  const lastSectionInfo = useLastNonNull(sectionInfoModal);
   const selectedGradeBlockRef = useRef<0 | 1 | 2 | 3 | null>(null);
 
   // 初期フィルターは「タブに入ったとき」に適用する設定であって、**自分が開いた子画面から
@@ -2528,11 +2527,11 @@ export default function StatsScreen() {
       />
       <DonutSheet
         visible={monthlySheetData !== null}
-        title={lastMonthlySheetRef.current?.title ?? ''}
+        title={lastMonthlySheet?.title ?? ''}
         iconName={null}
         colorHex={null}
-        dist={lastMonthlySheetRef.current?.dist ?? null}
-        extraStats={lastMonthlySheetRef.current?.extra ?? null}
+        dist={lastMonthlySheet?.dist ?? null}
+        extraStats={lastMonthlySheet?.extra ?? null}
         onClose={() => setMonthlySheetData(null)}
         theme={theme}
       />
@@ -2556,8 +2555,8 @@ export default function StatsScreen() {
       />
       <InfoModal
         visible={sectionInfoModal !== null}
-        title={lastSectionInfoRef.current?.title ?? ''}
-        message={lastSectionInfoRef.current?.message ?? ''}
+        title={lastSectionInfo?.title ?? ''}
+        message={lastSectionInfo?.message ?? ''}
         onClose={() => setSectionInfoModal(null)}
       />
       <PeriodPickerSheet

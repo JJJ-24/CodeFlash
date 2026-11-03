@@ -527,20 +527,26 @@ export function BlockEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusedSub, focusedBlockIndex]);
 
-  // ブロックにフォーカスが移ったら末尾の青枠は外す（同時に2か所に立てない）
-  useEffect(() => {
+  // 末尾の青枠・並べ替えの選択の片付け（062 Phase 4：effect で直すと lint の set-state-in-effect＋描画の後に1コマ古い値が見える。前の値と比べてレンダー中に直す）
+  // ・ブロックにフォーカスが移ったら末尾の青枠は外す（同時に2か所に立てない）
+  // ・並べ替え・プレビューでは末尾に止めない（並べ替えの J/K は「動かすブロックを選ぶ」ため）。並べ替えを抜けたら選択も外す
+  // ・ショートカットを OFF にしたら青枠を消す（055 と同じ）
+  const [prevFocusedBlockIndex, setPrevFocusedBlockIndex] = useState(focusedBlockIndex);
+  if (focusedBlockIndex !== prevFocusedBlockIndex) {
+    setPrevFocusedBlockIndex(focusedBlockIndex);
     if (focusedBlockIndex !== null) setFooterFocus(null);
-  }, [focusedBlockIndex]);
-
-  // 並べ替え・プレビューでは末尾に止めない（並べ替えの J/K は「動かすブロックを選ぶ」ため）
-  useEffect(() => {
+  }
+  const [prevEditorMode, setPrevEditorMode] = useState(editorMode);
+  if (editorMode !== prevEditorMode) {
+    setPrevEditorMode(editorMode);
     if (editorMode !== "edit") setFooterFocus(null);
-  }, [editorMode]);
-
-  // ショートカットを OFF にしたら青枠を消す（055 と同じ）
-  useEffect(() => {
+    if (editorMode !== "sort") setSelectedBlockKey(null);
+  }
+  const [prevShortcutsEnabled, setPrevShortcutsEnabled] = useState(keyboardShortcutsEnabled);
+  if (keyboardShortcutsEnabled !== prevShortcutsEnabled) {
+    setPrevShortcutsEnabled(keyboardShortcutsEnabled);
     if (!keyboardShortcutsEnabled) setFooterFocus(null);
-  }, [keyboardShortcutsEnabled]);
+  }
 
   // 末尾の止まり先へフォーカスが来たら画面の真ん中へ送る（他の一覧と同じ）
   useEffect(() => {
@@ -584,10 +590,6 @@ export function BlockEditor({
 
   useEffect(() => {
     onModeChange?.(editorMode);
-  }, [editorMode]);
-
-  useEffect(() => {
-    if (editorMode !== "sort") setSelectedBlockKey(null);
   }, [editorMode]);
 
   useEffect(() => {

@@ -871,11 +871,12 @@ export default function StudySessionScreen() {
     }
   }, [completed, db, studyGoalEnabled, browseMode]);
 
-  useEffect(() => {
-    if (completed) {
-      setEditedCodeBlocks({});
-    }
-  }, [completed]);
+  // 集計画面に入ったら、コードブロックの書き換えを捨てる（062 Phase 4：effect で直すと lint の set-state-in-effect＋描画の後に1コマ古い値が見える。前の値と比べてレンダー中に直す）
+  const [prevCompleted, setPrevCompleted] = useState(completed);
+  if (completed !== prevCompleted) {
+    setPrevCompleted(completed);
+    if (completed) setEditedCodeBlocks({});
+  }
 
   // 閲覧モードは評価も記録も無いため集計画面に出すものが無い。最後まで送った／Q で終えた時点で
   // カード一覧へ戻すだけにする（completed の集計画面は描画しない）。
@@ -896,9 +897,16 @@ export default function StudySessionScreen() {
     backScrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [currentIndex]);
 
+  // カードが無くなったら前回グレードとタグを空にする（読み込みは下の effect）（062 Phase 4：effect で直すと lint の set-state-in-effect＋描画の後に1コマ古い値が見える。前の値と比べてレンダー中に直す）
+  const [prevCurrentCardId, setPrevCurrentCardId] = useState(currentCard?.id);
+  if (currentCard?.id !== prevCurrentCardId) {
+    setPrevCurrentCardId(currentCard?.id);
+    if (!currentCard) { setPrevGrade(null); setCardTags([]); }
+  }
+
   // カードが切り替わったら前回グレードを取得
   useEffect(() => {
-    if (!currentCard) { setPrevGrade(null); return; }
+    if (!currentCard) return;
     getReviewByCardId(db, currentCard.id).then((r) => {
       setPrevGrade(r != null ? (r.lastGrade as Grade) : null);
     });
@@ -906,7 +914,7 @@ export default function StudySessionScreen() {
 
   // カードが切り替わったら現在カードのタグを取得（裏面のタグ行に表示）
   useEffect(() => {
-    if (!currentCard) { setCardTags([]); return; }
+    if (!currentCard) return;
     getTagsByCardId(db, currentCard.id).then(setCardTags);
   }, [currentCard?.id]);
 
@@ -954,9 +962,13 @@ export default function StudySessionScreen() {
     return 'ok';
   }, [currentCard, allTags, db]);
 
-  // フリップ時にメモ・タグシートを隠し、コードブロック選択をリセット
-  useEffect(() => {
+  // フリップ時にメモ・タグシートを隠し、コードブロック選択をリセット（062 Phase 4：effect で直すと lint の set-state-in-effect＋描画の後に1コマ古い値が見える。前の値と比べてレンダー中に直す）
+  const [prevIsFlipped, setPrevIsFlipped] = useState(isFlipped);
+  if (isFlipped !== prevIsFlipped) {
+    setPrevIsFlipped(isFlipped);
     if (!isFlipped) { setShowMemo(false); setShowTagSheet(false); }
+  }
+  useEffect(() => {
     cbs.reset();
   }, [isFlipped]);
 

@@ -150,7 +150,12 @@ export function CodeRunnerView({
   // 058：⌘R で編集中に実行した＝編集中でも実行結果を出す（通常は編集中は結果を隠し、▶ で編集を抜けてから出す）。
   // 編集を始め直す・終えると戻す。
   const [showOutputWhileEditing, setShowOutputWhileEditing] = useState(false);
-  useEffect(() => { if (!isEditing) setShowOutputWhileEditing(false); }, [isEditing]);
+  // 編集を終えたら戻す（062 Phase 4：effect で直すと lint の set-state-in-effect＋描画の後に1コマ古い値が見える。前の値と比べてレンダー中に直す）
+  const [prevIsEditing, setPrevIsEditing] = useState(isEditing);
+  if (isEditing !== prevIsEditing) {
+    setPrevIsEditing(isEditing);
+    if (!isEditing) setShowOutputWhileEditing(false);
+  }
   // 058：⌘R の実行中〜完了直後に入力欄のフォーカスが外れたら（実行の WebView がファーストレスポンダを取ることがある）、
   // 編集を終えずに入力欄へ戻す。実行が終わって少し待ったら解除する。
   const keepEditGuardRef = useRef(false);

@@ -137,21 +137,17 @@ export function useLockedTopInset() {
     const timer = setTimeout(() => setFollowing(false), FRAME_CHANGE_FOLLOW_MS);
     return () => clearTimeout(timer);
   }, [following, width, height]);
+  // 伸びたらすぐ・追従中なら縮むのもすぐ、このレンダーで合わせる（062 Phase 4：effect で直すと描き直し1回ぶん遅れるうえ、
+  // lint の set-state-in-effect になる）
+  if (rawTop > top || (rawTop < top && following)) setTop(rawTop);
   useEffect(() => {
-    if (rawTop > top) {
-      setTop(rawTop);
-      return;
-    }
-    if (rawTop < top && following) {
-      setTop(rawTop);
-      return;
-    }
-    if (rawTop < top && windowed) {
+    // ウィンドウ表示では待ってから縮む（WKWebView の後始末の一瞬の落ち込みでは縮めない）
+    if (rawTop < top && !following && windowed) {
       const timer = setTimeout(() => setTop(rawTop), WINDOWED_SHRINK_DELAY_MS);
       return () => clearTimeout(timer);
     }
   }, [rawTop, top, windowed, following]);
-  // 追従が終わる時点では上の effect で top が rawTop にそろっているので、切り替わりで値は跳ねない
+  // 追従が終わる時点では上（レンダー中）で top が rawTop にそろっているので、切り替わりで値は跳ねない
   return following ? rawTop : top;
 }
 

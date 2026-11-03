@@ -253,12 +253,12 @@ export function LearningRecordSheet({ visible, onClose, stats, theme }: Props) {
 
   // 段階を初めて跨いだときに一度だけ案内を出す（獲得自体は学習中に起きるため、
   // シートを開いたときの検出方式。表示と同時に既読段階を保存する）。
+  // 案内を出すのはレンダー中・既読の保存（設定の永続化＝外部への書き込み）は effect（062 Phase 4：effect で直すと lint の set-state-in-effect＋描画の後に1コマ古い値が見える。前の値と比べてレンダー中に直す）
+  const unlockPending = visible && !!stats && stage > badgeLapStageSeen;
+  if (unlockPending && !showUnlockInfo) setShowUnlockInfo(true);
   useEffect(() => {
-    if (visible && stats && stage > badgeLapStageSeen) {
-      setShowUnlockInfo(true);
-      setBadgeLapStageSeen(stage);
-    }
-  }, [visible, stats, stage, badgeLapStageSeen, setBadgeLapStageSeen]);
+    if (unlockPending) setBadgeLapStageSeen(stage);
+  }, [unlockPending, stage, setBadgeLapStageSeen]);
   // 最長連続セル内のバッジ：現在の連続（今日起点。今日未学習なら 0）と、進行中を除く自己ベスト prevBestStreak
   // の関係で 4 状態を出し分ける。もうすぐ→タイ→達成→更新中 と日ごとに変化する。
   const recordPill = ((): { icon: React.ComponentProps<typeof Ionicons>['name']; iconColor: string; text: string } | null => {

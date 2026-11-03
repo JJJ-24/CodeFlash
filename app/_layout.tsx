@@ -312,10 +312,12 @@ function ConflictRestoreModal() {
   const conflictModalId = useSyncStore((s) => s.conflictModalId);
   const [visible, setVisible] = useState(false);
 
-  useEffect(() => {
-    if (conflictModalId === 0) return; // 初期状態（まだ一度も発火していない）
-    setVisible(true);
-  }, [conflictModalId]);
+  // id が進んだら開く（0＝初期状態＝まだ一度も発火していない）（062 Phase 4：effect で直すと lint の set-state-in-effect＋描画の後に1コマ古い値が見える。前の値と比べてレンダー中に直す）
+  const [prevConflictModalId, setPrevConflictModalId] = useState(conflictModalId);
+  if (conflictModalId !== prevConflictModalId) {
+    setPrevConflictModalId(conflictModalId);
+    if (conflictModalId !== 0) setVisible(true);
+  }
 
   return (
     <ConfirmModal

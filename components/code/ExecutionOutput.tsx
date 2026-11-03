@@ -224,13 +224,15 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
   const execActive = previewMode && !!htmlSource;
   const activeHtml = execActive ? htmlSource : needsImages ? resolvedStatic : debouncedStatic;
 
-  useEffect(() => {
-    if (!execActive) setResultSource(null);
-  }, [execActive]);
-  // 再実行のたびに前回の結果ソースを捨てる（新しい結果が届くまで土台テキストを見せる）
-  useEffect(() => {
-    setResultSource(null);
-  }, [runNonce]);
+  // 実行前に戻ったら・再実行のたびに前回の結果ソースを捨てる（新しい結果が届くまで土台テキストを見せる）（062 Phase 4：effect で直すと lint の set-state-in-effect＋描画の後に1コマ古い値が見える。前の値と比べてレンダー中に直す）
+  const [prevExecActive, setPrevExecActive] = useState(execActive);
+  const [prevRunNonce, setPrevRunNonce] = useState(runNonce);
+  if (execActive !== prevExecActive || runNonce !== prevRunNonce) {
+    const nonceChanged = runNonce !== prevRunNonce;
+    setPrevExecActive(execActive);
+    setPrevRunNonce(runNonce);
+    if (nonceChanged || !execActive) setResultSource(null);
+  }
 
   // ソースタブの中身：実行後は結果 DOM、それ以外は土台テキスト。どちらも無ければタブ自体を出さない
   // （html で土台が無いカードは「見せるものが無い」ので空の箱を出さない）。

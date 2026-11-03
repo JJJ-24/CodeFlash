@@ -27,6 +27,7 @@ import { getCardPreview, hasBlockContent } from '@/lib/cardPreview';
 import { sortDecks } from '@/lib/sortDecks';
 import { DoneFocusRing, useMultiSelectKeys } from '@/hooks/useMultiSelectKeys';
 import { useDismissKeyboardOnLeave } from '@/hooks/useDismissKeyboardOnLeave';
+import { JumpPill, useJumpIndicator } from '@/hooks/useJumpIndicator';
 import { useListNavigation } from '@/hooks/useListNavigation';
 import { deleteKeySpecs, useKeyCommands, useShortcutsToggleKeys } from '@/lib/useKeyCommands';
 import { useLockedHeaderHeights } from '@/lib/useLockedTopInset';
@@ -382,6 +383,14 @@ export default function SearchScreen() {
   // ---- ハードキーボードショートカット（034） ----
   const editingRef = useRef(false);
   const { focusedIndex, setFocusedIndex, listRef, moveFocus } = useListNavigation(results, (c) => c.id);
+  // K の折り返し（フォーカスなし→末尾）で遠くへスクロールする間の「末尾へ移動中…」（カード一覧と共通）。
+  // 学習日の結果は最大 1000 件＝末尾まで数秒かかる
+  const jump = useJumpIndicator();
+  const moveResultFocus = (dir: 'next' | 'prev') => {
+    jump.cancel();
+    if (dir === 'prev' && focusedIndex === null && results.length > 0) jump.start(results[results.length - 1].id);
+    moveFocus(dir);
+  };
 
   /** 余白タップの共通処理。J/K のフォーカス解除に加えて**検索欄のカーソルも外す**。
    *  ⚠️ `setFocusedIndex(null)` だけだと、ハードキーボードの無い端末で
@@ -466,8 +475,8 @@ export default function SearchScreen() {
     { input: 'l', modifierFlags: KeyCommand.keyModifierShift, handler: () => { if (overlayOpen()) return; stepStudiedDate(1); } },
     { input: 'h', handler: () => { if (overlayOpen()) return; cycleField(-1); } },
     { input: 'l', handler: () => { if (overlayOpen()) return; cycleField(1); } },
-    { input: 'j', handler: () => { if (overlayOpen()) return; moveFocus('next'); } },
-    { input: 'k', handler: () => { if (overlayOpen()) return; moveFocus('prev'); } },
+    { input: 'j', handler: () => { if (overlayOpen()) return; moveResultFocus('next'); } },
+    { input: 'k', handler: () => { if (overlayOpen()) return; moveResultFocus('prev'); } },
     // A は統計シートのトグル（表示中の A で閉じる）。他のオーバーレイ表示中は無効。
     { input: 'a', handler: () => {
         // ⚠️ カレンダー表示中も弾く：許すと統計シートと2枚同時になり、iOS は同じ VC から
@@ -493,8 +502,8 @@ export default function SearchScreen() {
     { input: '/', handler: () => { if (overlayOpen()) return; inputRef.current?.focus(); } },
     // 矢印は iPhone のみ（上下＝J/K、左右＝,/.）。
     ...(((Platform as any).isPad ? [] : [
-      { input: KeyCommand.keyInputDownArrow, handler: () => { if (overlayOpen()) return; moveFocus('next'); } },
-      { input: KeyCommand.keyInputUpArrow, handler: () => { if (overlayOpen()) return; moveFocus('prev'); } },
+      { input: KeyCommand.keyInputDownArrow, handler: () => { if (overlayOpen()) return; moveResultFocus('next'); } },
+      { input: KeyCommand.keyInputUpArrow, handler: () => { if (overlayOpen()) return; moveResultFocus('prev'); } },
       { input: KeyCommand.keyInputRightArrow, handler: () => { if (overlayOpen()) return; cycleField(1); } },
       { input: KeyCommand.keyInputLeftArrow, handler: () => { if (overlayOpen()) return; cycleField(-1); } },
     ]) as { input: string; handler: () => void }[]),
@@ -839,6 +848,8 @@ export default function SearchScreen() {
           style={{ flex: 1 }}
           data={results}
           keyExtractor={(item) => item.id}
+          onViewableItemsChanged={jump.listProps.onViewableItemsChanged}
+          viewabilityConfig={jump.listProps.viewabilityConfig}
           keyboardShouldPersistTaps="handled"
           // 結果をスクロールしたらキーボードを閉じる（iOS 標準の検索の挙動）。余白タップより
           // 確実で、「読もうとスクロールした瞬間に見える範囲が広がる」ので導線としても自然。
@@ -910,6 +921,7 @@ export default function SearchScreen() {
           }}
         />
       )}
+      <JumpPill visible={jump.visible} />
 
       {/* FAB: 戻る */}
       {!fabsInBand && (

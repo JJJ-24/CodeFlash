@@ -5,7 +5,6 @@ import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMem
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import { useTranslation } from 'react-i18next';
 import {
-  ActivityIndicator,
   FlatList,
   Keyboard,
   Pressable,
@@ -44,6 +43,7 @@ import {
 } from '@/lib/database/reviews';
 import { HEADER_BUTTON_HIT_SLOP, HeaderTapToTop } from '@/components/HeaderTapToTop';
 import { ArchivePill, useArchivePill } from '@/components/ArchivePill';
+import { JumpPill, useJumpIndicator } from '@/hooks/useJumpIndicator';
 import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal';
 import { SwipeToDeleteRow } from '@/components/SwipeToDeleteRow';
 import { ConfirmModal } from '@/components/ConfirmModal';
@@ -231,44 +231,8 @@ export default function DeckDetailScreen() {
   // 複製で戻ってきた直後にスクロールしたい複製先（A'）の ID。一覧に現れ次第そこへスクロールする。
   const pendingScrollToIdRef = useRef<string | null>(null);
 
-  // K の折り返し（先頭→末尾）で遠くへスクロールする間、「末尾へ移動中…」ピルを出して
-  // 「フリーズではない・いずれ止まる」ことを伝える。目的カードが可視になったら閉じる。
-  // 末尾への折り返し限定：仮想化の逐次描画で時間がかかるのは「遠い未レンダリングの末尾」へ
-  // 向かうときだけで、先頭へはオフセット0が正確に分かるため常に一瞬＝ピル不要
-  // （出すとスクロールアニメーション中に一瞬ちらつくだけの害になる）。
-  const [jumpPill, setJumpPill] = useState(false);
-  const jumpTargetIdRef = useRef<string | null>(null);
-  const jumpShowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const jumpSafetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  function clearJumpTimers() {
-    if (jumpShowTimerRef.current) { clearTimeout(jumpShowTimerRef.current); jumpShowTimerRef.current = null; }
-    if (jumpSafetyTimerRef.current) { clearTimeout(jumpSafetyTimerRef.current); jumpSafetyTimerRef.current = null; }
-  }
-  function endJumpIndicator() {
-    clearJumpTimers();
-    jumpTargetIdRef.current = null;
-    setJumpPill(false);
-  }
-  function startJumpIndicator(targetId: string) {
-    clearJumpTimers();
-    jumpTargetIdRef.current = targetId;
-    // 250ms 以内に到着したらピルを出さない（小さいデッキで一瞬光るのを防ぐ）
-    jumpShowTimerRef.current = setTimeout(() => {
-      if (jumpTargetIdRef.current === targetId) setJumpPill(true);
-    }, 250);
-    // 保険：万一 onViewableItemsChanged が来なくても 8 秒で閉じる
-    jumpSafetyTimerRef.current = setTimeout(() => endJumpIndicator(), 8000);
-  }
-  // 現在画面に見えているカード ID の集合（ピルの要否判定に使う）。
-  const viewableKeysRef = useRef<Set<string>>(new Set());
-  // onViewableItemsChanged / viewabilityConfig は識別子が毎レンダー変わると RN が警告するため ref で固定。
-  const onViewableItemsChangedRef = useRef(({ viewableItems }: { viewableItems: { key: string }[] }) => {
-    viewableKeysRef.current = new Set(viewableItems.map((v) => v.key));
-    const target = jumpTargetIdRef.current;
-    if (target && viewableKeysRef.current.has(target)) endJumpIndicator();
-  });
-  const viewabilityConfigRef = useRef({ itemVisiblePercentThreshold: 10 });
-  useEffect(() => () => clearJumpTimers(), []);
+  // K の折り返し（フォーカスなし→末尾）で遠くへスクロールする間の「末尾へ移動中…」（検索の結果と共通）
+  const jump = useJumpIndicator();
   const listRef = useRef<FlatList<Card>>(null);
   // ヘッダーの何も無いところのタップで先頭へ（components/HeaderTapToTop.tsx）。
   const scrollToTopFromHeader = () => {
@@ -1082,8 +1046,8 @@ export default function DeckDetailScreen() {
 
   function moveFocus(direction: 'next' | 'prev') {
     if (displayedCards.length === 0) return;
-    // 新しい移動が来たら、進行中の「移動中」ピルはいったん解除（目的地が変わるため）。
-    if (jumpTargetIdRef.current) endJumpIndicator();
+    // 新しい移動が来たら、進行中の「移動中」はいったん解除（目的地が変わるため）。
+    jump.cancel();
     const currentId = focusedCardIdRef.current;
     const currentIdx = currentId != null ? displayedCards.findIndex(c => c.id === currentId) : null;
     const ci = currentIdx === -1 ? null : currentIdx;
@@ -1094,11 +1058,9 @@ export default function DeckDetailScreen() {
     focusedCardIdRef.current = newId;
     setFocusedCardIdState(newId);
     if (next !== null) {
-      // ヌルサイクルの折り返しのうち「末尾へ」（ci===null → 最後のカード）だけ「移動中」ピルを出す
-      // （先頭へは常に一瞬なので不要）。ただし目的カードが既に画面に見えている場合はスクロールが
-      // 動かず onViewableItemsChanged も発火しない（＝閉じられない）ので、最初から出さない。
-      // 目的カードが可視になったら同ハンドラが閉じる。
-      if (ci === null && next === displayedCards.length - 1 && newId && !viewableKeysRef.current.has(newId)) startJumpIndicator(newId);
+      // ヌルサイクルの折り返しのうち「末尾へ」（ci===null → 最後のカード）だけ「移動中」を出す
+      // （先頭へは常に一瞬なので不要。すでに見えているカードなら useJumpIndicator が出さない）
+      if (ci === null && next === displayedCards.length - 1 && newId) jump.start(newId);
       listRef.current?.scrollToIndex({ index: next, animated: true, viewPosition: 0.5 });
     }
   }
@@ -1509,8 +1471,8 @@ export default function DeckDetailScreen() {
             }}
             renderItem={renderItem}
             extraData={listExtraData}
-            onViewableItemsChanged={onViewableItemsChangedRef.current}
-            viewabilityConfig={viewabilityConfigRef.current}
+            onViewableItemsChanged={jump.listProps.onViewableItemsChanged}
+            viewabilityConfig={jump.listProps.viewabilityConfig}
           />
         ) : (
           <FlatList
@@ -1551,22 +1513,13 @@ export default function DeckDetailScreen() {
             onScrollToIndexFailed={handleScrollToIndexFailed}
             renderItem={({ item }) => renderItem({ item, drag: () => {} } as RenderItemParams<Card>)}
             extraData={listExtraData}
-            onViewableItemsChanged={onViewableItemsChangedRef.current}
-            viewabilityConfig={viewabilityConfigRef.current}
+            onViewableItemsChanged={jump.listProps.onViewableItemsChanged}
+            viewabilityConfig={jump.listProps.viewabilityConfig}
           />
         )}
       </View>
 
-      {jumpPill && (
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={[styles.jumpPill, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-            <ActivityIndicator size="small" color={theme.colors.primary} />
-            <Text style={{ color: theme.colors.text, fontSize: theme.fontSize.sm }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
-              {t('card.jumpingToBottom')}
-            </Text>
-          </View>
-        </View>
-      )}
+      <JumpPill visible={jump.visible} />
 
       {selectionMode && fabsInBand ? (
         // Duo の帯があるときは下のバーを帯に縦に並べる（061 Phase 4）
@@ -1758,16 +1711,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   cardPreview: { flex: 1 },
-  jumpPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
-    ...SHADOW.subtle,
-  },
   newBadge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   newBadgeText: { fontWeight: '700' },
   cardActions: { flexDirection: 'row', gap: 8, alignItems: 'center' },

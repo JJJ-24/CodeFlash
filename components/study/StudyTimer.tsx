@@ -130,10 +130,12 @@ export function StudyTimer({
   const totalMinutes = Math.round(totalMs / 60_000);
   const startHint = hintVisible && totalMinutes > 0 && (
     <Animated.View style={[styles.startHintWrap, hintStyle]} pointerEvents="none">
-      <View style={[styles.startHint, { backgroundColor: theme.colors.surface, borderColor: theme.colors.textTertiary + '4D' }]}>
-        <Ionicons name="timer-outline" size={16} color={theme.colors.textSecondary} />
+      {/* 数秒だけ出る知らせなので、アーカイブのピル・末尾へ移動中と同じテーマの反転色（白いカードの上で埋もれない）。
+          ⚠️ 下の「休憩中」は休憩のあいだずっと出ている表示なので白地のまま（強い色を出しっぱなしにしない） */}
+      <View style={[styles.startHint, { backgroundColor: theme.colors.text, borderColor: theme.colors.text }]}>
+        <Ionicons name="timer-outline" size={16} color={theme.colors.background} />
         <Text
-          style={{ fontSize: theme.fontSize.sm, fontWeight: '600', color: theme.colors.textSecondary }}
+          style={{ fontSize: theme.fontSize.sm, fontWeight: '600', color: theme.colors.background }}
           allowFontScaling={false}
         >
           {cycleCount > 1

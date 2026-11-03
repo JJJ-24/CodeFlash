@@ -243,6 +243,7 @@ function RootStack() {
  */
 function SyncNoticeBanner({ isDark }: { isDark: boolean }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const noticeId = useSyncStore((s) => s.noticeId);
   // 種別と内容は**ストアから直接読む**（state に写さない）。理由は下の副作用のコメント参照。
   const kind = useSyncStore((s) => s.noticeKind);
@@ -273,10 +274,13 @@ function SyncNoticeBanner({ isDark }: { isDark: boolean }) {
 
   if (!visible || !kind || !code) return null;
   const text = syncNoticeText(code, t);
+  // 案内（オフラインです…）は、数秒だけ出るほかの知らせ（アーカイブのピル・末尾へ移動中・目標達成）と同じ
+  // テーマの反転色（背景＝text 色／文字＝background 色）。エラーは「失敗した」を色で伝えるので赤のまま
   const backgroundColor =
     kind === 'error'
       ? isDark ? '#5C1A16' : '#B3261E'
-      : isDark ? '#334155' : '#475569';
+      : theme.colors.text;
+  const textColor = kind === 'error' ? '#fff' : theme.colors.background;
   return (
     <Animated.View
       pointerEvents="none"
@@ -292,7 +296,7 @@ function SyncNoticeBanner({ isDark }: { isDark: boolean }) {
         paddingHorizontal: 16,
       }}
     >
-      <Text style={{ color: '#fff', fontSize: 14, lineHeight: 20 }}>{text}</Text>
+      <Text style={{ color: textColor, fontSize: 14, lineHeight: 20 }}>{text}</Text>
     </Animated.View>
   );
 }

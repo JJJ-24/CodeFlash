@@ -1149,15 +1149,16 @@ export default function StatsScreen() {
     );
   }, [db]);
 
-  const loadStats = useCallback(async () => {
+  // ⚠️ async/await で書かない＝effect から呼ぶと、setState が await の後にあっても React Compiler の lint
+  //    （set-state-in-effect）が「effect の中で同期的に setState」と誤検知する。.then の形なら警告にならない（062 Phase 4）
+  const loadStats = useCallback(() => {
     const heatmapStart = new Date();
     heatmapStart.setDate(heatmapStart.getDate() - HEATMAP_WEEKS * 7);
     const heatmapStartStr = toLocalDateStr(heatmapStart);
     const since = periodToSince(useSettingsStore.getState().gradeRankingPeriod);
     const deckIdsFilter = useSettingsStore.getState().gradeRankingDeckIds.length > 0 ? useSettingsStore.getState().gradeRankingDeckIds : undefined;
 
-    const [reviewed, due, s, rawSchedule, counts, mastery, allDecks, rawReviewed, rawActivity, rawCreated, createdToday, rawHeatmap, rawMonthly, gradeTotalsData, gradeAvgTimesData] =
-      await Promise.all([
+    return Promise.all([
         getTodayReviewedCount(db),
         getTodayDueCount(db),
         getStudyStreak(db),
@@ -1173,38 +1174,38 @@ export default function StatsScreen() {
         getMonthlyReviewCountsByGrade(db),
         fetchGradeTotals(),
         getGradeAvgResponseTimes(db, since, deckIdsFilter),
-      ]);
+      ]).then(([reviewed, due, s, rawSchedule, counts, mastery, allDecks, rawReviewed, rawActivity, rawCreated, createdToday, rawHeatmap, rawMonthly, gradeTotalsData, gradeAvgTimesData]) => {
+      // 今後7日分（今日が先頭）
+      const filledSchedule: ScheduleItem[] = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date();
+        d.setDate(d.getDate() + i);
+        const dateStr = toLocalDateStr(d);
+        const found = rawSchedule.find((r) => r.date === dateStr);
+        return { date: dateStr, count: i === 0 ? due : (found?.count ?? 0) };
+      });
 
-    // 今後7日分（今日が先頭）
-    const filledSchedule: ScheduleItem[] = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() + i);
-      const dateStr = toLocalDateStr(d);
-      const found = rawSchedule.find((r) => r.date === dateStr);
-      return { date: dateStr, count: i === 0 ? due : (found?.count ?? 0) };
-    });
-
-    setStats({
-      todayReviewed: reviewed,
-      todayDue: due,
-      streak: s,
-      learned: counts.learned,
-      unlearned: counts.unlearned,
-      todayCreated: createdToday,
-      schedule: filledSchedule,
-      past7DaysReviewed: fillPast7Days(rawReviewed),
-      past7DaysActivity: fillPast7Days(rawActivity),
-      past7DaysCreated: fillPast7Days(rawCreated),
-      deckMastery: mastery,
-      decks: allDecks,
-      heatmapData: rawHeatmap,
-      gradeTotals: gradeTotalsData,
-      gradeAvgTimes: gradeAvgTimesData,
-      monthlyReviewed: fillPast12MonthsByGrade(rawMonthly),
-    });
-    if (selectedGradeBlockRef.current !== null) {
-      setGradeBlockCards(await fetchRankingCards(selectedGradeBlockRef.current));
-    }
+      setStats({
+        todayReviewed: reviewed,
+        todayDue: due,
+        streak: s,
+        learned: counts.learned,
+        unlearned: counts.unlearned,
+        todayCreated: createdToday,
+        schedule: filledSchedule,
+        past7DaysReviewed: fillPast7Days(rawReviewed),
+        past7DaysActivity: fillPast7Days(rawActivity),
+        past7DaysCreated: fillPast7Days(rawCreated),
+        deckMastery: mastery,
+        decks: allDecks,
+        heatmapData: rawHeatmap,
+        gradeTotals: gradeTotalsData,
+        gradeAvgTimes: gradeAvgTimesData,
+        monthlyReviewed: fillPast12MonthsByGrade(rawMonthly),
+      });
+      if (selectedGradeBlockRef.current !== null) {
+        return fetchRankingCards(selectedGradeBlockRef.current).then(setGradeBlockCards);
+      }
+      });
   }, [db, fetchGradeTotals, fetchRankingCards]);
 
   useFocusEffect(
@@ -1352,11 +1353,8 @@ export default function StatsScreen() {
   }
 
   // フォーカスが現在の focusList から外れた場合（例：グレード切替でカードリストが空になった等）にクリア
-  useEffect(() => {
-    if (focusedItem === null) return;
-    const exists = focusList.some((it) => isSameItem(it, focusedItem));
-    if (!exists) setFocusedItem(null);
-  }, [focusList, focusedItem]);
+  // （062 Phase 4：effect で直すと描画の後に1コマ外れた項目が見える＋lint の set-state-in-effect。レンダー中に直す）
+  if (focusedItem !== null && !focusList.some((it) => isSameItem(it, focusedItem))) setFocusedItem(null);
 
   function handleGradeKey(grade: 0 | 1 | 2 | 3) {
     if (!isPro) return;

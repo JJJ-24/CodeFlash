@@ -57,9 +57,10 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
   const [mounted, setMounted] = useState(visible);
   const progress = useSharedValue(visible ? 1 : 0);
 
+  // 開いたら描画を始める（閉じるときはアニメーションの終わりで外す）（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
+  if (visible && !mounted) setMounted(true);
   useEffect(() => {
     if (visible) {
-      setMounted(true);
       progress.value = withTiming(1, { duration: 260, easing: Easing.out(Easing.cubic) });
     } else {
       progress.value = withTiming(
@@ -88,9 +89,14 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
     transform: [{ translateY: (1 - progress.value) * screenHeight }],
   }));
 
+  // カードが変わったら読み込み中に（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
+  const [prevCardId, setPrevCardId] = useState(cardId);
+  if (cardId !== prevCardId) {
+    setPrevCardId(cardId);
+    if (cardId) setLoading(true);
+  }
   useEffect(() => {
     if (!cardId) return;
-    setLoading(true);
     Promise.all([
       getCardGradeStats(db, cardId),
       getCardGradeHistory(db, cardId),

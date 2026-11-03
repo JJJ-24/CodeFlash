@@ -346,8 +346,10 @@ export default function DeckDetailScreen() {
 
   const deck = decks.find((d) => d.id === id) ?? null;
 
-  const loadCards = useCallback(async () => {
-    const [loaded, reviewed, due, unlearned, todayIds, dueIds, unlearnedIds] = await Promise.all([
+  // ⚠️ async/await で書かない＝effect から呼ぶと、setState が await の後にあっても React Compiler の lint
+  //    （set-state-in-effect）が「effect の中で同期的に setState」と誤検知する。.then の形なら警告にならない（062 Phase 4）
+  const loadCards = useCallback(() => {
+    return Promise.all([
       getCardsByDeckId(db, id),
       getTodayReviewedCountByDeck(db, id),
       getDueCountByDeck(db, id),
@@ -355,18 +357,19 @@ export default function DeckDetailScreen() {
       getTodayReviewedCardIdsByDeckId(db, id),
       getDueCardIdsByDeckId(db, id),
       getUnlearnedCardIdsByDeckId(db, id),
-    ]);
-    setCards(loaded);
-    setTodayReviewed(reviewed);
-    setDueCount(due);
-    setUnlearnedCount(unlearned);
-    setFilterCardIds({
-      all: new Set(loaded.map((c) => c.id)),
-      learned: new Set(todayIds),
-      review: new Set(dueIds),
-      new: new Set(unlearnedIds),
+    ]).then(([loaded, reviewed, due, unlearned, todayIds, dueIds, unlearnedIds]) => {
+      setCards(loaded);
+      setTodayReviewed(reviewed);
+      setDueCount(due);
+      setUnlearnedCount(unlearned);
+      setFilterCardIds({
+        all: new Set(loaded.map((c) => c.id)),
+        learned: new Set(todayIds),
+        review: new Set(dueIds),
+        new: new Set(unlearnedIds),
+      });
+      setFiltersReady(true);
     });
-    setFiltersReady(true);
   }, [db, id, setCards]);
 
   // 同期（ダウンロード）でローカルデータが入れ替わったら、フォーカス中でもカード一覧を再読込する。

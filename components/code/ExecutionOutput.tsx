@@ -192,11 +192,10 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
   // 打鍵のたびにファイルを読むことになる）。参照が無ければ解決を挟まず従来どおり同期のまま。
   const needsImages = !!debouncedStatic && hasImageRefs(debouncedStatic);
   const [resolvedStatic, setResolvedStatic] = useState<string | null>(null);
+  // 参照が無くなったら解決済みを捨てる（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
+  if ((!needsImages || !debouncedStatic) && resolvedStatic !== null) setResolvedStatic(null);
   useEffect(() => {
-    if (!needsImages || !debouncedStatic) {
-      setResolvedStatic(null);
-      return;
-    }
+    if (!needsImages || !debouncedStatic) return;
     let cancelled = false;
     void resolveHtmlImageRefs(debouncedStatic, deckImages ?? []).then((resolved) => {
       if (!cancelled) setResolvedStatic(resolved);

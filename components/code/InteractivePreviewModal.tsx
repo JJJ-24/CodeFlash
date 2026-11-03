@@ -126,11 +126,10 @@ export function InteractivePreviewModal({ visible, onClose, language, body, prev
   // 同期のまま（`baseHtml` をそのまま使う）＝従来の挙動と1フレームも変わらない。
   const needsImages = hasImageRefs(baseHtml);
   const [resolvedHtml, setResolvedHtml] = useState<string | null>(null);
+  // 参照が無くなったら解決済みを捨てる（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
+  if (!needsImages && resolvedHtml !== null) setResolvedHtml(null);
   useEffect(() => {
-    if (!needsImages) {
-      setResolvedHtml(null);
-      return;
-    }
+    if (!needsImages) return;
     let cancelled = false;
     void resolveHtmlImageRefs(baseHtml, deckImages ?? []).then((resolved) => {
       if (!cancelled) setResolvedHtml(resolved);

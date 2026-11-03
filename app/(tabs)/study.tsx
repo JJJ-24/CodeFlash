@@ -217,13 +217,10 @@ export default function StudyScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeFilter]);
 
-  const loadData = useCallback(async () => {
-    const [
-      loadedDecks, deckCounts, loadedTags, tagCounts,
-      todayDeck, todayTag,
-      unlearnedDeck, unlearnedTag, totalTag,
-      todayTotal,
-    ] = await Promise.all([
+  // ⚠️ async/await で書かない＝effect から呼ぶと、setState が await の後にあっても React Compiler の lint
+  //    （set-state-in-effect）が「effect の中で同期的に setState」と誤検知する。.then の形なら警告にならない（062 Phase 4）
+  const loadData = useCallback(() => {
+    return Promise.all([
       getAllDecks(db),
       getDueCountPerDeck(db),
       getAllTags(db),
@@ -236,17 +233,23 @@ export default function StudyScreen() {
       // 046: 今日の目標の進捗。デッキ/タグ別の集計とは別に全体の枚数が要る
       // （同じカードを何度評価しても1枚＝達成アラート・リマインダーと同じ数え方）。
       getTodayReviewedCount(db),
-    ]);
-    setDecks(loadedDecks);
-    setDueCounts(deckCounts);
-    setTags(loadedTags);
-    setTagDueCounts(tagCounts);
-    setTodayReviewedPerDeck(todayDeck);
-    setTodayReviewedPerTag(todayTag);
-    setUnlearnedPerDeck(unlearnedDeck);
-    setUnlearnedPerTag(unlearnedTag);
-    setTotalPerTag(totalTag);
-    setTodayReviewedTotal(todayTotal);
+    ]).then(([
+      loadedDecks, deckCounts, loadedTags, tagCounts,
+      todayDeck, todayTag,
+      unlearnedDeck, unlearnedTag, totalTag,
+      todayTotal,
+    ]) => {
+      setDecks(loadedDecks);
+      setDueCounts(deckCounts);
+      setTags(loadedTags);
+      setTagDueCounts(tagCounts);
+      setTodayReviewedPerDeck(todayDeck);
+      setTodayReviewedPerTag(todayTag);
+      setUnlearnedPerDeck(unlearnedDeck);
+      setUnlearnedPerTag(unlearnedTag);
+      setTotalPerTag(totalTag);
+      setTodayReviewedTotal(todayTotal);
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db]);
 

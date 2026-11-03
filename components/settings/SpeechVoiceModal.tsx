@@ -48,9 +48,15 @@ export function SpeechVoiceModal({ visible, language, value, peers, onSelect, on
   // 試聴は**読み上げ本体と同じ速度**で鳴らす（実際の聞こえ方で判断できるように）。
   const speechRate = useSettingsStore((s) => s.speechRate);
 
+  // 開くたびに取り直す。取り直す前に空にする（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
+  const loadKey = visible ? language : null;
+  const [prevLoadKey, setPrevLoadKey] = useState<string | null>(null);
+  if (loadKey !== prevLoadKey) {
+    setPrevLoadKey(loadKey);
+    if (loadKey !== null) setVoices([]);
+  }
   useEffect(() => {
     if (!visible) return;
-    setVoices([]);
     getVoicesForLanguage(language).then(setVoices);
   }, [visible, language]);
 

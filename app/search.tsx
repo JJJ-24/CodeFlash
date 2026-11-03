@@ -301,6 +301,12 @@ export default function SearchScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 文字も学習日も無ければ結果を空にする（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
+  if (query.trim().length === 0 && studiedDate === null && (results.length > 0 || searched)) {
+    setResults([]);
+    setSearched(false);
+  }
+
   // 入力内容をセッションへ保存し、再オープン時に復元できるようにする。
   useEffect(() => {
     useSearchSessionStore.getState().setSearch({ query, deckIds: selectedDeckIds, tagIds: selectedTagIds, studiedDate });
@@ -310,11 +316,7 @@ export default function SearchScreen() {
     // **文字が無くても学習日が指定されていれば検索する**（「昨日学習した一覧」は文字を打たない）。
     // デッキ/タグだけでは検索しない＝それは「デッキの全カード」でデッキ詳細画面の役目だが、
     // 学習日は1日ぶんに限られるので、それ単体で意味のある有限の結果になる。
-    if (query.trim().length === 0 && studiedDate === null) {
-      setResults([]);
-      setSearched(false);
-      return;
-    }
+    if (query.trim().length === 0 && studiedDate === null) return; // 結果を空にするのは下（レンダー中）
     // 追い越し対策：前の検索が後から返ってきても捨てる（面の連打・素早い入力で古い結果が残らないように）
     let cancelled = false;
     searchCards(

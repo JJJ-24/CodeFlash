@@ -69,12 +69,16 @@ export default function EditCardScreen() {
   const [archived, setArchived] = useState(false);
   const initialSnapshotRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    // 複製で同一ルートへ replace 遷移したとき、画面が再利用されても BlockEditor を
-    // 新カード内容で確実に作り直すため、cardId 変更時に一旦 null へ戻して再マウントさせる。
+  // 複製で同一ルートへ replace 遷移したとき、画面が再利用されても BlockEditor を
+  // 新カード内容で確実に作り直すため、cardId 変更時に一旦 null へ戻して再マウントさせる（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
+  const [prevCardId, setPrevCardId] = useState(cardId);
+  if (cardId !== prevCardId) {
+    setPrevCardId(cardId);
     setCard(null);
     setInitialTagIds([]);
     setFrontEmpty(false);
+  }
+  useEffect(() => {
     initialSnapshotRef.current = null;
     (async () => {
       const [loaded, tags] = await Promise.all([

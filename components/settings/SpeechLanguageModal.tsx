@@ -50,10 +50,15 @@ export function SpeechLanguageModal({ visible, script, value, onSelect, onClose,
   const [languages, setLanguages] = useState<string[]>([]);
   const scriptName = t(SPEECH_SCRIPT_LABEL_KEYS[script] ?? 'settings.speechScriptLatin');
 
+  // ⚠️ 開くたびに取り直す（文字体系が違えば一覧も別物）。取り直す前に空にする（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
+  const loadKey = visible ? script : null;
+  const [prevLoadKey, setPrevLoadKey] = useState<string | null>(null);
+  if (loadKey !== prevLoadKey) {
+    setPrevLoadKey(loadKey);
+    if (loadKey !== null) setLanguages([]);
+  }
   useEffect(() => {
     if (!visible) return;
-    // ⚠️ 開くたびに取り直す（文字体系が違えば一覧も別物）。
-    setLanguages([]);
     getSpeechLanguagesFor(script).then(setLanguages);
   }, [visible, script]);
 

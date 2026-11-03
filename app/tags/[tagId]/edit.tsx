@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { constants as KeyCommand } from 'react-native-key-command';
 import { useTranslation } from 'react-i18next';
 import {
@@ -74,12 +74,15 @@ export default function EditTagScreen() {
   const [error, setError] = useState('');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
-  useEffect(() => {
+  // 別のタグへ切り替わったら（同じ画面が使い回されたとき）、そのタグの名前・色から始める（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
+  const [prevTagId, setPrevTagId] = useState(tagId);
+  if (tagId !== prevTagId) {
+    setPrevTagId(tagId);
     if (existingTag) {
       setName(existingTag.name);
       setColor(existingTag.color);
     }
-  }, [tagId]);
+  }
 
   const canSave = !!name.trim() && !saving;
   const isDirty = name.trim() !== (existingTag?.name ?? '') || color !== (existingTag?.color ?? PRESET_COLORS[0]);

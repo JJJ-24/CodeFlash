@@ -37,10 +37,13 @@ export function useListNavigation<T>(items: T[], keyExtractor?: (item: T) => str
     // `scrollToIndex out of range: item length 0` で落ちる（検索で文字が空のまま J を押すと起きていた）
     if (items.length === 0) return;
     if (keyExtractor) {
-      // ref 経由で stale closure を回避しつつ現在の index を取得
-      const currentIdx = focusedIdRef.current
+      // ref 経由で stale closure を回避しつつ現在の index を取得。
+      // ⚠️ フォーカス中の行が一覧から外れた（検索の文字を変えた・フィルターを変えた）ときは -1 になる＝「フォーカスなし」
+      //    として扱う（上の focusedIndex と同じ）。-1 のまま使うと K で -2 番目へ scrollToIndex して落ちていた
+      const found = focusedIdRef.current
         ? items.findIndex(item => keyExtractor(item) === focusedIdRef.current)
-        : null;
+        : -1;
+      const currentIdx = found === -1 ? null : found;
       let next: number | null;
       if (dir === 'next') {
         next = currentIdx === null ? 0 : currentIdx === items.length - 1 ? null : currentIdx + 1;

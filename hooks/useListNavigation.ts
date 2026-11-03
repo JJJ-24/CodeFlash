@@ -33,6 +33,9 @@ export function useListNavigation<T>(items: T[], keyExtractor?: (item: T) => str
   }, []);
 
   const moveFocus = useCallback((dir: 'next' | 'prev') => {
+    // 一覧が空なら何もしない。⚠️ 外すと「0件目へ」と決めて 50ms 後に空の一覧へ scrollToIndex し、
+    // `scrollToIndex out of range: item length 0` で落ちる（検索で文字が空のまま J を押すと起きていた）
+    if (items.length === 0) return;
     if (keyExtractor) {
       // ref 経由で stale closure を回避しつつ現在の index を取得
       const currentIdx = focusedIdRef.current

@@ -846,7 +846,13 @@ export default function SearchScreen() {
           contentContainerStyle={[styles.list, { flexGrow: 1 }]}
           ListFooterComponent={<Pressable style={{ flexGrow: 1, minHeight: 120 }} onPress={dismissFocus} />}
           ListFooterComponentStyle={{ flexGrow: 1 }}
-          onScrollToIndexFailed={() => {}}
+          // 仮想化でまだ作っていない行（K で末尾へ・J で末尾から先頭へ）は scrollToIndex が失敗するので、
+          // だいたいの位置まで先に送ってから合わせ直す（カード一覧・ホームと同じ）。⚠️ 何もしないと、
+          // フォーカスは移るのに画面が動かず無反応に見える
+          onScrollToIndexFailed={(info) => {
+            listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
+            setTimeout(() => listRef.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: false }), 100);
+          }}
           renderItem={({ item, index }) => {
             // 選択中のフィールドの面を出す（裏面/メモで検索したとき、何にヒットしたのかが
             // 一覧から読めるように。日付モードでは「昨日学習したカードの裏面を流し読み」になる）。

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -72,7 +72,7 @@ export function MarkdownHelpModal({ visible, onClose }: Props) {
   // 開くフェードは JS でやる（Modal は `animationType="none"`）。iOS は VC のトランジション中に
   // タッチを配送しないので、`fade` のままだと**開いた直後の1回目のスワイプが空振りする**
   // （早見表は長いので、開いてすぐスクロールする使い方をしやすい）。閉じるときは即時。
-  const fade = useRef(new Animated.Value(0)).current;
+  const [fade] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!visible) return;
     fade.setValue(0);

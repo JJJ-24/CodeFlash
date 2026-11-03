@@ -139,7 +139,7 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
   const doubleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingFocusRef = useRef(false);
   const prevCollapsedRef = useRef(collapsed);
-  const flashAnim = useRef(new Animated.Value(0)).current;
+  const [flashAnim] = useState(() => new Animated.Value(0));
   const theme = useTheme();
   const isEmpty = block.content.trim() === '';
 

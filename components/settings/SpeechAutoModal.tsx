@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -43,7 +43,7 @@ export function SpeechAutoModal({ visible, value, onSelect, onClose, allowInheri
   const theme = useTheme();
   const bandAvoid = useBandAvoidingStyle();
 
-  const fade = useRef(new Animated.Value(0)).current;
+  const [fade] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!visible) return;
     fade.setValue(0);

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { constants as KeyCommand } from 'react-native-key-command';
@@ -42,7 +42,7 @@ export function LanguagePickerModal({ visible, value, onSelect, onClose, resolve
   // 開くフェードは JS でやる（Modal は `animationType="none"`）。iOS は VC のトランジション中に
   // タッチを配送しないので、`fade` のままだと**開いた直後の操作が空振りする**（CLAUDE.md の
   // 中央ダイアログの項）。閉じるときは従来どおり即時。
-  const fade = useRef(new Animated.Value(0)).current;
+  const [fade] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!visible) return;
     fade.setValue(0);

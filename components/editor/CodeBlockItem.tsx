@@ -122,12 +122,12 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   // （本文のみで判定するカード保存ゲート＝isFrontEmpty は従来どおりで別基準）
   const isEmptyForDelete = isEmpty && !block.sqlInit?.trim() && !block.htmlInit?.trim();
   const prevCollapsedRef = useRef(collapsed);
-  const flashAnim = useRef(new Animated.Value(0)).current;
+  const [flashAnim] = useState(() => new Animated.Value(0));
   // 開くフェードは JS でやる（Modal は `animationType="none"`）。iOS は VC のトランジション中に
   // タッチを配送しないので、`fade` のままだと開いた直後の操作が空振りする（CLAUDE.md の
   // 中央ダイアログの項）。⚠️ ここは**構造を変えず** Animated.View を1枚かぶせるだけにする
   // （背景 Pressable を兄弟へ移すと「シート本体のタップでも閉じる」現在の挙動まで変わるため）。
-  const langFade = useRef(new Animated.Value(0)).current;
+  const [langFade] = useState(() => new Animated.Value(0));
   const codeInputRef = useRef<TextInputInstance>(null);
   const initSqlInputRef = useRef<TextInputInstance>(null);
   const initHtmlInputRef = useRef<TextInputInstance>(null);

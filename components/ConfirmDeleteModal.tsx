@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { constants as KeyCommand } from 'react-native-key-command';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,7 +39,7 @@ export function ConfirmDeleteModal({ visible, message, onConfirm, onClose }: Pro
   // スクロールが空振りする**（実機で確認）。タッチを止めているのは VC のトランジションであって
   // 見た目のフェードではないので、提示を即時にしてフェードだけ Animated に移せば両立する。
   // 閉じるときは従来どおり即時（下の画面のタッチを止めないため＝この3つで揃えてある）。
-  const fade = useRef(new Animated.Value(0)).current;
+  const [fade] = useState(() => new Animated.Value(0));
   // 054：裏の入力欄にカーソルがあれば外して少し待ってから出す（lib/alertFocus.ts）
   const shown = useAlertPresence(visible);
   useEffect(() => {

@@ -249,7 +249,7 @@ function SyncNoticeBanner({ isDark }: { isDark: boolean }) {
   const kind = useSyncStore((s) => s.noticeKind);
   const code = useSyncStore((s) => s.noticeCode);
   const [visible, setVisible] = useState(false);
-  const opacity = useRef(new Animated.Value(0)).current;
+  const [opacity] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     // noticeId が変化した瞬間に表示（同じ内容でも showNotice のたびに id が進むので再点灯する）。

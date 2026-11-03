@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { constants as KeyCommand } from 'react-native-key-command';
@@ -75,7 +75,7 @@ export function ValueSliderModal({ visible, title, value, min, max, step, format
   // 開くフェードは JS でやる（Modal は `animationType="none"`）。iOS は VC のトランジション中に
   // タッチを配送しないため、`fade` のままだと開いた直後の操作が空振りする（CLAUDE.md の
   // 「中央ダイアログ」の項）。閉じるときは即時。
-  const fade = useRef(new Animated.Value(0)).current;
+  const [fade] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!visible) return;
     fade.setValue(0);

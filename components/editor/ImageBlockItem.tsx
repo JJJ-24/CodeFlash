@@ -52,7 +52,7 @@ export function ImageBlockItem({ block, onChange, onDelete, onMoveUp, onMoveDown
   const [availWidth, setAvailWidth] = useState(0);
   const prevCollapsedRef = useRef(collapsed);
   const altInputRef = useRef<TextInputInstance>(null);
-  const flashAnim = useRef(new Animated.Value(0)).current;
+  const [flashAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (collapsed) {

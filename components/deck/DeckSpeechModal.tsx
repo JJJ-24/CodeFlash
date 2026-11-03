@@ -81,6 +81,13 @@ export function DeckSpeechModal({ visible, langs, langsBack, auto, onChange: onC
   const [scriptOptions, setScriptOptions] = useState<Partial<Record<SpeechScript, string[]>> | null>(null);
   /** 051：裏面を分けるか。開くたびに保存値から作り直す（＝設定済みなら ON で開く） */
   const [splitSides, setSplitSides] = useState(false);
+  /**
+   * OFF にする直前の裏面の設定。ON に戻したら書き戻す。デッキの編集画面を閉じるまで覚えておく
+   * （このシートは編集画面にずっと置かれていて閉じても state が残る＝シートを閉じて開き直しても戻せる）。
+   * ⚠️ DB には残さない：OFF の裏面の設定を `speechLangsBack` に残すと、その列しか読まない古いバージョンが
+   *    有効だと思って読み上げる（「OFF なのに裏面だけ別の言語」）。保存後も覚えるには別の列が要る＝見送り（2026-11-03）
+   */
+  const [stashedBack, setStashedBack] = useState<ScriptLangs | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -165,10 +172,20 @@ export function DeckSpeechModal({ visible, langs, langsBack, auto, onChange: onC
     (back ? onChangeBack : onChange)(next);
   };
 
-  /** 051：裏面を分けるトグル。OFF は裏面の設定を消す（隠れて効く状態を作らない）。 */
+  /**
+   * 051：裏面を分けるトグル。OFF は裏面の設定を消す（隠れて効く状態を作らない）。
+   * OFF にする直前の設定はデッキの編集画面を閉じるまで覚えておき、ON に戻したら書き戻す（すぐ戻したのに選び直しにならない）。
+   * 保存されるのは今までどおり「OFF なら裏面なし」＝OFF のまま閉じれば消える。
+   */
   const toggleSplit = (on: boolean) => {
     setSplitSides(on);
-    if (!on) onChangeBack({});
+    if (!on) {
+      if (Object.keys(langsBack).length > 0) setStashedBack(langsBack);
+      onChangeBack({});
+    } else if (stashedBack) {
+      onChangeBack(stashedBack);
+      setStashedBack(null);
+    }
   };
 
   /** 文字体系1つぶんの行（表面／裏面で同じ形）。 */

@@ -502,24 +502,23 @@ export function CodeRunnerView({
           !isRunning && { borderWidth: 2, borderColor: theme.colors.primary },
       ]}
     >
-      {/* ヘッダー */}
-      <View
+      {/* ヘッダー。編集中はボタン以外のどこをタップしても編集をやめるだけ（裏返さない）。
+          ⚠️ 言語名だけを Pressable にしない＝ヘッダーの上下の余白がカードのタップになり、裏返っていた */}
+      <Pressable
         style={[
           styles.header,
           isRunning && { backgroundColor: CODE_STATE_HEADERS[theme.dark ? 'dark' : 'light'].running },
           isEditing && { backgroundColor: CODE_STATE_HEADERS[theme.dark ? 'dark' : 'light'].editing },
           isSelected && !isEditing && !isRunning && { backgroundColor: CODE_STATE_HEADERS[theme.dark ? 'dark' : 'light'].focus },
         ]}
+        onTouchStart={() => { if (isEditingRef.current) suppress?.(); }}
+        onPress={() => { if (isEditingRef.current) handleEditEnd(); }}
       >
-        <Pressable
-          style={styles.langLabelArea}
-          onTouchStart={() => { if (isEditingRef.current) suppress?.(); }}
-          onPress={() => { if (isEditingRef.current) handleEditEnd(); }}
-        >
+        <View style={styles.langLabelArea}>
           <Text style={[styles.langLabel, { fontSize: theme.fontSize.sm }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
             {LANG_LABELS[block.language] ?? block.language}
           </Text>
-        </Pressable>
+        </View>
 
         <View style={styles.headerRight}>
           {editable && (
@@ -556,7 +555,7 @@ export function CodeRunnerView({
             </GestureDetector>
           )}
         </View>
-      </View>
+      </Pressable>
 
       {/* コード表示 / 編集 */}
       <View style={styles.codeArea}>

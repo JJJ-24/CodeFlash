@@ -355,7 +355,7 @@ export default function TagsScreen() {
         restorationEndTimeRef.current = 0;
         savedScrollOffsetRef.current = scrollOffsetRef.current;
       };
-    }, [db])
+    }, [db, listRef, setTags, takePendingFocus])
   );
 
   // 保留 ID のタグが一覧に現れたらフォーカス（青枠）＋スクロールする。

@@ -55,7 +55,6 @@ export function useShortcutsHeader(
   const hasSearch = onSearch != null && band == null;
 
   useLayoutEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (navigation as any).setOptions({
       headerRight: enabled ? () => (
         <Pressable onPress={onPress} hitSlop={HEADER_BUTTON_HIT_SLOP} style={{ paddingHorizontal: 8 }}>

@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Dispatch, type Ref, type SetStateAction, useLayoutEffect } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type Dispatch, type Ref, type SetStateAction, useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Keyboard,
@@ -580,12 +580,15 @@ export function BlockEditor({
     return (b as TextBlock | CodeBlock).content.trim() === "";
   });
 
+  // 親へ知らせるのは値が変わったときだけ（親の関数が変わっても知らせ直さない）
+  const notifyFrontEmpty = useEffectEvent(() => { onFrontEmptyChange?.(isFrontEmpty); });
   useEffect(() => {
-    onFrontEmptyChange?.(isFrontEmpty);
+    notifyFrontEmpty();
   }, [isFrontEmpty]);
 
+  const notifyMode = useEffectEvent(() => { onModeChange?.(editorMode); });
   useEffect(() => {
-    onModeChange?.(editorMode);
+    notifyMode();
   }, [editorMode]);
 
   useEffect(() => {
@@ -981,6 +984,7 @@ export function BlockEditor({
     });
   }
 
+  // 依存を書かない＝毎回の描画の後に作り直す（save と getData は今の中身を返す必要があるので、どのみち中身が変わるたびに作り直す）
   useImperativeHandle(
     ref,
     () => ({
@@ -996,7 +1000,6 @@ export function BlockEditor({
         tagIds,
       }),
     }),
-    [handleSave, frontBlocks, backBlocks, memoBlocks, tagIds],
   );
 
   const tabs: { key: Tab; label: string }[] = [

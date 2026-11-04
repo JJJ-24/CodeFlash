@@ -239,13 +239,12 @@ function ScheduleModal({
       overlayOpacity.value = withTiming(0, { duration: 200 });
       sheetY.value = withTiming(screenHeight, { duration: 250 });
     }
-  }, [visible, screenHeight]);
+  }, [visible, screenHeight, overlayOpacity, sheetY]);
 
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: sheetY.value }] }));
   const overlayStyle = useAnimatedStyle(() => ({ opacity: overlayOpacity.value }));
 
   const dayNames = getWeekdayShort(t);
-  const DELETE_COLOR = theme.dark ? '#EF9A9A' : '#B71C1C';
 
   return (
     <View

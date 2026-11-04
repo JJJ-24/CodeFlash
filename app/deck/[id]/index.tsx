@@ -1,7 +1,7 @@
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import { useTranslation } from 'react-i18next';
@@ -347,6 +347,9 @@ export default function DeckDetailScreen() {
   const [filtersReady, setFiltersReady] = useState(false);
 
   const deck = decks.find((d) => d.id === id) ?? null;
+  // 開いた時点でデッキが無いときだけ、フォーカスで戻る。⚠️ フォーカスの処理で今の deck を見ない：依存に足すとデッキが変わるたびに
+  // 再読み込み＋スクロール復元が走る。編集モーダルで削除したときは下の effect と編集画面が戻すので、ここまで戻すと1画面多く戻る
+  const [deckMissingAtOpen] = useState(deck === null);
 
   // ⚠️ async/await で書かない＝effect から呼ぶと、setState が await の後にあっても React Compiler の lint
   //    （set-state-in-effect）が「effect の中で同期的に setState」と誤検知する。.then の形なら警告にならない（062 Phase 4）
@@ -383,7 +386,7 @@ export default function DeckDetailScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (!deck) {
+      if (deckMissingAtOpen) {
         router.back();
         return;
       }
@@ -436,17 +439,18 @@ export default function DeckDetailScreen() {
         restorationEndTimeRef.current = 0;
         savedScrollOffsetRef.current = scrollOffsetRef.current;
       };
-    }, [loadCards])
+    }, [loadCards, deckMissingAtOpen, router, takeDuplicated, takePendingFocus])
   );
 
   // deck が削除された後（編集モーダルから削除時）に自動で戻る
   const mountedRef = useRef(false);
+  const backAfterDeckDeleted = useEffectEvent(() => { router.back(); });
   useEffect(() => {
     if (!mountedRef.current) {
       mountedRef.current = true;
       return;
     }
-    if (!deck) router.back();
+    if (!deck) backAfterDeckDeleted();
   }, [deck]);
 
   function confirmDeleteCard(card: Card) {

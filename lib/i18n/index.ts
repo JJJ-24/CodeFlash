@@ -56,6 +56,7 @@ function isTraditionalChinese(locale: { languageScriptCode?: string | null; regi
   return ['TW', 'HK', 'MO'].includes(locale?.regionCode ?? '');
 }
 
+// eslint-disable-next-line import/no-named-as-default-member -- i18next の使い方どおり（既定のインスタンスのメソッド）
 i18n.use(initReactI18next).init({
   resources: {
     ja: { translation: ja },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import Markdown, { MarkdownIt } from 'react-native-markdown-display';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +20,10 @@ import { markdownItIns } from '@/lib/editor/markdownItIns';
 import { markdownItCjkFriendly } from '@/lib/editor/markdownItCjkFriendly';
 import { markdownFenceRule } from '@/lib/editor/markdownFenceRule';
 import { markdownTableStyles } from '@/lib/editor/markdownTableStyles';
+import { useTheme, MAX_FONT_MULTIPLIER, HIGHLIGHT_COLORS, CODE_STATE_HEADERS, COPY_DONE_COLOR, COPY_DONE_BG } from '@/lib/theme';
+import { applyAction, type MdAction, type Sel } from '@/lib/editor/applyMarkdown';
+import type { TextBlock } from '@/types';
+import { isBlurKeepingEdit, markEditHeld } from '@/lib/alertFocus';
 
 // linkify: 生URL を自動リンク化 / markdownItMark: ==文字== をハイライト（<mark>）化 /
 // markdownItHighlightColor: ==g|…== ==p|…== の色プレフィックスを解釈（複数色ハイライト）/
@@ -36,10 +40,6 @@ markdownItLinkify.linkify.set({ fuzzyLink: false });
 // 字下げコードブロックは無効（理由は BlocksView 側のコメント参照）。**学習画面と同じ設定にする**＝
 // プレビューと本番の見た目が食い違わないようにするため、片方だけ変えないこと。
 markdownItLinkify.disable('code');
-import { useTheme, MAX_FONT_MULTIPLIER, HIGHLIGHT_COLORS, CODE_STATE_HEADERS, COPY_DONE_COLOR, COPY_DONE_BG } from '@/lib/theme';
-import { applyAction, type MdAction, type Sel } from '@/lib/editor/applyMarkdown';
-import type { TextBlock } from '@/types';
-import { isBlurKeepingEdit, markEditHeld } from '@/lib/alertFocus';
 
 interface Props {
   block: TextBlock;
@@ -127,7 +127,8 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
   // フォーカス中でなくなった/アンマウントされた場合の保険。編集中ブロックが tab 切替等で
   // onBlur を経ずに消えても、親の activeApplyRef に stale な関数が残らないよう解除する
   // （親は同一関数のときだけ null 化するので、他ブロックがフォーカス済みなら無害）。
-  useEffect(() => () => onDeactivateApply?.(stableApply), []);
+  const deactivateApply = useEffectEvent(() => { onDeactivateApply?.(stableApply); });
+  useEffect(() => () => deactivateApply(), []);
 
   const enterEditMode = useCallback(() => {
     setFocused(true);
@@ -149,26 +150,28 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
       flashAnim.setValue(1);
       Animated.timing(flashAnim, { toValue: 0, duration: 600, useNativeDriver: true }).start();
     }
-  }, [flashTrigger]);
+  }, [flashTrigger, flashAnim]);
 
+  // 末尾にカーソルを置いて編集を始める（onFocus がこの値を復元する）
+  const editAtEnd = useEffectEvent(() => {
+    const len = block.content.length;
+    selectionRef.current = { start: len, end: len };
+    setFocused(true);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  });
+  // 作られたときの1回だけ。今の autoFocus を読むので useEffectEvent に入れる
+  const focusOnMount = useEffectEvent(() => {
+    if (autoFocus) { editAtEnd(); onAutoFocused?.(); }
+  });
   useEffect(() => {
-    if (autoFocus) {
-      // 新規/自動フォーカスは末尾にカーソル（onFocus がこの値を復元する）。
-      const len = block.content.length;
-      selectionRef.current = { start: len, end: len };
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
-      setFocused(true); setTimeout(() => inputRef.current?.focus(), 50); onAutoFocused?.();
-    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
+    focusOnMount();
   }, []);
 
+  // E/Return での編集開始も末尾にカーソル（従来挙動を維持）
   useEffect(() => {
-    if ((editTrigger ?? 0) > 0) {
-      // E/Return での編集開始は末尾にカーソル（従来挙動を維持）。
-      const len = block.content.length;
-      selectionRef.current = { start: len, end: len };
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
-      setFocused(true); setTimeout(() => inputRef.current?.focus(), 50);
-    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
+    if ((editTrigger ?? 0) > 0) editAtEnd();
   }, [editTrigger]);
 
   // 054：最後の選択（selectionRef）のまま再開する。⚠️ **入力欄を作る前に** pendingSelection を最後の選択にしておく

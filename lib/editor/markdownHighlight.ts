@@ -8,9 +8,7 @@
 
 const HL_PREFIX = /^([gp])\|/;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function markdownItHighlightColor(md: any) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   md.core.ruler.push('hl_color', (state: any) => {
     for (const token of state.tokens) {
       if (token.type !== 'inline' || !token.children) continue;

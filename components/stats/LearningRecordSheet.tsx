@@ -94,7 +94,7 @@ export function LearningRecordSheet({ visible, onClose, stats, theme }: Props) {
       overlayOpacity.value = withTiming(0, { duration: 200 });
       sheetY.value = withTiming(screenHeight, { duration: 250 });
     }
-  }, [visible, screenHeight]);
+  }, [visible, screenHeight, overlayOpacity, sheetY]);
 
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: sheetY.value }] }));
   const overlayStyle = useAnimatedStyle(() => ({ opacity: overlayOpacity.value }));

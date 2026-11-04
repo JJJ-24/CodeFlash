@@ -2,7 +2,6 @@
 // markdown-it-mark（`==text==` → <mark>）と同型で、マーカーを `+`（0x2B）・タグを ins に置換したもの。
 // 依存追加を避けるためローカル実装する（mark と同じ「delimiter run」方式）。
 // 使い方: MarkdownIt(...).use(markdownItIns)
-/* eslint-disable @typescript-eslint/no-explicit-any */
 export function markdownItIns(md: any) {
   function tokenize(state: any, silent: boolean) {
     const start = state.pos;

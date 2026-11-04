@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
-import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useLayoutEffect } from "react";
 import {
   Pressable,
   ScrollView,
@@ -224,45 +224,50 @@ export function CodeRunnerView({
     codeInputRef,
   );
 
+  // 062：下のトリガーの effect は「トリガーが変わったときだけ」動かす＝トリガー以外の値は useEffectEvent で今の値を読む
+  const resetExecution = useEffectEvent(() => { reset(); });
   useEffect(() => {
-    reset();
+    resetExecution();
     isEditingRef.current = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
     setIsEditing(false);
   }, [block.content]);
 
   useEffect(() => {
-    if (!block.executable) reset();
+    if (!block.executable) resetExecution();
   }, [block.executable]);
 
   // 再開（restoreTrigger）のときは末尾へ置き直さない＝restoreSelection で渡した最後のカーソル位置のまま
   const restoringRef = useRef(false);
+  const focusEditInput = useEffectEvent(() => {
+    // focus() によるプログラム的フォーカスでは onSelectionChange が発火しない（iOS の挙動）ため、
+    // カーソル位置をテキスト末尾で初期化する。これにより、ユーザーが手動でタップする前でも
+    // パレットからの挿入が正しい位置（末尾）に行われる。
+    const textLength = (editedContent ?? block.content).length;
+    const restoring = restoringRef.current;
+    restoringRef.current = false;
+    setTimeout(() => {
+      codeInputRef.current?.focus();
+      if (!restoring) initCursorPosition(textLength);
+    }, 50);
+  });
   useEffect(() => {
-    if (isEditing) {
-      // focus() によるプログラム的フォーカスでは onSelectionChange が発火しない（iOS の挙動）ため、
-      // カーソル位置をテキスト末尾で初期化する。これにより、ユーザーが手動でタップする前でも
-      // パレットからの挿入が正しい位置（末尾）に行われる。
-      const textLength = (editedContent ?? block.content).length;
-      const restoring = restoringRef.current;
-      restoringRef.current = false;
-      setTimeout(() => {
-        codeInputRef.current?.focus();
-        if (!restoring) initCursorPosition(textLength);
-      }, 50);
-    }
+    if (isEditing) focusEditInput();
   }, [isEditing]);
 
   // 下で宣言する handleRun（最新版）を持つ ref。上の effect から handleRun を直接参照しない＝宣言より前の参照になり、
   // React Compiler が handleRun のメモ化を保てない（062 Phase 2）。effect が走る時点では同じレンダーの handleRun が入っている
   const handleRunRef = useRef<((keepEditing?: boolean) => void) | null>(null);
 
+  const runIfExecutable = useEffectEvent((keepEditing?: boolean) => {
+    if (block.executable) handleRunRef.current?.(keepEditing);
+  });
   useEffect(() => {
-    if (runTrigger && block.executable) handleRunRef.current?.();
+    if (runTrigger) runIfExecutable();
   }, [runTrigger]);
 
   useEffect(() => {
-    if (runKeepEditTrigger && block.executable) handleRunRef.current?.(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (runKeepEditTrigger) runIfExecutable(true);
   }, [runKeepEditTrigger]);
 
   // 実行が終わったら少し待ってガードを外す（完了直後の WebView の描画でもフォーカスが動くため）
@@ -273,18 +278,20 @@ export function CodeRunnerView({
   }, [isRunning]);
   useEffect(() => { if (!isEditing) keepEditGuardRef.current = false; }, [isEditing]);
 
-  useEffect(() => {
-    if (editTrigger && editable && !isEditingRef.current) {
+  const startEditFromTrigger = useEffectEvent(() => {
+    if (editable && !isEditingRef.current) {
       isEditingRef.current = true;
       onEditRequest?.();
       setIsEditing(true);
       clear();
       onEditFocus?.();
     }
+  });
+  useEffect(() => {
+    if (editTrigger) startEditFromTrigger();
   }, [editTrigger]);
 
-  useEffect(() => {
-    if (!restoreTrigger) return;
+  const resumeEdit = useEffectEvent(() => {
     // 編集を続けたまま（ショートカット一覧）なら入力欄へ戻すだけ（カーソル位置は入力欄が覚えている）
     if (isEditingRef.current) { codeInputRef.current?.focus(); return; }
     if (editable) {
@@ -293,10 +300,13 @@ export function CodeRunnerView({
       restoreSelection();
       isEditingRef.current = true;
       onEditRequest?.();
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
       setIsEditing(true);
       onEditFocus?.();
     }
+  });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
+    if (restoreTrigger) resumeEdit();
   }, [restoreTrigger]);
 
   // 編集終了のみ（実行なし）- 完了ボタン・exitEditTrigger 用
@@ -308,9 +318,10 @@ export function CodeRunnerView({
   }, [onEditBlur, setIsEditing]);
 
   // 外部からの強制終了（別ブロックが編集開始した時）
+  const endEdit = useEffectEvent(() => { handleEditEnd(); });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
-    if (exitEditTrigger) handleEditEnd();
+    if (exitEditTrigger) endEdit();
   }, [exitEditTrigger]);
 
   // 編集開始/終了トグル - 編集ボタン用

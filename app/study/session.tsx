@@ -9,7 +9,7 @@ import {
   useRouter,
 } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -881,15 +881,19 @@ export default function StudySessionScreen() {
   }, [browseMode, completed]);
 
   // 新しいカードに移ったらフリップ・メモをリセット、スライドイン開始
-  useEffect(() => {
+  // ⚠️ 依存は currentIndex だけ＝useEffectEvent で今の値を読む。screenWidth を依存に足すと、Duo の開閉や iPad の窓幅の変更で裏返しが戻る
+  const onCardChanged = useEffectEvent(() => {
     swipe.applySlideIn(screenWidth);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- カード送りのスライドイン・裏返しのリセット・スクロールと順番を守る（docs/062 Phase 4）
     setIsFlipped(false);
     setShowMemo(false);
     setShowTagSheet(false);
     cbs.reset();
     frontScrollRef.current?.scrollTo({ y: 0, animated: false });
     backScrollRef.current?.scrollTo({ y: 0, animated: false });
+  });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- カード送りのスライドイン・裏返しのリセット・スクロールと順番を守る（docs/062 Phase 4）
+    onCardChanged();
   }, [currentIndex]);
 
   // カードが無くなったら前回グレードとタグを空にする（読み込みは下の effect）（062 Phase 4：effect で直すと lint の set-state-in-effect＋描画の後に1コマ古い値が見える。前の値と比べてレンダー中に直す）
@@ -900,18 +904,19 @@ export default function StudySessionScreen() {
   }
 
   // カードが切り替わったら前回グレードを取得
+  const currentCardId = currentCard?.id;
   useEffect(() => {
-    if (!currentCard) return;
-    getReviewByCardId(db, currentCard.id).then((r) => {
+    if (!currentCardId) return;
+    getReviewByCardId(db, currentCardId).then((r) => {
       setPrevGrade(r != null ? (r.lastGrade as Grade) : null);
     });
-  }, [currentCard?.id]);
+  }, [db, currentCardId]);
 
   // カードが切り替わったら現在カードのタグを取得（裏面のタグ行に表示）
   useEffect(() => {
-    if (!currentCard) return;
-    getTagsByCardId(db, currentCard.id).then(setCardTags);
-  }, [currentCard?.id]);
+    if (!currentCardId) return;
+    getTagsByCardId(db, currentCardId).then(setCardTags);
+  }, [db, currentCardId]);
 
   // カード編集モーダルでタグを変更して戻ったとき即反映するため、フォーカス復帰時にも取り直す
   // （本文の refreshCurrentCard と同じタイミング）。currentCard を deps に入れると
@@ -962,8 +967,9 @@ export default function StudySessionScreen() {
     setPrevIsFlipped(isFlipped);
     if (!isFlipped) { setShowMemo(false); setShowTagSheet(false); }
   }
+  const resetCodeSelection = useEffectEvent(() => { cbs.reset(); });
   useEffect(() => {
-    cbs.reset();
+    resetCodeSelection();
   }, [isFlipped]);
 
   // メモを展開したらメモ欄までスクロール

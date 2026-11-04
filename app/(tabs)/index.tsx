@@ -194,7 +194,7 @@ export default function HomeScreen() {
 
   useEffect(() => {
     getAllDecks(db).then(setDecks);
-  }, [db]);
+  }, [db, setDecks]);
 
   // 同期（ダウンロード）でローカルデータが入れ替わったら、デッキ一覧を再読込する。
   // refreshGlobalCaches でストアは更新されるが、念のためここでも DB から再取得して確実に反映する。

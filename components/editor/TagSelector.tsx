@@ -36,7 +36,7 @@ export function TagSelector({ selectedTagIds, onChange }: Props) {
     if (tags.length === 0) {
       getAllTags(db).then(setTags);
     }
-  }, [db]);
+  }, [db, setTags, tags.length]);
 
   if (tags.length === 0) {
     return (

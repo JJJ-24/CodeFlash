@@ -32,7 +32,7 @@ export function LinksSheet({ visible, onClose, links }: Props) {
       overlayOpacity.value = withTiming(0, { duration: 200 });
       sheetY.value = withTiming(500, { duration: 250 });
     }
-  }, [visible]);
+  }, [visible, overlayOpacity, sheetY]);
 
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: sheetY.value }] }));
   const overlayStyle = useAnimatedStyle(() => ({ opacity: overlayOpacity.value }));

@@ -59,7 +59,7 @@ function RootStack() {
     // 再起動で idle に戻るが、OS の予約通知は残り得る（cold start は AppState change が
     // 発火しないため active リスナーでは拾えない）。
     cancelBreakEndNotification();
-  }, []);
+  }, [db]);
 
   // Pro トライアルの期限再判定：起動時とフォアグラウンド復帰時に実効 isPro を更新する
   // （期限跨ぎ・別端末での体験開始（iCloud KV）・時計巻き戻しを反映）
@@ -126,7 +126,7 @@ function RootStack() {
       }
     });
     return () => sub.remove();
-  }, [notificationEnabled]);
+  }, [db, notificationEnabled]);
 
   // 047 Phase 0: **表示言語を変えたら通知を予約し直す**。
   // `scheduleNotificationAsync` は本文を**予約した時点で焼き込む**ので、あとから言語を変えても

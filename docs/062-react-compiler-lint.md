@@ -1,7 +1,7 @@
 # 062 React Compiler の lint の警告を直す
 
 **フェーズ:** Phase 0〜6
-**ステータス:** Phase 5 まで完了（2026-11-03・5つの規則をすべてエラーに戻した＝`eslint.config.js` の warn は空）。lint 全体 380 → 49 件。残りは Phase 6（任意）
+**ステータス:** 完了（2026-11-04・lint 全体 380 → 0 件。5つの規則はすべてエラー＝`eslint.config.js` の warn は空）
 **要ネイティブ再ビルド:** 不要（JS だけ）
 **DB 変更:** なし
 **依存:** 060（eslint-config-expo 58 で規則が入った）
@@ -131,12 +131,17 @@ lint 全体の警告は **381 件**（060 の移行前の基準は 358 件・060
 
 ## Phase 6：その他（任意）
 
-- [ ] `exhaustive-deps`（37件）・未使用の `eslint-disable`・`import/first`・未使用の変数など
+- [x] `exhaustive-deps`（34件）・未使用の `eslint-disable`（5件）・`import/first`（4件）・未使用の変数（2件）・`import/no-named-as-default-member`（1件）→ 2026-11-04 完了。lint 全体 49 → 0 件
+  - **依存に足した**：変わらない値（`db`・ストアのセッター・`useSharedValue`・`useState` の `Animated.Value`・`listRef`）と、`currentCard?.id` を変数に出した学習画面の読み込み
+  - **`useEffectEvent` にした**：トリガーの effect・作られたときの1回だけの effect（`autoFocus`）・親へ知らせる effect。effect の動く条件は変わらず、中で読む値は「その effect が動いた描画の値」のまま（同じ描画なので今までの書き方と同じ値）。⚠️ `set-state-in-effect` は `useEffectEvent` の中まで追うので、抑えのコメントは呼ぶ側の行へ移した（6行・増えていない）
+  - **足してはいけなかった依存**：学習画面の `screenWidth`（Duo の開閉や iPad の窓幅の変更で裏返しが戻る）・カード一覧のフォーカスの処理の `deck`（デッキが変わるたびに再読み込み＋スクロール復元。今の値を読む形にすると、編集モーダルで削除したときに1画面多く戻る＝開いた時点の値を `deckMissingAtOpen` に持つ）
+  - `BlockEditor` の `useImperativeHandle` は依存の配列を外した（`handleSave` が毎回変わるので、もともと毎回作り直していた）
+  - 新しく最適化された関数は1個（`TagsScreen`）・最適化されなくなった関数は0個（Phase 5 の確かめ方）
 
 ---
 
 ## 関連
 
 - `eslint.config.js`（warn に落とした5規則）
-- CLAUDE.md「主要な設定」の「lint の React Compiler の5規則は警告に落としてある」
+- CLAUDE.md「主要な設定」の「lint の React Compiler の規則は5つともエラー」
 - `docs/060-expo-sdk-58-ios27.md`

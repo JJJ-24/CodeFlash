@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -69,11 +69,15 @@ export function ImageBlockItem({ block, onChange, onDelete, onMoveUp, onMoveDown
     if ((blurTrigger ?? 0) > 0) { altInputRef.current?.blur(); }
   }, [blurTrigger]);
 
-  useEffect(() => {
+  // 作られたときの1回だけ
+  const focusOnMount = useEffectEvent(() => {
     if (autoFocus) {
       setTimeout(() => altInputRef.current?.focus(), 50);
       onAutoFocused?.();
     }
+  });
+  useEffect(() => {
+    focusOnMount();
   }, []);
 
   useEffect(() => {
@@ -81,7 +85,7 @@ export function ImageBlockItem({ block, onChange, onDelete, onMoveUp, onMoveDown
       flashAnim.setValue(1);
       Animated.timing(flashAnim, { toValue: 0, duration: 600, useNativeDriver: true }).start();
     }
-  }, [flashTrigger]);
+  }, [flashTrigger, flashAnim]);
 
   async function handlePick() {
     setPicking(true);

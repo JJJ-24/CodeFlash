@@ -264,7 +264,7 @@ export default function TagCardsScreen() {
         else if (cardSortOrder === 'oldest') setCards([...raw].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.sortOrder - b.sortOrder));
         else setCards(raw);
       });
-    }, [db, tagId, cardSortOrder])
+    }, [db, tagId, cardSortOrder, takePendingFocus])
   );
 
   // 保留分の項目が一覧に現れたらフォーカス（オレンジではなく青枠＝通常フォーカス）する。

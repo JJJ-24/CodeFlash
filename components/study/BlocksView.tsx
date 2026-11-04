@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useCallback, type RefObject } from 'react';
 import { Dimensions, Keyboard, Linking, Pressable, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
@@ -214,13 +214,13 @@ export function BlocksView({ blocks, editableCode, editedContents, onCodeBlockCh
   }, []);
 
   // Tab キーでブロックが切り替わったら、そのブロックが画面内に入るようスクロール
-  useEffect(() => {
-    if (selectedCodeBlockIdx == null) return;
+  // 依存は選択だけ＝ブロックの中身が変わってもスクロールし直さない
+  const scrollToCodeBlock = useEffectEvent((selectedIdx: number) => {
     let blockArrayIdx: number | undefined;
     let codeIdx = 0;
     for (let i = 0; i < blocks.length; i++) {
       if (blocks[i].type === 'code') {
-        if (codeIdx === selectedCodeBlockIdx) { blockArrayIdx = i; break; }
+        if (codeIdx === selectedIdx) { blockArrayIdx = i; break; }
         codeIdx++;
       }
     }
@@ -241,6 +241,10 @@ export function BlocksView({ blocks, editableCode, editedContents, onCodeBlockCh
     } else {
       doScroll();
     }
+  });
+  useEffect(() => {
+    if (selectedCodeBlockIdx == null) return;
+    return scrollToCodeBlock(selectedCodeBlockIdx);
   }, [selectedCodeBlockIdx]);
 
   // 実行ボタンが押されたとき、別のブロックが編集中なら終了させ、keyboard focus を強制復元する

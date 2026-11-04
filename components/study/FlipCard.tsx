@@ -38,7 +38,7 @@ export const FlipCard = forwardRef<FlipCardRef, Props>(
 
     useEffect(() => {
       progress.value = withTiming(isFlipped ? 1 : 0, { duration: 320 });
-    }, [isFlipped]);
+    }, [isFlipped, progress]);
 
     const frontStyle = useAnimatedStyle(() => {
       const rotateY = interpolate(progress.value, [0, 1], [0, 180], Extrapolation.CLAMP);

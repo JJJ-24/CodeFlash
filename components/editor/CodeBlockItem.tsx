@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   Animated,
   Modal,
@@ -317,9 +317,13 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
     onSubLayout?.(sub, e.nativeEvent.layout.y, e.nativeEvent.layout.height);
   };
 
+  // 作られたときの1回だけ
+  const focusOnMount = useEffectEvent(() => {
+    if (autoFocus) { setFocused(true); setTimeout(() => codeInputRef.current?.focus(), 50); onAutoFocused?.(); }
+  });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
-    if (autoFocus) { setFocused(true); setTimeout(() => codeInputRef.current?.focus(), 50); onAutoFocused?.(); }
+    focusOnMount();
   }, []);
 
   useEffect(() => {
@@ -439,7 +443,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
       flashAnim.setValue(1);
       Animated.timing(flashAnim, { toValue: 0, duration: 600, useNativeDriver: true }).start();
     }
-  }, [flashTrigger]);
+  }, [flashTrigger, flashAnim]);
 
   async function handleCodeCopy() {
     await Clipboard.setStringAsync(block.content);

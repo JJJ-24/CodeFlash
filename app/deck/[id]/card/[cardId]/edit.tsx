@@ -98,7 +98,7 @@ export default function EditCardScreen() {
         });
       }
     })();
-  }, [cardId]);
+  }, [db, cardId]);
 
   // 現在の編集内容を DB へ永続化する（遷移は行わない）。保存・複製で共用。
   async function persistCard(data: BlockEditorData) {

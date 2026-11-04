@@ -188,6 +188,9 @@ function RootStack() {
         headerTintColor: theme.colors.text,
         headerShadowVisible: false,
         contentStyle: { backgroundColor: theme.colors.background },
+        // iOS 26 のスクロール端のぼかしを切る。RN のパッチで全 ScrollView から切ってあるが、react-native-screens は
+        // 画面の最初の ScrollView にこの値（既定 automatic）を当て直すのでこちらも指定する
+        scrollEdgeEffects: { top: 'hidden', bottom: 'hidden', left: 'hidden', right: 'hidden' },
         headerBackTitle: '',
         headerBackButtonDisplayMode: 'minimal',
         // ステータスバー（時刻・電池・Wi-Fi）の文字色は画面ごとの指定（view controller）で決める（ダーク＝白／ライト＝黒）。

@@ -15,10 +15,27 @@ index d2fff11..3d6ef85 100644
      // $FlowFixMe[unused-promise]
      this._updateBottomIfNecessary();
 diff --git a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
-index 14a08b4..e4c7fef 100644
+index 14a08b4..2c8f2d1 100644
 --- a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
 +++ b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
-@@ -189,6 +189,11 @@ - (void)_keyboardWillChangeFrame:(NSNotification *)notification
+@@ -143,6 +143,16 @@ - (instancetype)initWithFrame:(CGRect)frame
+     _scrollView.clipsToBounds = _props->getClipsContentToBounds();
+     _scrollView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+     _scrollView.delaysContentTouches = NO;
++#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 260000
++    // CodeFlash: iOS 26 のスクロール端のぼかしを切る。ヘッダーはすべて不透明なので要らず、学習画面でカードの半分まで
++    // 広がって文字が読めなくなることがあった（iPad・コードブロックの編集を抜けて裏返した直後）
++    if (@available(iOS 26.0, *)) {
++      _scrollView.topEdgeEffect.hidden = YES;
++      _scrollView.bottomEdgeEffect.hidden = YES;
++      _scrollView.leftEdgeEffect.hidden = YES;
++      _scrollView.rightEdgeEffect.hidden = YES;
++    }
++#endif
+     ((RCTEnhancedScrollView *)_scrollView).overridingDelegate = self;
+     _isUserTriggeredScrolling = NO;
+     _shouldUpdateContentInsetAdjustmentBehavior = YES;
+@@ -189,6 +199,11 @@ - (void)_keyboardWillChangeFrame:(NSNotification *)notification
    if (!_automaticallyAdjustKeyboardInsets) {
      return;
    }

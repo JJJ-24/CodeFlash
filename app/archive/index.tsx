@@ -690,7 +690,12 @@ const styles = StyleSheet.create({
   // 行の外側マージンは SwipeToDeleteRow のコンテナへ（スワイプ領域に余白を含めない）
   rowSpacing: { marginHorizontal: 20, marginBottom: 8 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  // ⚠️ 一覧に重ねる（＋ボタンと同じ）＝並べて置くと一覧の高さが変わり、選択モードの出入りでスクロールの限界と位置が動く
   selectionBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

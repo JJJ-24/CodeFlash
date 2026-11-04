@@ -1364,11 +1364,14 @@ export default function DeckDetailScreen() {
                 </Pressable>
               </View>
             )}
-            {!selectionMode && (
-              <Text style={[styles.filterDesc, { color: theme.colors.textTertiary, fontSize: theme.fontSize.sm }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
-                {filterDescMap[selectedFilter]}
-              </Text>
-            )}
+            {/* 選択モードでも行の場所は残す（透明にするだけ）＝消すとタイトルの行が低くなり、一覧の位置とスクロールの限界が動く */}
+            <Text
+              style={[styles.filterDesc, { color: theme.colors.textTertiary, fontSize: theme.fontSize.sm }, selectionMode && { opacity: 0 }]}
+              accessibilityElementsHidden={selectionMode}
+              maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
+            >
+              {filterDescMap[selectedFilter]}
+            </Text>
           </View>
           {selectedFilter === 'all' && !selectionMode && (
             <View style={styles.sortButtons}>
@@ -1462,7 +1465,7 @@ export default function DeckDetailScreen() {
                 subtitle={deferredFilter === 'all' ? t('deck.noCardsSub') : undefined}
               />
             }
-            contentContainerStyle={[styles.container, selectionMode && { paddingBottom: 160 }]}
+            contentContainerStyle={styles.container}
             onScrollToIndexFailed={handleScrollToIndexFailed}
             onDragEnd={({ data, from, to }) => {
               if (selectedFilter !== 'all' || cardSortOrder !== 'manual' || manualSortLocked) return;
@@ -1527,7 +1530,7 @@ export default function DeckDetailScreen() {
                 subtitle={deferredFilter === 'all' ? t('deck.noCardsSub') : undefined}
               />
             }
-            contentContainerStyle={[styles.container, selectionMode && { paddingBottom: 160 }]}
+            contentContainerStyle={styles.container}
             onScrollToIndexFailed={handleScrollToIndexFailed}
             renderItem={({ item }) => renderItem({ item, drag: () => {} } as RenderItemParams<Card>)}
             extraData={listExtraData}
@@ -1746,7 +1749,12 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 5,
   },
+  // ⚠️ 一覧に重ねる（＋ボタンと同じ）＝並べて置くと一覧の高さが変わり、選択モードの出入りでスクロールの限界と位置が動く
   selectionBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

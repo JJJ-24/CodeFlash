@@ -734,7 +734,12 @@ const styles = StyleSheet.create({
   cardPreview: { flex: 1 },
   cardActions: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   iconBtn: { padding: 4 },
+  // ⚠️ 一覧に重ねる（＋ボタンと同じ）＝並べて置くと一覧の高さが変わり、選択モードの出入りでスクロールの限界と位置が動く
   selectionBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

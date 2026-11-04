@@ -499,6 +499,9 @@ export default function TagsScreen() {
                     style={[
                       styles.tagItem,
                       { backgroundColor: theme.colors.surface },
+                      // 選択モードでも鉛筆のボタンのぶんの高さ（アイコン＋余白 4×2＋行の余白 14×2）を保つ＝ボタンが消えると全部の行が
+                      // 低くなり、一覧の高さとスクロールの限界が動く
+                      selectionMode && { minHeight: theme.fontSize.xxl + 36 },
                       isSelected && { backgroundColor: theme.colors.selectedRow },
                       isFocused && { borderWidth: 2, borderColor: theme.colors.primary },
                     ]}
@@ -641,13 +644,16 @@ export default function TagsScreen() {
               </Pressable>
             </View>
           )}
-          {!selectionMode && (
-            <Text style={{ color: theme.colors.textTertiary, fontSize: theme.fontSize.sm }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
-              {tagSortOrder === 'manual' && tagSortLocked
-                ? t('home.sortDescManualLocked')
-                : t(`home.sortDesc${tagSortOrder.charAt(0).toUpperCase()}${tagSortOrder.slice(1)}`)}
-            </Text>
-          )}
+          {/* 選択モードでも行の場所は残す（透明にするだけ）＝消すとタイトルの行が低くなり、一覧の位置とスクロールの限界が動く */}
+          <Text
+            style={[{ color: theme.colors.textTertiary, fontSize: theme.fontSize.sm }, selectionMode && { opacity: 0 }]}
+            accessibilityElementsHidden={selectionMode}
+            maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
+          >
+            {tagSortOrder === 'manual' && tagSortLocked
+              ? t('home.sortDescManualLocked')
+              : t(`home.sortDesc${tagSortOrder.charAt(0).toUpperCase()}${tagSortOrder.slice(1)}`)}
+          </Text>
         </View>
         {!selectionMode && (
           <View style={styles.sortButtons}>
@@ -715,7 +721,7 @@ export default function TagsScreen() {
             (listRef.current as any)?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
             setTimeout(() => (listRef.current as any)?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: false }), 100);
           }}
-          contentContainerStyle={[styles.list, selectionMode && { paddingBottom: 160 }]}
+          contentContainerStyle={styles.list}
           contentInsetAdjustmentBehavior="never"
           automaticallyAdjustContentInsets={false}
           automaticallyAdjustsScrollIndicatorInsets={false}
@@ -777,7 +783,7 @@ export default function TagsScreen() {
             (listRef.current as any)?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
             setTimeout(() => (listRef.current as any)?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: false }), 100);
           }}
-          contentContainerStyle={[styles.list, selectionMode && { paddingBottom: 160 }]}
+          contentContainerStyle={styles.list}
           contentInsetAdjustmentBehavior="never"
           automaticallyAdjustContentInsets={false}
           automaticallyAdjustsScrollIndicatorInsets={false}
@@ -988,7 +994,12 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 5,
   },
+  // ⚠️ 一覧に重ねる（＋ボタンと同じ）＝並べて置くと一覧の高さが変わり、選択モードの出入りでスクロールの限界と位置が動く
   selectionBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

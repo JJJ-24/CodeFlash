@@ -14,6 +14,7 @@ import { monthLabel, weekdayLabels } from '@/lib/dateLabels';
 import { centeredScrollY } from '@/lib/scrollCenter';
 import { DONUT_CX, DONUT_CY, DONUT_INNER_R, DONUT_R, DONUT_SIZE, donutArcPath } from '@/lib/donut';
 import { DECK_THEME_COLOR, resolveDeckIconColors } from '@/lib/deckIconColors';
+import { scrollTargetForRow } from '@/lib/pickerScroll';
 import { useTheme, type AppTheme, FILTER_COLORS, GRADE_COLORS, MAX_FONT_MULTIPLIER, SHADOW, fontSizeForDigits, themedFrameBorder } from '@/lib/theme';
 import { useResponsiveSize } from '@/lib/useResponsiveSize';
 import { useBlockMetrics } from '@/lib/blockMetrics';
@@ -689,12 +690,8 @@ function DeckPickerSheet({
   const itemLayouts = useRef<Map<number, { y: number; h: number }>>(new Map());
 
   function ensureVisible(index: number) {
-    const l = itemLayouts.current.get(index);
-    if (!l) return;
-    const top = scrollYRef.current;
-    const vh = viewportHRef.current;
-    if (l.y < top + 8) scrollRef.current?.scrollTo({ y: Math.max(0, l.y - 8), animated: true });
-    else if (l.y + l.h > top + vh - 8) scrollRef.current?.scrollTo({ y: l.y + l.h - vh + 8, animated: true });
+    const y = scrollTargetForRow(itemLayouts.current, index, scrollYRef.current, viewportHRef.current, 8);
+    if (y !== null) scrollRef.current?.scrollTo({ y, animated: true });
   }
   const { focusedIndex, setFocusedIndex, doneFocused } = useMultiSelectKeys({
     visible,
@@ -847,6 +844,8 @@ function PeriodPickerSheet({
   ];
 
   // キーボード操作（034・単一選択）：開いたとき現在値にフォーカス。J/K 移動、Space/Return で確定。
+  // 開いた時点でフォーカスがあるので、ショートカット OFF では青枠を出さない（components/settings/pickerRow.tsx と同じ）
+  const keyboardShortcutsEnabled = useSettingsStore((s) => s.keyboardShortcutsEnabled);
   const [focusedIndex, setFocusedIndex] = useState(0);
   // 062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形
   const [prevVisible, setPrevVisible] = useState(false);
@@ -902,7 +901,7 @@ function PeriodPickerSheet({
                     justifyContent: 'space-between',
                     backgroundColor: isSelected ? theme.colors.primaryLight : 'transparent',
                     borderWidth: 2,
-                    borderColor: focusedIndex === oi ? theme.colors.primary : 'transparent',
+                    borderColor: keyboardShortcutsEnabled && focusedIndex === oi ? theme.colors.primary : 'transparent',
                   },
                   pressed && !isSelected && { backgroundColor: theme.colors.buttonBorder },
                 ]}

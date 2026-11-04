@@ -9,6 +9,7 @@ import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import { usePickerKeys } from './usePickerKeys';
 import { useReadyFade } from './useReadyFade';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
+import { PickerFocusRing, usePickerRowStyle } from '@/components/settings/pickerRow';
 
 interface Props {
   visible: boolean;
@@ -76,7 +77,7 @@ export function SpeechLanguageModal({ visible, script, value, onSelect, onClose,
   // 一覧は非同期に読むので、読み終えて行数が変わったら選ばれている行へ置き直す（フック側）。
   const items: (string | null)[] = allowInherit ? [null, ...rows] : rows;
   const { focusedIndex: keysFocusedIndex, onRowLayout: keysOnRowLayout, scrollProps: keysScrollProps, scrollRef: keysScrollRef } = usePickerKeys({ visible, items, value, onPick: onSelect, onClose });
-  const focusBg = (i: number) => (keysFocusedIndex === i ? { backgroundColor: theme.colors.primaryLight } : null);
+  const { selectedBg, labelStyle } = usePickerRowStyle();
   const offset = allowInherit ? 1 : 0;
 
   return (
@@ -120,11 +121,11 @@ export function SpeechLanguageModal({ visible, script, value, onSelect, onClose,
                   flexDirection: 'row', alignItems: 'center', gap: 10,
                   paddingHorizontal: 16, paddingVertical: 12,
                   borderBottomWidth: 1, borderBottomColor: theme.colors.border,
-                }, focusBg(0)]}
+                }, selectedBg(value === null)]}
                 onLayout={(e) => keysOnRowLayout(0, e)}
               >
                 <Text
-                  style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}
+                  style={{ flex: 1, ...labelStyle(value === null), fontSize: theme.fontSize.md }}
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
                 >
                   {inheritLabel ?? t('deck.speechInherit')}
@@ -141,6 +142,7 @@ export function SpeechLanguageModal({ visible, script, value, onSelect, onClose,
                 {value === null && (
                   <Ionicons name="checkmark" size={theme.fontSize.lg} color={theme.colors.primary} />
                 )}
+                <PickerFocusRing focused={keysFocusedIndex === 0} />
               </Pressable>
             )}
             {rows.map((code, i) => (
@@ -151,11 +153,11 @@ export function SpeechLanguageModal({ visible, script, value, onSelect, onClose,
                   flexDirection: 'row', alignItems: 'center', gap: 10,
                   paddingHorizontal: 16, paddingVertical: 12,
                   borderBottomWidth: 1, borderBottomColor: theme.colors.border,
-                }, focusBg(i + offset)]}
+                }, selectedBg(code === value)]}
                 onLayout={(e) => keysOnRowLayout(i + offset, e)}
               >
                 <Text
-                  style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}
+                  style={{ flex: 1, ...labelStyle(code === value), fontSize: theme.fontSize.md }}
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
                 >
                   {/* 地域は**同じ言語が2つ以上並ぶときだけ**出す（`rows` を渡して判定させる）。
@@ -165,6 +167,7 @@ export function SpeechLanguageModal({ visible, script, value, onSelect, onClose,
                 {code === value && (
                   <Ionicons name="checkmark" size={theme.fontSize.lg} color={theme.colors.primary} />
                 )}
+                <PickerFocusRing focused={keysFocusedIndex === i + offset} />
               </Pressable>
             ))}
             {/* 一覧の末尾に「増やし方」を置く。**ヘッダーではなく末尾**なのは、

@@ -12,6 +12,7 @@ import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { useSettingsStore } from '@/store/settings';
 import type { Deck } from '@/types';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
+import { PickerFocusRing } from '@/components/settings/pickerRow';
 
 interface Props {
   visible: boolean;
@@ -146,13 +147,14 @@ export function DeckPickerModal({ visible, title, decks, onSelect, onClose, show
       </View>
     ) : (
       <Pressable
-        style={[styles.item, { borderBottomColor: theme.colors.border }, focusedIndex === 0 && { backgroundColor: theme.colors.primaryLight }]}
+        style={[styles.item, { borderBottomColor: theme.colors.border }]}
         onPress={() => setCreating(true)}
       >
         <Ionicons name="add" size={Math.round(theme.fontSize.xl)} color={theme.colors.primary} style={{ marginRight: 8 }} />
         <Text style={[styles.itemName, { color: theme.colors.primary, fontSize: theme.fontSize.md }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
           {t('deck.createInline')}
         </Text>
+        <PickerFocusRing focused={focusedIndex === 0} />
       </Pressable>
     )
   ) : null;
@@ -177,7 +179,7 @@ export function DeckPickerModal({ visible, title, decks, onSelect, onClose, show
               onScrollToIndexFailed={() => {}}
               renderItem={({ item, index }) => (
                 <Pressable
-                  style={[styles.item, { borderBottomColor: theme.colors.border }, focusedIndex === (hasCreateRow ? index + 1 : index) && { backgroundColor: theme.colors.primaryLight }]}
+                  style={[styles.item, { borderBottomColor: theme.colors.border }]}
                   onPress={() => onSelect(item)}
                 >
                   {item.iconName && <DeckIcon iconName={item.iconName} colorHex={item.colorHex} style={{ marginRight: 10 }} />}
@@ -189,6 +191,7 @@ export function DeckPickerModal({ visible, title, decks, onSelect, onClose, show
                       {t('common.cardsCount', { count: item.cardCount })}
                     </Text>
                   )}
+                  <PickerFocusRing focused={focusedIndex === (hasCreateRow ? index + 1 : index)} />
                 </Pressable>
               )}
               ListEmptyComponent={

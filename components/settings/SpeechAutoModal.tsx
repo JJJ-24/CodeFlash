@@ -8,6 +8,7 @@ import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 
 import { usePickerKeys } from './usePickerKeys';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
+import { PickerFocusRing, usePickerRowStyle } from '@/components/settings/pickerRow';
 
 interface Props {
   visible: boolean;
@@ -53,7 +54,7 @@ export function SpeechAutoModal({ visible, value, onSelect, onClose, allowInheri
   // 053：J/K・Return/Space（選んで閉じる）・Esc。表示中だけ担当する。
   const items: (SpeechAutoMode | null)[] = allowInherit ? [null, ...SPEECH_AUTO_MODES] : [...SPEECH_AUTO_MODES];
   const { focusedIndex: pickerFocused, scrollRef: pickerScrollRef, scrollProps: pickerScrollProps, onRowLayout } = usePickerKeys({ visible, items, value, onPick: onSelect, onClose });
-  const focusBg = (i: number) => (pickerFocused === i ? { backgroundColor: theme.colors.primaryLight } : null);
+  const { selectedBg, labelStyle } = usePickerRowStyle();
 
   const rowStyle = {
     flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10,
@@ -88,9 +89,9 @@ export function SpeechAutoModal({ visible, value, onSelect, onClose, allowInheri
           <ScrollView ref={pickerScrollRef} {...pickerScrollProps}>
             {/* デッキ側だけに出す「上書きしない」行。⚠️ これが無いとデッキの上書きを解除できない。 */}
             {allowInherit && (
-              <Pressable onPress={() => { onSelect(null); onClose(); }} style={[rowStyle, focusBg(0)]} onLayout={(e) => onRowLayout(0, e)}>
+              <Pressable onPress={() => { onSelect(null); onClose(); }} style={[rowStyle, selectedBg(value === null)]} onLayout={(e) => onRowLayout(0, e)}>
                 <Text
-                  style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}
+                  style={{ flex: 1, ...labelStyle(value === null), fontSize: theme.fontSize.md }}
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
                 >
                   {t('deck.speechInherit')}
@@ -107,17 +108,18 @@ export function SpeechAutoModal({ visible, value, onSelect, onClose, allowInheri
                 {value === null && (
                   <Ionicons name="checkmark" size={theme.fontSize.lg} color={theme.colors.primary} />
                 )}
+                <PickerFocusRing focused={pickerFocused === 0} />
               </Pressable>
             )}
             {SPEECH_AUTO_MODES.map((mode, i) => (
               <Pressable
                 key={mode}
                 onPress={() => { onSelect(mode); onClose(); }}
-                style={[rowStyle, focusBg(allowInherit ? i + 1 : i)]}
+                style={[rowStyle, selectedBg(mode === value)]}
                 onLayout={(e) => onRowLayout(allowInherit ? i + 1 : i, e)}
               >
                 <Text
-                  style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}
+                  style={{ flex: 1, ...labelStyle(mode === value), fontSize: theme.fontSize.md }}
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
                 >
                   {t(SPEECH_AUTO_LABEL_KEYS[mode])}
@@ -125,6 +127,7 @@ export function SpeechAutoModal({ visible, value, onSelect, onClose, allowInheri
                 {mode === value && (
                   <Ionicons name="checkmark" size={theme.fontSize.lg} color={theme.colors.primary} />
                 )}
+                <PickerFocusRing focused={pickerFocused === (allowInherit ? i + 1 : i)} />
               </Pressable>
             ))}
           </ScrollView>

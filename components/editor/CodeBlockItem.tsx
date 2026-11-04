@@ -47,6 +47,7 @@ import { useSettingsStore } from '@/store/settings';
 import type { CodeBlock, DeckImage, DeckStage } from '@/types';
 import { forgetAfterAlert, isBlurKeepingEdit, markEditHeld, restoreAfterAlert, useOverlayFocus } from '@/lib/alertFocus';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
+import { PickerFocusRing } from '@/components/settings/pickerRow';
 
 interface Props {
   block: CodeBlock;
@@ -929,8 +930,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                     langKeysOnRowLayout(i, e);
                     if (block.language === lang) selectedLangYRef.current = e.nativeEvent.layout.y;
                   }}
-                  // 背景＝キーのフォーカス（開いたときは今の言語）。選択中の言語は文字色と ✓ で示す
-                  style={[styles.langOption, langKeysFocusedIndex === i && { backgroundColor: theme.colors.primaryLight }]}
+                  style={[styles.langOption, block.language === lang && { backgroundColor: theme.colors.primaryLight }]}
                   onPress={() => {
                     selectLanguage(lang);
                     setLangModalVisible(false);
@@ -949,6 +949,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                   {block.language === lang && (
                     <Ionicons name="checkmark" size={theme.fontSize.lg} color={theme.colors.primary} />
                   )}
+                  <PickerFocusRing focused={langKeysFocusedIndex === i} />
                 </TouchableOpacity>
               ))}
             </ScrollView>

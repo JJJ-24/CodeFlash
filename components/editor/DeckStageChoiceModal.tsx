@@ -8,6 +8,7 @@ import { DECK_STAGE_KEYS, type DeckStageKind } from '@/lib/deckStageLabels';
 import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import type { DeckStage } from '@/types';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
+import { PickerFocusRing, usePickerRowStyle } from '@/components/settings/pickerRow';
 
 interface Props {
   visible: boolean;
@@ -31,6 +32,7 @@ interface Props {
 export function DeckStageChoiceModal({ visible, kind, stages, activeStageId, onSelect, onClose }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const { selectedBg, labelStyle } = usePickerRowStyle();
   const bandAvoid = useBandAvoidingStyle();
   const keys = DECK_STAGE_KEYS[kind];
 
@@ -81,10 +83,10 @@ export function DeckStageChoiceModal({ visible, kind, stages, activeStageId, onS
                   key={id ?? '__none'}
                   onPress={() => { onSelect(id); onClose(); }}
                   onLayout={(e) => pickerOnRowLayout(i, e)}
-                  style={[rowStyle, pickerFocusedIndex === i && { backgroundColor: theme.colors.primaryLight }]}
+                  style={[rowStyle, selectedBg(id === activeStageId)]}
                 >
                   <Text
-                    style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}
+                    style={{ flex: 1, ...labelStyle(id === activeStageId), fontSize: theme.fontSize.md }}
                     numberOfLines={1}
                     maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
                   >
@@ -93,6 +95,7 @@ export function DeckStageChoiceModal({ visible, kind, stages, activeStageId, onS
                   {id === activeStageId && (
                     <Ionicons name="checkmark" size={theme.fontSize.lg} color={theme.colors.primary} />
                   )}
+                  <PickerFocusRing focused={pickerFocusedIndex === i} />
                 </Pressable>
               );
             })}

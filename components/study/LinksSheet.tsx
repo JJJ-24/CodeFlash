@@ -9,6 +9,7 @@ import { useKeyCommands } from '@/lib/useKeyCommands';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import type { LinkItem } from '@/lib/study/extractLinks';
 import { forgetAfterAlert, useOverlayFocus } from '@/lib/alertFocus';
+import { PickerFocusRing } from '@/components/settings/pickerRow';
 
 interface Props {
   visible: boolean;
@@ -98,7 +99,7 @@ export function LinksSheet({ visible, onClose, links }: Props) {
           onScrollToIndexFailed={() => {}}
           renderItem={({ item, index }) => (
             <Pressable
-              style={[styles.linkRow, { borderBottomColor: theme.colors.inputBorder }, focusedIndex === index && { backgroundColor: theme.colors.primaryLight }]}
+              style={[styles.linkRow, { borderBottomColor: theme.colors.inputBorder }]}
               onPress={() => { setFocusedIndex(index); forgetAfterAlert(); onClose(); Linking.openURL(item.url); }}
             >
               <View style={{ flex: 1 }}>
@@ -112,6 +113,7 @@ export function LinksSheet({ visible, onClose, links }: Props) {
                 )}
               </View>
               <Ionicons name="open-outline" size={18} color={theme.colors.primary} />
+              <PickerFocusRing focused={focusedIndex === index} />
             </Pressable>
           )}
         />

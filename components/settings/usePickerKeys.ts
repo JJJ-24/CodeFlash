@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
 import { constants as KeyCommand } from 'react-native-key-command';
 
+import { scrollTargetForRow } from '@/lib/pickerScroll';
 import { useKeyCommands } from '@/lib/useKeyCommands';
 
 /**
@@ -11,7 +12,7 @@ import { useKeyCommands } from '@/lib/useKeyCommands';
  *
  * - 開いたときのフォーカスは**いま選ばれている行**（どこから動かせばよいかが一目で分かる）。
  *   一覧を非同期に読む画面（言語・声）は、読み終えて行数が変わったときに選ばれている行へ置き直す。
- * - 行が画面外なら見える位置までスクロールする：各行（**ScrollView の中身の直接の子**）に
+ * - 前後の1行まで見える位置へスクロールする（`scrollTargetForRow`）：各行（**ScrollView の中身の直接の子**）に
  *   `onLayout={(e) => keys.onRowLayout(i, e)}` を当て、ScrollView に `scrollRef` と `scrollProps` を渡す。
  * - 矢印は iPad でも登録する（一覧に入力欄は無い）。ただしカードエディタ・学習セッションの上に出す一覧は
  *   `arrows: false`＝iPad で登録すると矢印のキャッシュが残り、編集中のカーソル移動を奪う（054 のアラートと同じ）。
@@ -45,12 +46,8 @@ export function usePickerKeys<T>({ visible, items, value, onPick, onClose, onPre
   const viewportHRef = useRef(0);
   const layouts = useRef(new Map<number, { y: number; h: number }>());
   const scrollIntoView = (i: number) => {
-    const l = layouts.current.get(i);
-    if (!l) return;
-    const top = scrollYRef.current;
-    const vh = viewportHRef.current;
-    if (l.y < top) scrollRef.current?.scrollTo({ y: l.y, animated: true });
-    else if (l.y + l.h > top + vh) scrollRef.current?.scrollTo({ y: l.y + l.h - vh, animated: true });
+    const y = scrollTargetForRow(layouts.current, i, scrollYRef.current, viewportHRef.current);
+    if (y !== null) scrollRef.current?.scrollTo({ y, animated: true });
   };
   const move = (dir: 1 | -1) => {
     if (count === 0) return;

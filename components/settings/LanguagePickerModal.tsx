@@ -2,14 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { constants as KeyCommand } from 'react-native-key-command';
 
 import { SUPPORTED_LANGUAGE_CODES, SUPPORTED_LANGUAGES, type SupportedLanguage } from '@/lib/i18n';
 import { languageNameFont } from '@/lib/languageNameFont';
 import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
-import { useKeyCommands } from '@/lib/useKeyCommands';
 import type { LanguagePreference } from '@/store/settings';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
+import { PickerFocusRing, usePickerRowStyle } from '@/components/settings/pickerRow';
+import { usePickerKeys } from '@/components/settings/usePickerKeys';
 
 interface Props {
   visible: boolean;
@@ -49,32 +49,13 @@ export function LanguagePickerModal({ visible, value, onSelect, onClose, resolve
     Animated.timing(fade, { toValue: 1, duration: 150, useNativeDriver: true }).start();
   }, [visible, fade]);
 
-  // 053：J/K（↑/↓）で行を移動・Return/Space で選んで閉じる（`DeckPickerModal` と同じ単一選択の流儀）。
+  // 053：J/K（↑/↓）で行を移動・Return/Space で選んで閉じる（読み上げの一覧と同じ `usePickerKeys`）。
   // 開いたときのフォーカスは**いま選ばれている行**（どこから動かせばよいかが一目で分かる）。
-  // 行は数行しか無いので自動スクロールは持たない。
   // 矢印は iPad でも登録する（入力欄が無い＝CLAUDE.md「編集が無い画面は両方で登録」）。
   const rows: LanguagePreference[] = ['system', ...SUPPORTED_LANGUAGE_CODES];
-  const [focusedIndex, setFocusedIndex] = useState(0);
-  // 開いたら今の言語へ。開いた瞬間の値だけを使う（062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形）
-  const [prevVisible, setPrevVisible] = useState(false);
-  if (visible !== prevVisible) {
-    setPrevVisible(visible);
-    if (visible) setFocusedIndex(Math.max(0, rows.indexOf(value)));
-  }
-  const move = (dir: 1 | -1) => setFocusedIndex((p) => (p + dir + rows.length) % rows.length);
+  const { focusedIndex, scrollRef, scrollProps, onRowLayout } = usePickerKeys({ visible, items: rows, value, onPick: onSelect, onClose });
   const pick = (v: LanguagePreference) => { onSelect(v); onClose(); };
-  const pickFocused = () => { const v = rows[focusedIndex]; if (v !== undefined) pick(v); };
-
-  // 表示中だけキーを担当する（親は suspendKeys で手放している）。
-  useKeyCommands([
-    { input: KeyCommand.keyInputEscape, handler: onClose },
-    { input: 'j', handler: () => move(1) },
-    { input: 'k', handler: () => move(-1) },
-    { input: KeyCommand.keyInputDownArrow, handler: () => move(1) },
-    { input: KeyCommand.keyInputUpArrow, handler: () => move(-1) },
-    { input: KeyCommand.keyInputEnter, handler: pickFocused },
-    { input: ' ', handler: pickFocused },
-  ], visible);
+  const { selectedBg, labelStyle } = usePickerRowStyle();
 
   const rowStyle = {
     flexDirection: 'row' as const,
@@ -108,13 +89,13 @@ export function LanguagePickerModal({ visible, value, onSelect, onClose, resolve
               {t('settings.language')}
             </Text>
           </View>
-          <ScrollView>
+          <ScrollView ref={scrollRef} {...scrollProps}>
             {/* 「システム」は独立した部品ではなく一覧の先頭行。
                 ⚠️ 実際に何語になるかを添える＝「システム」だけだと結果が分からない
                 （読み上げの「アプリ設定に従う」行と同じ理由）。 */}
-            <Pressable onPress={() => pick('system')} style={[rowStyle, focusedIndex === 0 && { backgroundColor: theme.colors.primaryLight }]}>
+            <Pressable onPress={() => pick('system')} style={[rowStyle, selectedBg(value === 'system')]} onLayout={(e) => onRowLayout(0, e)}>
               <Text
-                style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}
+                style={{ flex: 1, ...labelStyle(value === 'system'), fontSize: theme.fontSize.md }}
                 maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
               >
                 {t('settings.languageSystem')}
@@ -128,11 +109,12 @@ export function LanguagePickerModal({ visible, value, onSelect, onClose, resolve
               {value === 'system' && (
                 <Ionicons name="checkmark" size={theme.fontSize.lg} color={theme.colors.primary} />
               )}
+              <PickerFocusRing focused={focusedIndex === 0} />
             </Pressable>
             {SUPPORTED_LANGUAGE_CODES.map((code, i) => (
-              <Pressable key={code} onPress={() => pick(code)} style={[rowStyle, focusedIndex === i + 1 && { backgroundColor: theme.colors.primaryLight }]}>
+              <Pressable key={code} onPress={() => pick(code)} style={[rowStyle, selectedBg(value === code)]} onLayout={(e) => onRowLayout(i + 1, e)}>
                 <Text
-                  style={[{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }, languageNameFont(code)]}
+                  style={[{ flex: 1, ...labelStyle(value === code), fontSize: theme.fontSize.md }, languageNameFont(code)]}
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
                 >
                   {/* 言語名は自言語表記（日本語 / English / Español）＝UI 言語によらず同じ。 */}
@@ -141,6 +123,7 @@ export function LanguagePickerModal({ visible, value, onSelect, onClose, resolve
                 {value === code && (
                   <Ionicons name="checkmark" size={theme.fontSize.lg} color={theme.colors.primary} />
                 )}
+                <PickerFocusRing focused={focusedIndex === i + 1} />
               </Pressable>
             ))}
           </ScrollView>

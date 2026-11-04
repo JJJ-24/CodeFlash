@@ -17,6 +17,7 @@ import { useSettingsStore } from '@/store/settings';
 import { usePickerKeys } from './usePickerKeys';
 import { useReadyFade } from './useReadyFade';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
+import { PickerFocusRing, usePickerRowStyle } from '@/components/settings/pickerRow';
 
 interface Props {
   visible: boolean;
@@ -106,7 +107,7 @@ export function SpeechVoiceModal({ visible, language, value, peers, onSelect, on
     visible, items, value, onPick: onSelect, onClose,
     onPreview: (id) => preview(id === null ? undefined : voices.find((v) => v.identifier === id)),
   });
-  const focusBg = (i: number) => (keysFocusedIndex === i ? { backgroundColor: theme.colors.primaryLight } : null);
+  const { selectedBg, labelStyle } = usePickerRowStyle();
 
   const rowStyle = {
     flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10,
@@ -144,10 +145,10 @@ export function SpeechVoiceModal({ visible, language, value, peers, onSelect, on
           </View>
           <ScrollView ref={keysScrollRef} {...keysScrollProps}>
             {/* 「自動」＝端末の既定に任せる（選択の取り消し） */}
-            <Pressable onPress={() => { onSelect(null); onClose(); }} style={[rowStyle, focusBg(0)]} onLayout={(e) => keysOnRowLayout(0, e)}>
+            <Pressable onPress={() => { onSelect(null); onClose(); }} style={[rowStyle, selectedBg(value === null)]} onLayout={(e) => keysOnRowLayout(0, e)}>
               {previewButton()}
               <Text
-                style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}
+                style={{ flex: 1, ...labelStyle(value === null), fontSize: theme.fontSize.md }}
                 maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
               >
                 {t('settings.speechVoiceAuto')}
@@ -157,17 +158,18 @@ export function SpeechVoiceModal({ visible, language, value, peers, onSelect, on
                   <Ionicons name="checkmark" size={theme.fontSize.lg} color={theme.colors.primary} />
                 )}
               </View>
+              <PickerFocusRing focused={keysFocusedIndex === 0} />
             </Pressable>
             {voices.map((v, i) => (
               <Pressable
                 key={v.identifier}
                 onPress={() => { onSelect(v.identifier); onClose(); }}
-                style={[rowStyle, focusBg(i + 1)]}
+                style={[rowStyle, selectedBg(v.identifier === value)]}
                 onLayout={(e) => keysOnRowLayout(i + 1, e)}
               >
                 {previewButton(v)}
                 <Text
-                  style={{ flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md }}
+                  style={{ flex: 1, ...labelStyle(v.identifier === value), fontSize: theme.fontSize.md }}
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
                 >
                   {v.name}
@@ -187,6 +189,7 @@ export function SpeechVoiceModal({ visible, language, value, peers, onSelect, on
                     <Ionicons name="checkmark" size={theme.fontSize.lg} color={theme.colors.primary} />
                   )}
                 </View>
+                <PickerFocusRing focused={keysFocusedIndex === i + 1} />
               </Pressable>
             ))}
             {/* 一覧の末尾に「増やし方」を置く。**ヘッダーではなく末尾**なのは、

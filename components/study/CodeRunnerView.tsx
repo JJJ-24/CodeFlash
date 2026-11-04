@@ -51,7 +51,7 @@ interface Props {
   runTrigger?: number;
   editTrigger?: number;
   /** 編集を最後のカーソル位置のまま再開する（ショートカット一覧・アラートをキャンセルで閉じたとき。BlocksView が渡す）。
-   *  editTrigger は末尾へ置く・実行結果も消すので別にしてある（カード編集の CodeBlockItem の restoreTrigger と同じ） */
+   *  editTrigger は実行結果も消すので別にしてある（カード編集の CodeBlockItem の restoreTrigger と同じ） */
   restoreTrigger?: number;
   /** 058：実行結果の先頭の位置（ブロックの上端から見た y）。実行後のスクロールでエラーを先に見せるため */
   onOutputLayout?: (y: number) => void;
@@ -270,9 +270,12 @@ export function CodeRunnerView({
 
   // 062：下のトリガーの effect は「トリガーが変わったときだけ」動かす＝トリガー以外の値は useEffectEvent で今の値を読む
   const resetExecution = useEffectEvent(() => { reset(); });
+  // BlocksView の key は添字＝同じ部品が次のカードへ使い回される。前のカードのカーソル位置を持ち越さない
+  const resetCursor = useEffectEvent(() => { initCursorPosition((editedContent ?? block.content).length); });
   useEffect(() => {
     resetExecution();
     isEditingRef.current = false;
+    resetCursor();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
     setIsEditing(false);
   }, [block.content]);
@@ -281,22 +284,11 @@ export function CodeRunnerView({
     if (!block.executable) resetExecution();
   }, [block.executable]);
 
-  // 再開（restoreTrigger）のときは末尾へ置き直さない＝restoreSelection で渡した最後のカーソル位置のまま
-  const restoringRef = useRef(false);
-  const focusEditInput = useEffectEvent(() => {
-    // focus() によるプログラム的フォーカスでは onSelectionChange が発火しない（iOS の挙動）ため、
-    // カーソル位置をテキスト末尾で初期化する。これにより、ユーザーが手動でタップする前でも
-    // パレットからの挿入が正しい位置（末尾）に行われる。
-    const textLength = (editedContent ?? block.content).length;
-    const restoring = restoringRef.current;
-    restoringRef.current = false;
-    setTimeout(() => {
-      codeInputRef.current?.focus();
-      if (!restoring) initCursorPosition(textLength);
-    }, 50);
-  });
+  // 編集を始めたら入力欄へ。カーソルは入力欄を作る前に restoreSelection で渡した最後の位置（テキストブロックと同じ）
   useEffect(() => {
-    if (isEditing) focusEditInput();
+    if (!isEditing) return;
+    const timer = setTimeout(() => codeInputRef.current?.focus(), 50);
+    return () => clearTimeout(timer);
   }, [isEditing]);
 
   // 下で宣言する handleRun（最新版）を持つ ref。上の effect から handleRun を直接参照しない＝宣言より前の参照になり、
@@ -324,6 +316,7 @@ export function CodeRunnerView({
 
   const startEditFromTrigger = useEffectEvent(() => {
     if (editable && !isEditingRef.current) {
+      restoreSelection();
       isEditingRef.current = true;
       onEditRequest?.();
       setIsEditing(true);
@@ -339,8 +332,6 @@ export function CodeRunnerView({
     // 編集を続けたまま（ショートカット一覧）なら入力欄へ戻すだけ（カーソル位置は入力欄が覚えている）
     if (isEditingRef.current) { codeInputRef.current?.focus(); return; }
     if (editable) {
-      restoringRef.current = true;
-      // ⚠️ 入力欄を作る前に最後の選択を渡す（渡さないと末尾に作られてから移る）
       restoreSelection();
       isEditingRef.current = true;
       onEditRequest?.();
@@ -375,13 +366,14 @@ export function CodeRunnerView({
       handleEditEnd();
     } else {
       suppress?.(); // 編集開始タップがカードフリップに伝播しないよう抑制
+      restoreSelection();
       isEditingRef.current = true;
       onEditRequest?.();
       setIsEditing(true);
       clear();
       onEditFocus?.();
     }
-  }, [isEditing, handleEditEnd, clear, onEditFocus, onEditRequest, suppress, setIsEditing]);
+  }, [isEditing, handleEditEnd, clear, onEditFocus, onEditRequest, suppress, setIsEditing, restoreSelection]);
 
   // コード本体タップ - 編集画面と同じく、タップで入力モードへ入る。
   // 表示中（!isEditing）のみ呼ばれるが、念のためガードする。

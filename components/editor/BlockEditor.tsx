@@ -353,14 +353,14 @@ export function BlockEditor({
     {},
   );
   // 054：アラートをキャンセルしたとき、編集していたテキストブロックを**元のカーソル位置で**再開する
-  //（editTrigger は E/Return 用＝末尾へ置く。こちらは最後の選択をそのまま使う）。
+  //（editTrigger は Return 用。こちらはアラート・一覧を閉じた後の再開用＝どちらも最後のカーソル位置から）。
   const [restoreTriggerMap, setRestoreTriggerMap] = useState<Record<string, number>>(
     {},
   );
   // 054：アラート（削除・破棄の確認など）はキーを受け取るため、裏で編集中の入力欄のカーソルを外す。
   // ブロックの入力欄は編集をやめると消えるので、アラートが入力欄へ直接戻すことはできない＝
   // 「どのブロックを編集していたか」をここで覚えて再開する手段を渡す（キャンセルしたときだけ使われる）。
-  // テキスト・コードとも restoreTrigger＝最後のカーソル位置のまま再開する（editTrigger は末尾へ置く）。
+  // テキスト・コードとも restoreTrigger＝最後のカーソル位置のまま再開する。
   useEffect(() => registerAlertRestoreProvider(() => {
     const key = editingBlockKeyRef.current;
     if (!key) return null;
@@ -713,12 +713,15 @@ export function BlockEditor({
     if (idx === null || !blocks[idx]) return;
     const key = blocks[idx]._key;
     setEditTriggerMap((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));
-    // カーソル（末尾の行）が隠れるときだけ、見える位置までスクロールする。
+    // カーソルが隠れるときだけ、見える位置までスクロールする。
     // 058：以前は常に「ブロック末尾を画面最下部へ」送っていたため、画面の上の方にあるブロックでも Return で
     // 最下部まで動いた（iPad＋ハードキーボードではキーボードが出ないので特に目立つ）。コードブロックは本文の欄＋記号パレット
     // までを見せる（下の実行結果・プレビューまでは見せない＝カーソルと関係ない）。
     // 350ms はソフトキーボードが出て表示領域が縮んだ後の見直し（縮まなければ何もしない）。
+    // カーソルの行を測れていればそこを見せる（最後のカーソル位置から再開する＝ブロックの下端へ送ると途中のカーソルが上へ隠れる）。
     const scrollToCursor = () => {
+      const caret = lastCaretRangeRef.current;
+      if (caret?.key === key) { scrollRangeIntoView(caret.top, caret.bottom, 24); return; }
       const pos = blockPositions.current[key];
       if (!pos) return;
       const code = subLayoutsRef.current[`${key}:__code`];

@@ -107,6 +107,9 @@ interface Props {
   onCaretMove?: (top: number, bottom: number) => void;
 }
 
+type Sel = { start: number; end: number };
+type InitField = 'sqlInit' | 'htmlInit';
+
 export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart, onMoveUp, onMoveDown, collapsed, flashTrigger = 0, onFocusInput, autoFocus, isFocused, editTrigger, restoreTrigger, blurTrigger, onEditBlur, onRunButtonPress, runTrigger, onAutoFocused, deckSqlStages, deckHtmlStages, deckHtmlImages, focusedSub, onSubLayout, initEditTrigger, pyPagesExpanded = false, onPyPagesExpandedChange, pyPageOpenTrigger, langPickerTrigger, onOverlayChange, outputKeyTrigger, onCodeAreaLayout, onOutputLayout, onCaretMove }: Props) {
   const { t } = useTranslation();
   const [langModalVisible, setLangModalVisible] = useState(false);
@@ -137,7 +140,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   const [initHtmlFocused, setInitHtmlFocused] = useState(false);
   // 言語選択モーダルを開いたとき、選択中の言語までスクロールするための位置
   const selectedLangYRef = useRef(0);
-  const { insertPair, selection, handleSelectionChange, setSelectionToPos, restoreSelection } = useInsertPair(
+  const { insertPair, selection, handleSelectionChange, restoreSelection } = useInsertPair(
     block.content,
     (text) => onChange({ content: text }),
     codeInputRef,
@@ -145,10 +148,27 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
 
   // カーソル追従（`CaretProbe`）：本文と、土台・初期化SQLの欄（同時に入力するのは1つなので位置は共用）
   const [caretEnd, setCaretEnd] = useState(block.content.length);
-  // ⚠️ 土台・初期化SQLの欄は表示用の部品をタップして入力欄へ入れ替え、プログラムでフォーカスする＝iOS はカーソルを**末尾**に置くが
-  //   onSelectionChange は来ない。フォーカスを得たら末尾に合わせる（0 のままだと1行目として測り、最後の行の下を見せるぶんが足されず
+  // ⚠️ 土台・初期化SQLの欄は表示用の部品をタップして入力欄へ入れ替え、プログラムでフォーカスする＝onSelectionChange は来ない。
+  //   フォーカスを得たらカーソルの位置に合わせる（0 のままだと1行目として測り、最後の行の下を見せるぶんが足されず
   //   iOS の自動スクロールのぎりぎりで止まった＝1行上で止まって見えた）
   const [initCaretEnd, setInitCaretEnd] = useState(0);
+  // 土台・初期化SQLの欄の最後のカーソル位置（欄ごと・null＝まだ編集していない＝末尾）。本文の useInsertPair と同じく、
+  // ⚠️ 入力欄を作る前に選択を渡す＝渡さないと末尾に作られる
+  const initSelRef = useRef<Record<InitField, Sel | null>>({ sqlInit: null, htmlInit: null });
+  const [initSelection, setInitSelection] = useState<{ field: InitField; sel: Sel } | undefined>(undefined);
+  const initTextRef = useLatestRef<Record<InitField, string>>({ sqlInit: block.sqlInit ?? '', htmlInit: block.htmlInit ?? '' });
+  const resumeInitSelection = useCallback((field: InitField) => {
+    const max = initTextRef.current[field].length;
+    const last = initSelRef.current[field];
+    const sel = last ? { start: Math.min(last.start, max), end: Math.min(last.end, max) } : { start: max, end: max };
+    initSelRef.current[field] = sel;
+    setInitSelection({ field, sel });
+    setTimeout(() => setInitSelection(undefined), 200);
+  }, [initTextRef]);
+  const onInitSelectionChange = (field: InitField, sel: Sel) => {
+    initSelRef.current[field] = sel;
+    setInitCaretEnd(sel.end);
+  };
   const codeAreaRef = useRef({ y: 0, h: 0 });
   // 最後に測った本文のカーソルの行（本文の欄の上端から）。⚠️ 欄の位置・高さが変わったら測り直す＝編集に入った直後は
   //   表示用の部品の古い寸法で「最後の行」を判定することになり、カーソルの行がキーボードに半分隠れた（2026-10-30）
@@ -201,8 +221,6 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
     const r = pyPageRowsRef.current[i];
     if (r) onSubLayout?.(`pyPage:${i}`, pyPagesYRef.current + r.y, r.h);
   };
-
-  const contentRef = useLatestRef(block.content);
 
   // SQL 実行時にクエリ本体の前に流す初期化SQL（デッキ共通 → ブロック固有）。SQL 以外は undefined
   // 045: デッキ側は deckSqlStageId で選ばれた1つ（未指定＝先頭・削除済み参照は積まない）。
@@ -278,26 +296,27 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   const execActive = previewMode && !!htmlSource;
 
 
+  // タップ・Return・アラートをキャンセルした後の再開（054）は、どれも最後のカーソル位置のまま（テキストブロックと同じ）
   const enterEditMode = useCallback(() => {
+    setCaretEnd(restoreSelection().end);
     setFocused(true);
-    // テキストブロック・土台の欄と同じく末尾へ。（かつては最終行の先頭に置いていた＝入力欄が折り返さず横に伸びていた頃、
-    // 末尾だと iOS が右へスクロールして行の頭が隠れたため。今は幅が固定で折り返すので要らない）
-    setSelectionToPos(contentRef.current.length);
     setTimeout(() => codeInputRef.current?.focus(), 50);
-  }, [setSelectionToPos, contentRef]);
+  }, [restoreSelection]);
 
   const tapToEdit = useTapToEdit(enterEditMode);
 
   // 土台欄（初期化SQL / HTML 土台）も本文と同じく、フォーカス外はハイライト表示・タップで編集復帰にする。
   const enterInitSqlEdit = useCallback(() => {
+    resumeInitSelection('sqlInit');
     setInitSqlFocused(true);
     setTimeout(() => initSqlInputRef.current?.focus(), 50);
-  }, []);
+  }, [resumeInitSelection]);
   const initSqlTapToEdit = useTapToEdit(enterInitSqlEdit);
   const enterInitHtmlEdit = useCallback(() => {
+    resumeInitSelection('htmlInit');
     setInitHtmlFocused(true);
     setTimeout(() => initHtmlInputRef.current?.focus(), 50);
-  }, []);
+  }, [resumeInitSelection]);
   const initHtmlTapToEdit = useTapToEdit(enterInitHtmlEdit);
 
   // 058：Return＝欄を開いて（折りたたみなら展開して）入力を始める
@@ -331,17 +350,13 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
-    if ((editTrigger ?? 0) > 0) { setFocused(true); setTimeout(() => codeInputRef.current?.focus(), 50); }
-  }, [editTrigger]);
+    if ((editTrigger ?? 0) > 0) enterEditMode();
+  }, [editTrigger, enterEditMode]);
 
-  // 054：アラートのキャンセル後に、最後のカーソル位置のまま再開する（入力欄を作る前に選択を渡す）
   useEffect(() => {
-    if ((restoreTrigger ?? 0) > 0) {
-      restoreSelection();
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
-      setFocused(true); setTimeout(() => codeInputRef.current?.focus(), 50);
-    }
-  }, [restoreTrigger, restoreSelection]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
+    if ((restoreTrigger ?? 0) > 0) enterEditMode();
+  }, [restoreTrigger, enterEditMode]);
 
   useEffect(() => {
     if ((blurTrigger ?? 0) > 0) { codeInputRef.current?.blur(); initSqlInputRef.current?.blur(); initHtmlInputRef.current?.blur(); }
@@ -671,11 +686,12 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                     ) : null}
                     <TextInput
                       ref={initSqlInputRef}
-                      onSelectionChange={(e) => setInitCaretEnd(e.nativeEvent.selection.end)}
+                      selection={initSelection?.field === 'sqlInit' ? initSelection.sel : undefined}
+                      onSelectionChange={(e) => onInitSelectionChange('sqlInit', e.nativeEvent.selection)}
                       style={[styles.initSqlInput, { fontSize: theme.fontSize.sm, color: '#D4D4D4', backgroundColor: 'rgba(0,0,0,0.25)', borderColor: '#3A3A3A' }]}
                       value={block.sqlInit ?? ''}
                       onChangeText={(v) => onChange({ sqlInit: v })}
-                      onFocus={() => { setInitCaretEnd((block.sqlInit ?? '').length); setInitSqlFocused(true); onFocusInput?.('sqlInit'); }}
+                      onFocus={() => { setInitCaretEnd(initSelRef.current.sqlInit?.end ?? (block.sqlInit ?? '').length); setInitSqlFocused(true); onFocusInput?.('sqlInit'); }}
                       onBlur={() => { setInitSqlFocused(false); onEditBlur?.(); }}
                       multiline
                       scrollEnabled={false}
@@ -768,11 +784,12 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                     ) : null}
                     <TextInput
                       ref={initHtmlInputRef}
-                      onSelectionChange={(e) => setInitCaretEnd(e.nativeEvent.selection.end)}
+                      selection={initSelection?.field === 'htmlInit' ? initSelection.sel : undefined}
+                      onSelectionChange={(e) => onInitSelectionChange('htmlInit', e.nativeEvent.selection)}
                       style={[styles.initSqlInput, { fontSize: theme.fontSize.sm, color: '#D4D4D4', backgroundColor: 'rgba(0,0,0,0.25)', borderColor: '#3A3A3A' }]}
                       value={block.htmlInit ?? ''}
                       onChangeText={(v) => onChange({ htmlInit: v })}
-                      onFocus={() => { setInitCaretEnd((block.htmlInit ?? '').length); setInitHtmlFocused(true); onFocusInput?.('htmlInit'); }}
+                      onFocus={() => { setInitCaretEnd(initSelRef.current.htmlInit?.end ?? (block.htmlInit ?? '').length); setInitHtmlFocused(true); onFocusInput?.('htmlInit'); }}
                       onBlur={() => { setInitHtmlFocused(false); onEditBlur?.(); }}
                       multiline
                       scrollEnabled={false}

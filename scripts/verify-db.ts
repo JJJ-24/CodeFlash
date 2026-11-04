@@ -1137,6 +1137,21 @@ async function main() {
   ], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   require('node:fs').rmSync(samePath25, { force: true });
 
+  // === T26：リモートの版の名前（どの版をもとに作ったかの印）と、上書きの案内の判定 ===
+  const { buildRemoteDbName, parseRemoteDbName, overwritesLocalWork } = require('@/lib/sync/remoteDbName');
+  const named26 = { schemaVersion: 1, updatedAt: 200, deviceId: 'dev_a_b', baseUpdatedAt: 100 };
+  eq('印つきの名前が往復する', parseRemoteDbName(buildRemoteDbName(named26)), named26);
+  eq('印なしの名前（今までの版）も読める', parseRemoteDbName('codeflash.v1.200.dev_a_b.db'), { schemaVersion: 1, updatedAt: 200, deviceId: 'dev_a_b' });
+  eq('版でない名前は null', parseRemoteDbName('codeflash.db'), null);
+  const lost26 = (o: object) => overwritesLocalWork({
+    localChangedSinceDownload: true, localChangedSinceSync: false, remoteBaseUpdatedAt: 100, lastRemoteUpdatedAt: 100, ...o,
+  });
+  eq('交互に使っている（相手が自分の版をもとにした）＝出さない', lost26({}), false);
+  eq('相手が自分の版を見ていない（受信が止まっていた）＝出す', lost26({ remoteBaseUpdatedAt: 90 }), true);
+  eq('上げていない変更がある＝出す', lost26({ localChangedSinceSync: true }), true);
+  eq('印の無い版＝出す（余分に出す側）', lost26({ remoteBaseUpdatedAt: undefined }), true);
+  eq('この端末で何もしていない＝出さない', lost26({ localChangedSinceDownload: false, remoteBaseUpdatedAt: 90 }), false);
+
   report();
 }
 

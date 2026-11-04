@@ -11,6 +11,10 @@ import {
 } from '@oleg_svetlichnyi/expo-icloud-storage';
 import { requireNativeModule } from 'expo';
 
+import { buildRemoteDbName, parseRemoteDbName, REMOTE_DB_PREFIX, type RemoteDbMeta } from '@/lib/sync/remoteDbName';
+
+export type { RemoteDbMeta };
+
 // 「配置で完了とみなす」アップロード（setUbiquitous で iCloud コンテナに配置できたら完了。
 // 実バイト転送は OS が裏で完遂する）。これにより大量データのバックグラウンドアップロードが
 // iOS の実行時間制限内に収まる。ネイティブの uploadFileStagedAsync（patch で追加）を直接呼ぶ。
@@ -73,19 +77,6 @@ const REMOTE_DIR = 'Database';
 // アップロードしても iCloud 衝突コピー（`codeflash 2.db`）が生まれず、読む側は一覧から
 // 最新（updatedAt 最大）を選ぶだけで確実に収束する。メタ情報はファイル名に内包する
 // （別 meta.json を持たない → db と meta が別々に衝突解決されて中身が食い違う危険も消える）。
-const REMOTE_DB_PREFIX = 'codeflash.v';
-const REMOTE_DB_SUFFIX = '.db';
-/** `codeflash.v<schema>.<updatedAt>.<deviceId>.db` を組み立てる。deviceId はドット・空白を含まない前提。 */
-function buildRemoteDbName(meta: RemoteDbMeta): string {
-  return `${REMOTE_DB_PREFIX}${meta.schemaVersion}.${meta.updatedAt}.${meta.deviceId}${REMOTE_DB_SUFFIX}`;
-}
-/** リモート DB ファイル名を解析して meta を取り出す。形式不一致は null。 */
-function parseRemoteDbName(filename: string): RemoteDbMeta | null {
-  const m = /^codeflash\.v(\d+)\.(\d+)\.(.+)\.db$/.exec(filename);
-  if (!m) return null;
-  return { schemaVersion: Number(m[1]), updatedAt: Number(m[2]), deviceId: m[3] };
-}
-
 // 画像はファイル名が一意かつ内容不変（追加と削除のみ）なので、DB の Database/ とは別フォルダに
 // 追加のみ（add-only）で同期する。
 const REMOTE_IMAGES_DIR = 'Images';
@@ -109,12 +100,6 @@ const LOCAL_DB_PATH_PLAIN = LOCAL_DB_PATH.replace(/^file:\/\//, '');
 const LOCAL_SNAPSHOT_PATH = `${FileSystem.documentDirectory}SQLite/codeflash.sync-snapshot.db`;
 const LOCAL_SNAPSHOT_PATH_PLAIN = LOCAL_SNAPSHOT_PATH.replace(/^file:\/\//, '');
 const LOCAL_DOWNLOAD_DIR = `${FileSystem.documentDirectory}SQLite/icloud-download`;
-
-export interface RemoteDbMeta {
-  updatedAt: number;
-  deviceId: string;
-  schemaVersion: number;
-}
 
 export interface RemoteStatus {
   exists: boolean;

@@ -33,6 +33,7 @@ import {
   uploadImageFile,
   type RemoteDbMeta,
 } from "./icloud";
+import { overwritesLocalWork } from "@/lib/sync/remoteDbName";
 import { getNetworkSnapshot, isOnline } from "./network";
 
 // ダウンロード DB から入れ替えるテーブル（親→子の順。FK は未設定だが論理順を維持）
@@ -731,6 +732,8 @@ export async function syncNow(
         updatedAt: effectiveUpdatedAt,
         deviceId: sync.deviceId,
         schemaVersion: SYNC_SCHEMA_VERSION,
+        // どの版をもとに作ったかの印（取り込む側が、自分の作業が含まれているかを判定する）
+        ...(sync.lastRemoteUpdatedAt != null ? { baseUpdatedAt: sync.lastRemoteUpdatedAt } : {}),
       };
       // 強制アップロード（action==='upload'）は「ローカルを唯一の正とする」宣言なので、
       // 自分以外の全リモート版を一掃する（未来日付で勝ち続ける版があっても確実に解消できる）。
@@ -807,9 +810,9 @@ export async function syncNow(
         ? remoteMetaId(remote.meta)
         : `unknown:${remoteUpdatedAt}`;
       outcome = "downloaded";
-      // 自動同期で、前回ダウンロード以降にこの端末で編集・学習した状態（＝競合）のまま
-      // 「別端末の」新しいデータで上書きされたときだけ、置き換わったことと「データ復元」で
-      // 戻せることを案内する。手動の強制ダウンロード（action==='download'）はユーザー自身の
+      // 自動同期で、この端末の作業が別端末の版で失われたときだけ、置き換わったことと「データ復元」で
+      // 戻せることを案内する（判定は overwritesLocalWork）。交互に使っているだけなら、相手の版に自分の
+      // 作業が含まれているので出さない。手動の強制ダウンロード（action==='download'）はユーザー自身の
       // 意思なので出さない。復元素材は直前の backupLocalDbBeforeReplace で必ず作成済み。
       //
       // 取り込んだ版が「自端末（同じ deviceId）」製の場合は、自分のデータが iCloud を経由して
@@ -818,7 +821,14 @@ export async function syncNow(
       // 据え置き）が自分のデータをダウンロードした瞬間に誤って競合モーダルを出してしまう。
       const downloadedFromOtherDevice =
         remote.meta != null && remote.meta.deviceId !== sync.deviceId;
-      if (action === "auto" && localChangedSinceDownload && downloadedFromOtherDevice) {
+      const lostLocalWork = overwritesLocalWork({
+        localChangedSinceDownload,
+        localChangedSinceSync:
+          sync.lastSyncedVersion != null && localInfo.version > sync.lastSyncedVersion,
+        remoteBaseUpdatedAt: remote.meta?.baseUpdatedAt,
+        lastRemoteUpdatedAt: sync.lastRemoteUpdatedAt,
+      });
+      if (action === "auto" && lostLocalWork && downloadedFromOtherDevice) {
         useSyncStore.getState().showConflictModal();
       }
       // リモートを受け入れた基準点を更新（次回の競合判定の起点）。アップロードでは進めない。

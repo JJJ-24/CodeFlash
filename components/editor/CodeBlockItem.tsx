@@ -22,7 +22,6 @@ import { LegacyScrollView as GHScrollView } from 'react-native-gesture-handler';
 
 import { BlockItemHeader } from './BlockItemHeader';
 import { CaretProbe } from './CaretProbe';
-import { useLatestRef } from '@/hooks/useLatestRef';
 import { AppSwitch } from '@/components/AppSwitch';
 import { ExecutionOutput, type OutputKeyTrigger } from '@/components/code/ExecutionOutput';
 import { RUN_STOP_BG, RunButtonIcon } from '@/components/code/RunButtonIcon';
@@ -41,6 +40,7 @@ import { useInteractivePreview } from '@/lib/InteractivePreviewContext';
 import { useCodeExecution } from '@/hooks/useCodeExecution';
 import { useInsertPair } from '@/hooks/useInsertPair';
 import { useTapToEdit } from '@/hooks/useTapToEdit';
+import { normalizeCodeText } from '@/lib/editor/codeInput';
 import { useTheme, MAX_FONT_MULTIPLIER, CODE_STATE_HEADERS, COPY_DONE_COLOR, COPY_DONE_BG } from '@/lib/theme';
 import { useProStore } from '@/store/pro';
 import { useSettingsStore } from '@/store/settings';
@@ -107,9 +107,6 @@ interface Props {
   onCaretMove?: (top: number, bottom: number) => void;
 }
 
-type Sel = { start: number; end: number };
-type InitField = 'sqlInit' | 'htmlInit';
-
 export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart, onMoveUp, onMoveDown, collapsed, flashTrigger = 0, onFocusInput, autoFocus, isFocused, editTrigger, restoreTrigger, blurTrigger, onEditBlur, onRunButtonPress, runTrigger, onAutoFocused, deckSqlStages, deckHtmlStages, deckHtmlImages, focusedSub, onSubLayout, initEditTrigger, pyPagesExpanded = false, onPyPagesExpandedChange, pyPageOpenTrigger, langPickerTrigger, onOverlayChange, outputKeyTrigger, onCodeAreaLayout, onOutputLayout, onCaretMove }: Props) {
   const { t } = useTranslation();
   const [langModalVisible, setLangModalVisible] = useState(false);
@@ -149,26 +146,12 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   // カーソル追従（`CaretProbe`）：本文と、土台・初期化SQLの欄（同時に入力するのは1つなので位置は共用）
   const [caretEnd, setCaretEnd] = useState(block.content.length);
   // ⚠️ 土台・初期化SQLの欄は表示用の部品をタップして入力欄へ入れ替え、プログラムでフォーカスする＝onSelectionChange は来ない。
-  //   フォーカスを得たらカーソルの位置に合わせる（0 のままだと1行目として測り、最後の行の下を見せるぶんが足されず
+  //   編集を始めるときにカーソルの位置へ合わせる（0 のままだと1行目として測り、最後の行の下を見せるぶんが足されず
   //   iOS の自動スクロールのぎりぎりで止まった＝1行上で止まって見えた）
   const [initCaretEnd, setInitCaretEnd] = useState(0);
-  // 土台・初期化SQLの欄の最後のカーソル位置（欄ごと・null＝まだ編集していない＝末尾）。本文の useInsertPair と同じく、
-  // ⚠️ 入力欄を作る前に選択を渡す＝渡さないと末尾に作られる
-  const initSelRef = useRef<Record<InitField, Sel | null>>({ sqlInit: null, htmlInit: null });
-  const [initSelection, setInitSelection] = useState<{ field: InitField; sel: Sel } | undefined>(undefined);
-  const initTextRef = useLatestRef<Record<InitField, string>>({ sqlInit: block.sqlInit ?? '', htmlInit: block.htmlInit ?? '' });
-  const resumeInitSelection = useCallback((field: InitField) => {
-    const max = initTextRef.current[field].length;
-    const last = initSelRef.current[field];
-    const sel = last ? { start: Math.min(last.start, max), end: Math.min(last.end, max) } : { start: max, end: max };
-    initSelRef.current[field] = sel;
-    setInitSelection({ field, sel });
-    setTimeout(() => setInitSelection(undefined), 200);
-  }, [initTextRef]);
-  const onInitSelectionChange = (field: InitField, sel: Sel) => {
-    initSelRef.current[field] = sel;
-    setInitCaretEnd(sel.end);
-  };
+  // 土台・初期化SQLの欄も本文と同じ仕組み（最後のカーソル位置・記号パレット）。カーソルは欄ごとに覚える
+  const sqlPair = useInsertPair(block.sqlInit ?? '', (text) => onChange({ sqlInit: text }), initSqlInputRef);
+  const htmlPair = useInsertPair(block.htmlInit ?? '', (text) => onChange({ htmlInit: text }), initHtmlInputRef);
   const codeAreaRef = useRef({ y: 0, h: 0 });
   // 最後に測った本文のカーソルの行（本文の欄の上端から）。⚠️ 欄の位置・高さが変わったら測り直す＝編集に入った直後は
   //   表示用の部品の古い寸法で「最後の行」を判定することになり、カーソルの行がキーボードに半分隠れた（2026-10-30）
@@ -306,17 +289,19 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   const tapToEdit = useTapToEdit(enterEditMode);
 
   // 土台欄（初期化SQL / HTML 土台）も本文と同じく、フォーカス外はハイライト表示・タップで編集復帰にする。
+  const { restoreSelection: restoreSqlSelection } = sqlPair;
+  const { restoreSelection: restoreHtmlSelection } = htmlPair;
   const enterInitSqlEdit = useCallback(() => {
-    resumeInitSelection('sqlInit');
+    setInitCaretEnd(restoreSqlSelection().end);
     setInitSqlFocused(true);
     setTimeout(() => initSqlInputRef.current?.focus(), 50);
-  }, [resumeInitSelection]);
+  }, [restoreSqlSelection]);
   const initSqlTapToEdit = useTapToEdit(enterInitSqlEdit);
   const enterInitHtmlEdit = useCallback(() => {
-    resumeInitSelection('htmlInit');
+    setInitCaretEnd(restoreHtmlSelection().end);
     setInitHtmlFocused(true);
     setTimeout(() => initHtmlInputRef.current?.focus(), 50);
-  }, [resumeInitSelection]);
+  }, [restoreHtmlSelection]);
   const initHtmlTapToEdit = useTapToEdit(enterInitHtmlEdit);
 
   // 058：Return＝欄を開いて（折りたたみなら展開して）入力を始める
@@ -588,14 +573,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                   style={[styles.codeInput, { fontSize: theme.fontSize.md, width: width - 32 }]}
                   value={block.content}
                   selection={selection}
-                  onChangeText={(v) =>
-                    onChange({
-                      content: v
-                        .replace(/[\u201c\u201d]/g, '"')
-                        .replace(/[\u2018\u2019]/g, "'")
-                        .replace(/[\u2028\u2029]/g, '\n'),
-                    })
-                  }
+                  onChangeText={(v) => onChange({ content: normalizeCodeText(v) })}
                   onSelectionChange={handleCodeSelectionChange}
                   multiline
                   scrollEnabled={false}
@@ -674,6 +652,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
               )}
               {showInitSql && (
                 initSqlFocused ? (
+                  <>
                   <View onLayout={initInputLayout}>
                     {onCaretMove && initInputBox.w > 0 ? (
                       <CaretProbe
@@ -686,12 +665,12 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                     ) : null}
                     <TextInput
                       ref={initSqlInputRef}
-                      selection={initSelection?.field === 'sqlInit' ? initSelection.sel : undefined}
-                      onSelectionChange={(e) => onInitSelectionChange('sqlInit', e.nativeEvent.selection)}
+                      selection={sqlPair.selection}
+                      onSelectionChange={(e) => { sqlPair.handleSelectionChange(e); setInitCaretEnd(e.nativeEvent.selection.end); }}
                       style={[styles.initSqlInput, { fontSize: theme.fontSize.sm, color: '#D4D4D4', backgroundColor: 'rgba(0,0,0,0.25)', borderColor: '#3A3A3A' }]}
                       value={block.sqlInit ?? ''}
-                      onChangeText={(v) => onChange({ sqlInit: v })}
-                      onFocus={() => { setInitCaretEnd(initSelRef.current.sqlInit?.end ?? (block.sqlInit ?? '').length); setInitSqlFocused(true); onFocusInput?.('sqlInit'); }}
+                      onChangeText={(v) => onChange({ sqlInit: normalizeCodeText(v) })}
+                      onFocus={() => { setInitSqlFocused(true); onFocusInput?.('sqlInit'); }}
                       onBlur={() => { setInitSqlFocused(false); onEditBlur?.(); }}
                       multiline
                       scrollEnabled={false}
@@ -704,6 +683,8 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                       maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
                     />
                   </View>
+                  <SymbolPalette visible onInsertPair={sqlPair.insertPair} theme={theme} />
+                  </>
                 ) : (
                   // フォーカス外：本文と同じく折り返し・横スクロールなしのハイライト表示（タップで編集）。空欄はタップ可能なプレースホルダ。
                   <View {...initSqlTapToEdit} style={[styles.initSqlDisplay, { backgroundColor: 'rgba(0,0,0,0.25)', borderColor: '#3A3A3A' }]}>
@@ -772,6 +753,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
               )}
               {showInitHtml && (
                 initHtmlFocused ? (
+                  <>
                   <View onLayout={initInputLayout}>
                     {onCaretMove && initInputBox.w > 0 ? (
                       <CaretProbe
@@ -784,12 +766,12 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                     ) : null}
                     <TextInput
                       ref={initHtmlInputRef}
-                      selection={initSelection?.field === 'htmlInit' ? initSelection.sel : undefined}
-                      onSelectionChange={(e) => onInitSelectionChange('htmlInit', e.nativeEvent.selection)}
+                      selection={htmlPair.selection}
+                      onSelectionChange={(e) => { htmlPair.handleSelectionChange(e); setInitCaretEnd(e.nativeEvent.selection.end); }}
                       style={[styles.initSqlInput, { fontSize: theme.fontSize.sm, color: '#D4D4D4', backgroundColor: 'rgba(0,0,0,0.25)', borderColor: '#3A3A3A' }]}
                       value={block.htmlInit ?? ''}
-                      onChangeText={(v) => onChange({ htmlInit: v })}
-                      onFocus={() => { setInitCaretEnd(initSelRef.current.htmlInit?.end ?? (block.htmlInit ?? '').length); setInitHtmlFocused(true); onFocusInput?.('htmlInit'); }}
+                      onChangeText={(v) => onChange({ htmlInit: normalizeCodeText(v) })}
+                      onFocus={() => { setInitHtmlFocused(true); onFocusInput?.('htmlInit'); }}
                       onBlur={() => { setInitHtmlFocused(false); onEditBlur?.(); }}
                       multiline
                       scrollEnabled={false}
@@ -802,6 +784,8 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                       maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
                     />
                   </View>
+                  <SymbolPalette visible onInsertPair={htmlPair.insertPair} theme={theme} />
+                  </>
                 ) : (
                   // フォーカス外：本文と同じく折り返し・横スクロールなしのハイライト表示（タップで編集）。空欄はタップ可能なプレースホルダ。
                   <View {...initHtmlTapToEdit} style={[styles.initSqlDisplay, { backgroundColor: 'rgba(0,0,0,0.25)', borderColor: '#3A3A3A' }]}>
@@ -994,8 +978,8 @@ const CODE_INPUT_PADDING_V = 12;
 const INIT_INPUT_PADDING_V = 8;
 /** 058：コードの編集中、本文の欄の下に出る記号パレットのぶん（カーソルの行と一緒に見せる） */
 export const CODE_PALETTE_ALLOWANCE = 56;
-/** 土台・初期化SQLの最後の行を入力中に、欄の下に続けて見せるぶん（次の項目の見出しの頭が見える） */
-const INIT_BELOW_ALLOWANCE = 48;
+/** 土台・初期化SQLの最後の行を入力中に、欄の下に続けて見せるぶん（記号パレット＋次の項目の見出しの頭） */
+const INIT_BELOW_ALLOWANCE = 96;
 
 const styles = StyleSheet.create({
   container: {

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { constants as KeyCommand } from 'react-native-key-command';
 import { useTranslation } from 'react-i18next';
 import {
@@ -11,8 +11,12 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputInstance,
 } from 'react-native';
 
+import { SymbolPalette } from '@/components/code/SymbolPalette';
+import { useInsertPair } from '@/hooks/useInsertPair';
+import { normalizeCodeText } from '@/lib/editor/codeInput';
 import { useKeyCommands } from '@/lib/useKeyCommands';
 import { useSheetKeyboardLift } from '@/lib/useSheetKeyboardLift';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
@@ -57,6 +61,16 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
     setCopied(true);
     setTimeout(() => setCopied(false), 1000);
   }, [value]);
+  // 記号パレット（カード編集の土台の欄と同じ）。出すのは本文の欄にカーソルがあるときだけ＝名前の欄の入力中に押すと本文へ入ってしまう
+  const inputRef = useRef<TextInputInstance>(null);
+  const [inputFocused, setInputFocused] = useState(false);
+  const handleChangeText = useCallback((text: string) => onChangeText(normalizeCodeText(text)), [onChangeText]);
+  const { insertPair, selection, handleSelectionChange, initCursorPosition } = useInsertPair(value, handleChangeText, inputRef);
+  // このシートは土台を切り替えて使い回す＝開いたら末尾から（autoFocus のカーソルと同じ位置）
+  const resetCursor = useEffectEvent(() => { initCursorPosition(value.length); });
+  useEffect(() => {
+    if (visible) resetCursor();
+  }, [visible]);
   // 位置と高さは共通フックへ（`DeckStagesModal` と同じ規則。経緯・注意点はフック側のコメント参照）。
   const { sheetLift, sheetMaxHeight } = useSheetKeyboardLift();
 
@@ -134,8 +148,13 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
               style={[styles.input, { backgroundColor: theme.colors.background, borderColor: theme.colors.inputBorder, color: theme.colors.text, fontSize: theme.fontSize.md }]}
               placeholder={placeholder ?? t('deck.sqlInitPlaceholder')}
               placeholderTextColor={theme.colors.textTertiary}
+              ref={inputRef}
               value={value}
-              onChangeText={onChangeText}
+              selection={selection}
+              onChangeText={handleChangeText}
+              onSelectionChange={handleSelectionChange}
+              onFocus={() => setInputFocused(true)}
+              onBlur={() => setInputFocused(false)}
               multiline
               autoFocus
               autoCapitalize="none"
@@ -144,6 +163,7 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
               textAlignVertical="top"
               maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
             />
+            <SymbolPalette visible={inputFocused} onInsertPair={insertPair} theme={theme} onSurface />
         </View>
         {/* 持ち上げた分の隙間を**シートと同じ色で塗る**（marginBottom の代わり）。透明のままだと
             親のデッキ編集画面の保存/削除ボタンが暗幕越しに透けて「押せそう」に見えるため。

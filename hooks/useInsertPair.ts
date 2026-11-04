@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import type { TextInputInstance } from 'react-native';
 
 import { useLatestRef } from '@/hooks/useLatestRef';
+import { applySymbol } from '@/lib/editor/codeInput';
 
 /** コードブロックの記号ペア挿入ロジックを管理するフック */
 export function useInsertPair(
@@ -17,14 +18,11 @@ export function useInsertPair(
   const [selection, setSelection] = useState<{ start: number; end: number } | undefined>(undefined);
 
   const insertPair = useCallback((open: string, close: string) => {
-    const { start, end } = selectionRef.current;
-    const selected = content.slice(start, end);
-    const newContent = content.slice(0, start) + open + selected + close + content.slice(end);
-    const newCursor = start + open.length + selected.length;
-    selectionRef.current = { start: newCursor, end: newCursor };
+    const next = applySymbol(content, selectionRef.current, open, close);
+    selectionRef.current = next.selection;
     insertTimeRef.current = Date.now();
-    onContentChange(newContent);
-    setSelection({ start: newCursor, end: newCursor });
+    onContentChange(next.content);
+    setSelection(next.selection);
     requestAnimationFrame(() => {
       codeInputRef.current?.focus();
       setSelection(undefined);

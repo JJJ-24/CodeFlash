@@ -20,6 +20,7 @@ import { runOnJS } from "react-native-reanimated";
 import { ExecutionOutput, type OutputKeyTrigger } from "@/components/code/ExecutionOutput";
 import { InteractivePreviewModal } from "@/components/code/InteractivePreviewModal";
 import { RUN_STOP_BG, RunButtonIcon } from "@/components/code/RunButtonIcon";
+import { normalizeCodeText } from '@/lib/editor/codeInput';
 import { SymbolPalette } from "@/components/code/SymbolPalette";
 import { SyntaxHighlightedCode } from "@/components/study/SyntaxHighlightedCode";
 import { InfoModal } from "@/components/InfoModal";
@@ -602,7 +603,7 @@ export function CodeRunnerView({
             maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
             value={editedContent ?? block.content}
             selection={selection}
-            onChangeText={onContentChange}
+            onChangeText={(v) => onContentChange?.(normalizeCodeText(v))}
             onSelectionChange={handleSelectionChange}
             multiline
             autoCorrect={false}

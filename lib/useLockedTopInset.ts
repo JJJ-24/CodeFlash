@@ -71,8 +71,13 @@ function useWindowControls(): { top: number; windowed: boolean } {
   // Duo は上の safe area を使わず、ヘッダーの行を時刻・Wi-Fi と同じ高さに置く（`DUO_HEADER_TOP`）
   if (isDuo) return { top: DUO_HEADER_TOP, windowed: false };
   if (!(Platform as any).isPad) return { top: insets.top, windowed: false };
+  // ⚠️ 長い辺と短い辺で比べる＝幅・高さをそのまま比べない。`Dimensions.get('screen')` は回転に追従しないことがあり
+  // （iPad Pro 12.9 実測：縦向きでも全画面なのに補正が掛かった＝`insets.top` は縦横とも 32 なのに、縦向きだけヘッダーが 30pt 近く高かった）、
+  // 向きに関係なくウィンドウの大きさだけを見る
   const screen = Dimensions.get('screen');
-  const smallerThanScreen = frame.width < screen.width - 1 || frame.height < screen.height - 1;
+  const smallerThanScreen =
+    Math.max(frame.width, frame.height) < Math.max(screen.width, screen.height) - 1 ||
+    Math.min(frame.width, frame.height) < Math.min(screen.width, screen.height) - 1;
   const windowed = smallerThanScreen && parseInt(String(Platform.Version), 10) >= 26;
   const result = windowed ? insets.top + WINDOW_CONTROLS_EXTRA : insets.top;
   return { top: result, windowed };
@@ -112,6 +117,8 @@ const FRAME_CHANGE_FOLLOW_MS = 1000;
  * （実測：開いた縦＝82／開いた横・閉じた状態＝0）。保持したままだと、開いた縦で見た 82 を閉じた後も持ち続け、
  * ヘッダーが伸びたまま戻らなかった。
  *
+ * ただし上端 0（ステータスバーを隠している）には追従しない。
+ *
  * **例外2：iPad のウィンドウ表示では縮む**（`WINDOWED_SHRINK_DELAY_MS` 待ってから）。
  * ウィンドウを画面の最上部へ寄せるとステータスバーが出て上端が伸び、離すと消えて縮む。
  * 縮まないままだと、先に開いていた画面（ホーム）だけ高いまま残り、後から開いた画面
@@ -137,18 +144,21 @@ export function useLockedTopInset() {
     const timer = setTimeout(() => setFollowing(false), FRAME_CHANGE_FOLLOW_MS);
     return () => clearTimeout(timer);
   }, [following, width, height]);
+  // ⚠️ 上端 0 には追従しない＝0 は「ステータスバーを隠している」（学習画面）だけで、画面の大きさとは関係ない。追従すると、
+  // 学習画面で iPad を回したときにヘッダーが 0 まで縮む（開発ビルドはステータスバーが消えないので再現しない＝TestFlight だけで起きた）
+  const followRaw = following && rawTop > 0;
   // 伸びたらすぐ・追従中なら縮むのもすぐ、このレンダーで合わせる（062 Phase 4：effect で直すと描き直し1回ぶん遅れるうえ、
   // lint の set-state-in-effect になる）
-  if (rawTop > top || (rawTop < top && following)) setTop(rawTop);
+  if (rawTop > top || (rawTop < top && followRaw)) setTop(rawTop);
   useEffect(() => {
     // ウィンドウ表示では待ってから縮む（WKWebView の後始末の一瞬の落ち込みでは縮めない）
-    if (rawTop < top && !following && windowed) {
+    if (rawTop < top && !followRaw && windowed) {
       const timer = setTimeout(() => setTop(rawTop), WINDOWED_SHRINK_DELAY_MS);
       return () => clearTimeout(timer);
     }
-  }, [rawTop, top, windowed, following]);
+  }, [rawTop, top, windowed, followRaw]);
   // 追従が終わる時点では上（レンダー中）で top が rawTop にそろっているので、切り替わりで値は跳ねない
-  return following ? rawTop : top;
+  return followRaw ? rawTop : top;
 }
 
 /**

@@ -27,10 +27,9 @@ import { useSettingsStore } from '@/store/settings';
 // Space は 058 からコードブロックの実行トグル・土台のスイッチにも使うので、新規作成でも残す。
 // プレビューの Delete（カード削除）も新規作成では onDeleteCard が無く効かないので除外する。
 const NEW_CARD_EXCLUDED = new Set(['shortcut.duplicateCard', 'shortcut.archiveToggle', 'shortcut.deleteCard']);
-// 新規作成では E は編集のみ（アーカイブ不可）・フォーカスなしの Delete も何もしない（カード削除は編集時のみ）。
+// 新規作成ではアーカイブが無い・フォーカスなしの Delete も何もしない（カード削除は編集時のみ）。
 // 「フォーカスなし：…」の2行目を持つ文言を、フォーカス時の動作だけの文言へ差し替える。
 const NEW_CARD_REMAP: Record<string, string> = {
-  'shortcut.editArchiveCombo': 'shortcut.editFocusedItem',
   'shortcut.delete': 'shortcut.deleteFocused',
 };
 const filterForNew = (sections: ShortcutSectionDef[]): ShortcutSectionDef[] =>

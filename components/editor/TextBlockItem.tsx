@@ -130,10 +130,17 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
   const deactivateApply = useEffectEvent(() => { onDeactivateApply?.(stableApply); });
   useEffect(() => () => deactivateApply(), []);
 
-  const enterEditMode = useCallback(() => {
+  // 最後のカーソル位置のまま編集を始める。⚠️ **入力欄を作る前に** pendingSelection を最後の選択にしておく（054）
+  //（入れないと末尾に作られてから onFocus で最後の選択へ移る＝カーソルが一瞬末尾に出るちらつき）
+  const resumeEditRef = useLatestRef(() => {
+    const max = block.content.length;
+    const sel = { start: Math.min(selectionRef.current.start, max), end: Math.min(selectionRef.current.end, max) };
+    selectionRef.current = sel;
+    setPendingSelection(sel);
     setFocused(true);
     setTimeout(() => inputRef.current?.focus(), 50);
-  }, []);
+  });
+  const enterEditMode = useCallback(() => resumeEditRef.current(), [resumeEditRef]);
 
   const tapToEdit = useTapToEdit(enterEditMode);
 
@@ -152,36 +159,27 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
     }
   }, [flashTrigger, flashAnim]);
 
-  // 末尾にカーソルを置いて編集を始める（onFocus がこの値を復元する）
-  const editAtEnd = useEffectEvent(() => {
+  // 作られたときの1回だけ。末尾にカーソルを置く（onFocus がこの値を復元する）
+  const focusOnMount = useEffectEvent(() => {
+    if (!autoFocus) return;
     const len = block.content.length;
     selectionRef.current = { start: len, end: len };
     setFocused(true);
     setTimeout(() => inputRef.current?.focus(), 50);
-  });
-  // 作られたときの1回だけ。今の autoFocus を読むので useEffectEvent に入れる
-  const focusOnMount = useEffectEvent(() => {
-    if (autoFocus) { editAtEnd(); onAutoFocused?.(); }
+    onAutoFocused?.();
   });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
     focusOnMount();
   }, []);
 
-  // E/Return での編集開始も末尾にカーソル（従来挙動を維持）
+  // Return での編集開始・アラートをキャンセルした後の再開（054）は、どちらも最後のカーソル位置のまま
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
-    if ((editTrigger ?? 0) > 0) editAtEnd();
-  }, [editTrigger]);
-
-  // 054：最後の選択（selectionRef）のまま再開する。⚠️ **入力欄を作る前に** pendingSelection を最後の選択にしておく
-  //（入れないと、前回の編集開始時の選択で作られてから onFocus で最後の選択へ移る＝カーソルが一瞬末尾に出るちらつき）。
+    if ((editTrigger ?? 0) > 0) resumeEditRef.current();
+  }, [editTrigger, resumeEditRef]);
   useEffect(() => {
-    if ((restoreTrigger ?? 0) > 0) {
-      setPendingSelection({ ...selectionRef.current });
-      setFocused(true); setTimeout(() => inputRef.current?.focus(), 50);
-    }
-  }, [restoreTrigger]);
+    if ((restoreTrigger ?? 0) > 0) resumeEditRef.current();
+  }, [restoreTrigger, resumeEditRef]);
 
   useEffect(() => {
     if ((blurTrigger ?? 0) > 0) { inputRef.current?.blur(); }
@@ -421,7 +419,7 @@ export function TextBlockItem({ block, isPreview, onChange, onDelete, autoFocus,
                   // プログラム的フォーカスでは iOS が末尾/前回選択のどちらを表示するか不定で
                   // onSelectionChange も発火しないことがあるため、ここで確定させる（これをしないと
                   // 「画面は選択あり／ref は末尾」の食い違いでツールバーが末尾に作用してしまう）。
-                  // tap 再フォーカス＝前回選択が戻り即装飾でき、E/自動フォーカスは上の effect が末尾を入れる。
+                  // タップ・Return＝前回選択が戻り即装飾でき、自動フォーカスは上の effect が末尾を入れる。
                   setPendingSelection({ ...selectionRef.current });
                 }}
                 // ショートカット一覧を開くためにカーソルを外しただけ＝編集を続ける（閉じたら restoreTrigger で戻る）

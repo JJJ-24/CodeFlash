@@ -60,7 +60,7 @@ import {
   DONUT_SIZE,
   donutArcPath,
 } from "@/lib/donut";
-import { FlipSuppressContext } from "@/lib/FlipSuppressContext";
+import { FlipSuppressContext, type PyPagesNav } from "@/lib/FlipSuppressContext";
 import { InteractivePreviewContext } from "@/lib/InteractivePreviewContext";
 import { getReviewByCardId, getTodayReviewedCount } from "@/lib/database/reviews";
 import { shouldFireStudyGoal } from "@/lib/studyGoal";
@@ -130,7 +130,7 @@ const SESSION_SHORTCUT_SECTIONS = [
   { titleKey: "shortcut.catFocus", items: [
     { key: "J / K", descKey: "shortcut.focusNextPrev" },
     { key: "R", descKey: "shortcut.runFocused" },
-    { key: "E", descKey: "shortcut.editFocusedItem" },
+    { key: "Return", descKey: "shortcut.editFocused" },
     // 058：選択中のコードブロックのプレビュー枠（カード編集と同じキー）
     { key: "V", descKey: "shortcut.previewSourceToggle", pro: true },
     { key: "⇧F", descKey: "shortcut.previewExpand", pro: true },
@@ -259,7 +259,7 @@ export default function StudySessionScreen() {
     speechAuto,
   } = useSettingsStore();
   const { isPro } = useProStore();
-  const { width: screenWidth } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   // iPad: ステータスバーを隠す際にヘッダー高さが変わらないよう、縮まない top inset を使う
   // （useLockedTopInset は「観測した最大値」を保持するのでフルスクリーンで insets.top=0 でも縮まない）
   const insets = useSafeAreaInsets();
@@ -490,6 +490,21 @@ export default function StudySessionScreen() {
   const backScrollRef = useRef<ScrollViewInstance>(null);
   const frontScrollYRef = useRef(0);
   const backScrollYRef = useRef(0);
+  // 選択中の Python ブロックの「デッキのページ」への窓口と、その行を見える位置へ送る処理（J/K の止まり先）
+  const pyNavRef = useRef<PyPagesNav | null>(null);
+  const revealAreaRef = useLatestRef({
+    back: isFlipped,
+    top: headerHeights.total + 56,
+    bottom: screenHeight - bottomBarHeight - insets.bottom - 16,
+  });
+  const revealRect = useCallback((y: number, h: number) => {
+    const { back, top, bottom } = revealAreaRef.current;
+    const ref = back ? backScrollRef : frontScrollRef;
+    const scrollY = back ? backScrollYRef.current : frontScrollYRef.current;
+    if (y < top) ref.current?.scrollTo({ y: Math.max(0, scrollY - (top - y)), animated: true });
+    else if (y + h > bottom) ref.current?.scrollTo({ y: scrollY + Math.min(y - top, y + h - bottom), animated: true });
+  }, [revealAreaRef]);
+  const flipSuppressCtx = useMemo(() => ({ suppress, suppressedRef, pyNavRef, revealRect }), [suppress, revealRect]);
   const memoSectionYRef = useRef(0);
   const memoContentOffsetRef = useRef(0);
   const memoScrollBaseYRef = useRef(0);
@@ -1001,6 +1016,8 @@ export default function StudySessionScreen() {
       cbs.setEditTrigger(0);
       setIsFlipped((v) => !v);
     } else if (key === "j" || key === "J" || key === "k" || key === "K") {
+      // 選択中の Python ブロックの「デッキのページ」が先（カード編集の止まり先と同じ）
+      if (pyNavRef.current?.move(key === "j" || key === "J" ? 1 : -1)) return;
       cbs.cycleCodeBlock(
         key === "j" || key === "J",
         currentCard,
@@ -1015,6 +1032,7 @@ export default function StudySessionScreen() {
     } else if (key === "v" || key === "sF" || key === "sR") {
       // 058：選択中のコードブロックのプレビュー枠。V＝プレビュー/ソース・⇧F＝⛶ 全画面・⇧R＝⟲ 実行前に戻す
       //（カード編集と同じキー。Space は表裏反転なので使えない）。ボタンが出ていないときは何もしない（ExecutionOutput）
+      if (key === "v" && pyNavRef.current?.view()) return;
       if (cbs.selectedCodeBlockIdx !== null) {
         const action = key === "v" ? "toggleSource" : key === "sF" ? "expand" : "reset";
         cbs.setOutputTrigger((prev) => ({ action, n: (prev?.n ?? 0) + 1 }));
@@ -1032,8 +1050,6 @@ export default function StudySessionScreen() {
       cbs.setEditTrigger(0);
       cbs.setRunTrigger(0);
       cbs.setRunKeepEditTrigger(0);
-    } else if (key.toLowerCase() === "e") {
-      if (cbs.selectedCodeBlockIdx !== null) cbs.setEditTrigger((v) => v + 1);
     } else if (key.toLowerCase() === "u") {
       const ref = isFlipped ? backScrollRef : frontScrollRef;
       const y = isFlipped ? backScrollYRef.current : frontScrollYRef.current;
@@ -1136,7 +1152,6 @@ export default function StudySessionScreen() {
     { input: ",", handler: () => handleKeyPress(",") },
     { input: "m", handler: () => handleKeyPress("m") },
     { input: "f", handler: () => handleKeyPress("f") },
-    { input: "e", handler: () => handleKeyPress("e") },
     { input: "u", handler: () => handleKeyPress("u") },
     { input: "d", handler: () => handleKeyPress("d") },
     // フルキーボードの PageUp/PageDown も画面スクロールに割り当て（U/D と同じ）。
@@ -1167,6 +1182,7 @@ export default function StudySessionScreen() {
         if (completed) { safeBack(); return; }
         if (!currentCard) return;
         if (onBreak) return;
+        if (pyNavRef.current?.enter()) return;
         if (cbs.selectedCodeBlockIdx !== null) cbs.setEditTrigger((v) => v + 1);
       },
     },
@@ -2089,7 +2105,7 @@ export default function StudySessionScreen() {
           {/* コンテンツエリア */}
           <GestureDetector gesture={swipe.panGesture}>
             <Animated.View style={[{ flex: 1 }, swipe.cardAnimStyle]}>
-              <InteractivePreviewContext.Provider value={interactivePreviewCtx}><FlipSuppressContext.Provider value={{ suppress, suppressedRef }}>
+              <InteractivePreviewContext.Provider value={interactivePreviewCtx}><FlipSuppressContext.Provider value={flipSuppressCtx}>
                 <FlipCard
                   ref={flipCardRef}
                   isFlipped={isFlipped}
@@ -2478,7 +2494,7 @@ export default function StudySessionScreen() {
         {/* カード */}
         <GestureDetector gesture={swipe.panGesture}>
           <Animated.View style={[styles.cardArea, swipe.cardAnimStyle]}>
-            <InteractivePreviewContext.Provider value={interactivePreviewCtx}><FlipSuppressContext.Provider value={{ suppress, suppressedRef }}>
+            <InteractivePreviewContext.Provider value={interactivePreviewCtx}><FlipSuppressContext.Provider value={flipSuppressCtx}>
               <FlipCard
                 ref={flipCardRef}
                 isFlipped={isFlipped}

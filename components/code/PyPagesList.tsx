@@ -20,11 +20,13 @@ interface Props {
   onInteract?: () => void;
   /** ページを見る画面の開閉（学習画面・カード編集が背後のキーを止めるため＝041 と同じ `InteractivePreviewContext`） */
   onViewerOpenChange?: (open: boolean) => void;
-  /** カード編集：J/K で止まっている URL の番号（青枠を重ねる）。学習画面は渡さない */
+  /** J/K で止まっている URL の番号（青枠を重ねる） */
   focusedIndex?: number | null;
+  /** 学習画面：J/K で見出しに止まっている（カード編集は `CodeBlockItem` が枠を描く） */
+  headerFocused?: boolean;
   /** カード編集：各 URL の行の位置（この部品の上端から見た y・高さ）。画面外ならスクロールするため */
   onRowLayout?: (index: number, y: number, h: number) => void;
-  /** カード編集：Return／V でページを見る画面を開く（`n` が変わるたびに1回） */
+  /** Return／V でページを見る画面を開く（`n` が変わるたびに1回） */
   openTrigger?: { index: number; n: number };
 }
 
@@ -38,7 +40,7 @@ interface Props {
  * - コピーは別のボタン（コードに書く URL を写すため。行のタップより優先される）。
  * - 既定は閉じる。外枠（上の区切り線）はこの部品が持つ。
  */
-export function PyPagesList({ pages, expanded, onToggleExpanded, deckImages, onInteract, onViewerOpenChange, focusedIndex, onRowLayout, openTrigger }: Props) {
+export function PyPagesList({ pages, expanded, onToggleExpanded, deckImages, onInteract, onViewerOpenChange, focusedIndex, headerFocused, onRowLayout, openTrigger }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [showInfo, setShowInfo] = useState(false);
@@ -81,6 +83,7 @@ export function PyPagesList({ pages, expanded, onToggleExpanded, deckImages, onI
     // 見出しのタップで一覧が開いた直後にカードが裏返っていた。ExecutionOutput のプレビュー枠と同じ onTouchStart）
     <View style={[styles.section, { borderTopColor: theme.colors.border }]} onTouchStart={onInteract}>
       <Pressable style={styles.header} onPress={() => { onInteract?.(); onToggleExpanded(); }} hitSlop={6}>
+        {headerFocused && <View pointerEvents="none" style={[styles.focusRing, { borderColor: theme.colors.primary }]} />}
         <Ionicons name={expanded ? 'chevron-down' : 'chevron-forward'} size={theme.fontSize.sm} color="#C9C9C9" />
         <Text style={{ color: '#C9C9C9', fontSize: theme.fontSize.sm, fontWeight: '600', flexShrink: 1 }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
           {t('editor.pyPagesLabel', { n: pages.length })}

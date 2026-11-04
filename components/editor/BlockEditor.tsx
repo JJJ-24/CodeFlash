@@ -501,16 +501,17 @@ export function BlockEditor({
     ...(onArchivedChange ? (["archive"] as const) : []),
   ];
 
-  // 058：ブロックの中の止まり先（編集モードのコードブロックだけ・表示されているものだけ）
-  const subStopsOf = (block: EditBlock | undefined): CodeSubStop[] =>
-    block?.type === "code" && editorModeRef.current === "edit"
-      ? codeBlockSubStops(block as CodeBlock, {
-          isPro,
-          htmlStages: deckHtmlStages ?? [],
-          sqlStages: deckSqlStages ?? [],
-          pyPagesExpanded: !!pyPagesOpenRef.current[block._key],
-        })
-      : [];
+  // 058：ブロックの中の止まり先（コードブロックだけ・表示されているものだけ）。プレビューは学習者に見えるもの＝「デッキのページ」だけ
+  const subStopsOf = (block: EditBlock | undefined): CodeSubStop[] => {
+    if (block?.type !== "code" || editorModeRef.current === "sort") return [];
+    const stops = codeBlockSubStops(block as CodeBlock, {
+      isPro,
+      htmlStages: deckHtmlStages ?? [],
+      sqlStages: deckSqlStages ?? [],
+      pyPagesExpanded: !!pyPagesOpenRef.current[block._key],
+    });
+    return editorModeRef.current === "preview" ? stops.filter((s) => s === "pyPages" || pyPageIndexOf(s) !== null) : stops;
+  };
 
   // 058：止まり先へフォーカスが来たら画面の真ん中へ送る（末尾の項目と同じ）
   const scrollSubStopToCenter = useEffectEvent(() => {
@@ -539,6 +540,11 @@ export function BlockEditor({
     setPrevEditorMode(editorMode);
     if (editorMode !== "edit") setFooterFocus(null);
     if (editorMode !== "sort") setSelectedBlockKey(null);
+    // プレビューで J/K が止まるのはコードブロックと「デッキのページ」だけ（学習画面と同じ）＝それ以外の青枠は残さない
+    if (editorMode === "preview") {
+      setFocusedSub(null);
+      if (focusedBlockIndex !== null && currentBlocks[focusedBlockIndex]?.type !== "code") setFocusedBlockIndexState(null);
+    }
   }
   const [prevShortcutsEnabled, setPrevShortcutsEnabled] = useState(keyboardShortcutsEnabled);
   if (keyboardShortcutsEnabled !== prevShortcutsEnabled) {
@@ -692,7 +698,7 @@ export function BlockEditor({
     // 034: 再フォーカス不要（住み分けは責任者チェーンで自動成立）。
   }
 
-  // E（フォーカスなし）/ ⇧E からのアーカイブ切替。結果を中央ピルで数秒通知する。
+  // E / ⇧E のアーカイブ切替。結果を中央ピルで数秒通知する。
   // トグルが見える編集モードだけ（並べ替え・プレビューではトグルを隠すのでキーも効かせない）。
   function toggleArchiveWithPill() {
     if (isPreviewRef.current || isSortModeRef.current || !onArchivedChange) return;
@@ -832,9 +838,20 @@ export function BlockEditor({
       onDeleteCard?.();
       return;
     }
-    // プレビューモードでは タブ操作（,/. と 1/2/3）・スクロール（U/D）・M/S/X・Delete(カード削除) のみ許可。
-    // J / K / R / T / E / A は無効化。
-    if (isPreviewRef.current && !["m", "m_rev", ",", ".", "s", "x", "u", "d", "1", "2", "3"].includes(k)) {
+    // プレビュー＝学習画面と同じ操作：J/K はコードブロックと「デッキのページ」の URL を順に回る（ヌルサイクル）。
+    // ⇧J/⇧K はブロック本体だけ。編集用のキー（T / A / G など）は効かせない。
+    if (isPreviewRef.current && (k === "j" || k === "k" || k === "jb" || k === "kb")) {
+      const stops = blocks.flatMap((b, i) => (b.type === "code"
+        ? [{ i, sub: null as CodeSubStop | null }, ...(k === "jb" || k === "kb" ? [] : subStopsOf(b).map((s) => ({ i, sub: s as CodeSubStop | null })))]
+        : []));
+      const here = stops.findIndex((st) => st.i === idx && st.sub === focusedSubRef.current);
+      const dir = k === "j" || k === "jb" ? 1 : -1;
+      const next = here === -1 ? (dir > 0 ? stops[0] : stops[stops.length - 1]) : stops[here + dir];
+      if (next) setFocusedBlockIndex(next.i, next.sub);
+      else setFocusedBlockIndex(null);
+      return;
+    }
+    if (isPreviewRef.current && !["m", "m_rev", ",", ".", "s", "x", "u", "d", "1", "2", "3", "r", "v", "sf", "sr"].includes(k)) {
       return;
     }
 
@@ -876,7 +893,8 @@ export function BlockEditor({
       const byBlock = k === "kb";
       if (ff) {
         const i = footerStops.indexOf(ff);
-        if (i > 0 && !byBlock) focusFooter(footerStops[i - 1]);
+        // ⇧K も末尾の項目は1つずつ戻す（⇧J と同じ。⇧J/⇧K が飛ばすのはブロックの中の土台・初期化だけ）
+        if (i > 0) focusFooter(footerStops[i - 1]);
         else if (blocks.length > 0) {
           setFooterFocus(null);
           if (byBlock) setFocusedBlockIndex(blocks.length - 1);
@@ -956,8 +974,6 @@ export function BlockEditor({
       onCancel?.();
     } else if (k === "s") {
       handleSave();
-    } else if (k === "e") {
-      startEditFocusedBlock();
     } else if (k === "t") {
       // 056：タグ欄へフォーカス（画面外ならスクロール）。Return で選択シートを開く。タグが無ければ従来どおり末尾へ。
       if (footerStops.includes("tags")) focusFooter("tags");
@@ -1355,9 +1371,9 @@ export function BlockEditor({
     { input: "f", modifierFlags: KeyCommand.keyModifierShift, handler: () => handleKeyPress("sF") },
     { input: "r", modifierFlags: KeyCommand.keyModifierShift, handler: () => handleKeyPress("sR") },
     // 058：⌘R＝入力中でも実行（カーソルは残す＝書いては試す）。⌘ 付きは入力欄に取られずアプリに届く。
-    //   編集中のブロックがあればそれを、無ければフォーカス中のブロックを実行（R と同じ）。並べ替え・プレビューでは効かせない。
+    //   編集中のブロックがあればそれを、無ければフォーカス中のブロックを実行（R と同じ）。並べ替えでは効かせない。
     { input: "r", modifierFlags: KeyCommand.keyModifierCommand, handler: () => {
-      if (!keyboardShortcutsEnabled || isSortModeRef.current || isPreviewRef.current) return;
+      if (!keyboardShortcutsEnabled || isSortModeRef.current) return;
       const blocks = currentBlocksRef.current;
       const idx = focusedBlockIndexRef.current;
       const key = editingBlockKeyRef.current ?? (idx !== null ? blocks[idx]?._key : null);
@@ -1385,21 +1401,9 @@ export function BlockEditor({
     { input: "w", modifierFlags: KeyCommand.keyModifierCommand, handler: () => handleKeyPress("x") },
     // ?（Shift+/）= ショートカット一覧を開く（閉じる/トグルは ShortcutsModal 側が担当）
     { input: "/", modifierFlags: KeyCommand.keyModifierShift, handler: () => { if (keyboardShortcutsEnabled) onShowShortcuts?.(); } },
-    // E = フォーカスあり→そのブロックを編集 / フォーカスなし→アーカイブ切替。
-    //   Delete キーと同じ「フォーカスあり＝ブロック単位／なし＝カード単位」の流儀に合わせる。
-    //   アーカイブはトグルが見える編集モードのみ有効（並べ替え・プレビューは非表示）＆
-    //   新規作成では onArchivedChange 未提供＝無効。
-    { input: "e", handler: () => {
-      if (!keyboardShortcutsEnabled) return;
-      if (focusedBlockIndexRef.current === null) {
-        toggleArchiveWithPill();
-        return;
-      }
-      handleKeyPress("e");
-    } },
-    // ⇧E = アーカイブ切替（フォーカスの有無に関わらず常時）。フォーカス中でもブロック編集に
-    //   邪魔されずアーカイブしたいとき用。ガードは E のアーカイブ分岐と同じ。
-    { input: "e", modifierFlags: KeyCommand.keyModifierShift, handler: () => {
+    // E / ⇧E = アーカイブ切替（全画面で同じ。フォーカスの有無で意味を変えない＝ブロックの編集は Return）。
+    //   トグルが見える編集モードのみ有効（並べ替え・プレビューは非表示）＆新規作成では onArchivedChange 未提供＝無効。
+    { input: "e", alsoShift: true, handler: () => {
       if (!keyboardShortcutsEnabled) return;
       toggleArchiveWithPill();
     } },
@@ -1447,6 +1451,7 @@ export function BlockEditor({
         }
         if (ff) return;
         // 058：土台・初期化の止まり先。Return＝欄を開いて入力を始める／デッキ土台が2つ以上なら一覧を開く
+        //（プレビューの止まり先は「デッキのページ」だけで、本体の編集はしない＝下の startEditFocusedBlock へ行かない）
         const sub = focusedSubRef.current;
         const idx = focusedBlockIndexRef.current;
         const block = idx !== null ? currentBlocksRef.current[idx] : undefined;
@@ -1467,7 +1472,7 @@ export function BlockEditor({
           }
           return;
         }
-        startEditFocusedBlock();
+        if (!isPreviewRef.current) startEditFocusedBlock();
       },
     },
     // 056：Space＝スイッチ（アーカイブにフォーカス中だけ。053/055 と同じ「Return＝開く／Space＝スイッチ」）。

@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
   type TextInputInstance,
+  type ViewInstance,
 } from "react-native";
 
 import { useTranslation } from "react-i18next";
@@ -28,10 +29,11 @@ import { LANG_LABELS, PRO_LANGUAGES } from "@/lib/code-execution/constants";
 import { useProStore } from "@/store/pro";
 import { mentionsRequests } from "@/lib/code-execution/pyRequestsShim";
 import { pagesFromDeckStages, resolveDeckStageHtml, resolveDeckStageSql } from "@/lib/deckStages";
-import { useFlipSuppress } from "@/lib/FlipSuppressContext";
+import { useFlipSuppress, type PyPagesNav } from "@/lib/FlipSuppressContext";
 import { isBlurKeepingEdit, markEditHeld } from "@/lib/alertFocus";
 import { useInteractivePreview } from "@/lib/InteractivePreviewContext";
 import { PyPagesList } from "@/components/code/PyPagesList";
+import { useLatestRef } from "@/hooks/useLatestRef";
 import { useTheme, MAX_FONT_MULTIPLIER, CODE_STATE_HEADERS, COPY_DONE_COLOR, COPY_DONE_BG } from "@/lib/theme";
 import type { CodeBlock, DeckImage, DeckStage } from "@/types";
 
@@ -98,7 +100,7 @@ export function CodeRunnerView({
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { suppress } = useFlipSuppress();
+  const { suppress, pyNavRef, revealRect } = useFlipSuppress();
   const { setOpen: setPreviewOpen } = useInteractivePreview();
   const {
     result,
@@ -165,6 +167,48 @@ export function CodeRunnerView({
   const [expandVisible, setExpandVisible] = useState(false);
   // 059：「デッキのページ」一覧の開閉（既定は閉じる）
   const [showPyPages, setShowPyPages] = useState(false);
+  // 学習画面の J/K の止まり先：「デッキのページ」の見出し／i 番目の URL（カード編集の止まり先と同じ。ブロックを離れたら捨てる）
+  const [pyStop, setPyStop] = useState<"header" | number | null>(null);
+  const [pyOpenTrigger, setPyOpenTrigger] = useState<{ index: number; n: number } | undefined>(undefined);
+  const pyPagesRef = useRef<ViewInstance>(null);
+  if (!isSelected && pyStop !== null) setPyStop(null);
+  const pyNavImplRef = useLatestRef<PyPagesNav>({
+    move: (dir) => {
+      const pages = pyPages ?? [];
+      const stops: ("header" | number)[] = pages.length > 0 ? ["header", ...(showPyPages ? pages.map((_, i) => i) : [])] : [];
+      const here = pyStop === null ? -1 : stops.indexOf(pyStop);
+      const nextIndex = here + dir;
+      if (dir > 0 ? nextIndex >= stops.length : here === -1) return false;
+      setPyStop(nextIndex < 0 ? null : stops[nextIndex]);
+      return true;
+    },
+    enter: () => {
+      if (pyStop === null) return false;
+      if (pyStop === "header") setShowPyPages((v) => !v);
+      else setPyOpenTrigger((p) => ({ index: pyStop, n: (p?.n ?? 0) + 1 }));
+      return true;
+    },
+    view: () => {
+      if (typeof pyStop !== "number") return false;
+      setPyOpenTrigger((p) => ({ index: pyStop, n: (p?.n ?? 0) + 1 }));
+      return true;
+    },
+  });
+  const hasPyPages = (pyPages?.length ?? 0) > 0;
+  useEffect(() => {
+    if (!isSelected || !hasPyPages) return;
+    const nav: PyPagesNav = {
+      move: (dir) => pyNavImplRef.current.move(dir),
+      enter: () => pyNavImplRef.current.enter(),
+      view: () => pyNavImplRef.current.view(),
+    };
+    pyNavRef.current = nav;
+    return () => { if (pyNavRef.current === nav) pyNavRef.current = null; };
+  }, [isSelected, hasPyPages, pyNavRef, pyNavImplRef]);
+  useEffect(() => {
+    if (pyStop === null) return;
+    pyPagesRef.current?.measureInWindow((_x, y, _w, h) => revealRect(y, h));
+  }, [pyStop, showPyPages, revealRect]);
   // 非 Pro のため土台を落として実行した js/ts か（＝Pro なら土台を積んだはずのブロック）。
   // 実行はブロックしない：JS 実行は無料機能で、デッキ共通土台は既定 ON かつ切る手段（noDeckHtmlInit）が
   // Pro 限定のため、止めると「土台のあるデッキでは console.log すら実行できない」逃げ場のない状態になる。
@@ -653,14 +697,19 @@ export function CodeRunnerView({
       {/* 059 Phase 3：Python ブロックの「デッキのページ」＝学習者がセレクタを書く前に HTML の構造を確かめる
           （本物のスクレイピングでブラウザの開発者ツールを開くのと同じ）。カード編集と同じ部品。Pro のときだけ・ページがあるときだけ */}
       {pyPages && pyPages.length > 0 && (
-        <PyPagesList
-          pages={pyPages}
-          expanded={showPyPages}
-          onToggleExpanded={() => setShowPyPages((v) => !v)}
-          deckImages={deckHtmlImages}
-          onInteract={suppress}
-          onViewerOpenChange={setPreviewOpen}
-        />
+        <View ref={pyPagesRef} collapsable={false}>
+          <PyPagesList
+            pages={pyPages}
+            expanded={showPyPages}
+            onToggleExpanded={() => setShowPyPages((v) => !v)}
+            deckImages={deckHtmlImages}
+            onInteract={suppress}
+            onViewerOpenChange={setPreviewOpen}
+            headerFocused={pyStop === "header"}
+            focusedIndex={typeof pyStop === "number" ? pyStop : null}
+            openTrigger={pyOpenTrigger}
+          />
+        </View>
       )}
 
       {/* 058：実行結果の先頭の位置を測る目印（高さ 0＝レイアウトを変えない） */}

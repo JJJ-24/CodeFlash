@@ -109,9 +109,7 @@ export default function ArchiveScreen() {
   const [selectionMode, setSelectionMode] = useState(false);
   // iPhone Duo の縦の帯があるときは「＜」を帯に並べ、本文の上には浮かせない（061 Phase 4）
   const fabsInBand = useBandFabs({ selectionMode, onBack: () => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); } });
-  // iPadOS 26 は scrollsToTop をタップ無しで誤発火させる（iPad で選択モードを切り替えると
-  // 最下部から先頭へ飛ぶ）。selectionMode を渡して切替後は再武装しない。
-  const scrollsToTopArmed = useSafeScrollsToTop(selectionMode);
+  const scrollsToTopArmed = useSafeScrollsToTop();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isProcessing, setIsProcessing] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);

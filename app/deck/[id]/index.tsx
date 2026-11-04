@@ -249,11 +249,8 @@ export default function DeckDetailScreen() {
     onAdd: () => router.push({ pathname: '/deck/[id]/card/new', params: { id } }),
   });
   // ステータスバータップで先頭へ（iOS標準 scrollsToTop）。フォーカス中の画面だけ有効にする
-  // （有効候補が複数あると iOS が機能を無効化するため）。さらに iPadOS 26 は scrollsToTop を
-  // タップ無しで誤発火させる（ポップ遷移で戻ると一瞬ちらつく／iPad で選択モードを切り替えると
-  // 最下部から先頭へ飛ぶ）。selectionMode を渡して、選択モードを切り替えたらこの画面にいる
-  // あいだは二度と武装しないようにする（詳細は lib/useSafeScrollsToTop.ts）。
-  const scrollsToTopArmed = useSafeScrollsToTop(selectionMode);
+  // （有効候補が複数あると iOS が機能を無効化するため。詳細は lib/useSafeScrollsToTop.ts）。
+  const scrollsToTopArmed = useSafeScrollsToTop();
   const selectionModeRef = useRef(false);
   const [selectedCardIds, setSelectedCardIds] = useState<Set<string>>(new Set());
   const selectedCardIdsRef = useRef<Set<string>>(new Set());

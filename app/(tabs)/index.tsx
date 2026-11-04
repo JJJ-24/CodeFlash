@@ -295,8 +295,7 @@ export default function HomeScreen() {
         restorationEndTimeRef.current = 0;
         savedScrollOffsetRef.current = scrollOffsetRef.current;
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [setFocusDeckId])
+    }, [setFocusDeckId, takePendingFocus, displayedDecksRef, listRef])
   );
 
   // キーボードでの手動並べ替え（U=上へ / D=下へ）。手動ソート時のみ。フォーカスは ID 追跡で自動追従。

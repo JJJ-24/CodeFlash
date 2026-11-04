@@ -513,14 +513,16 @@ export function BlockEditor({
       : [];
 
   // 058：止まり先へフォーカスが来たら画面の真ん中へ送る（末尾の項目と同じ）
-  useEffect(() => {
+  const scrollSubStopToCenter = useEffectEvent(() => {
     if (!focusedSub || focusedBlockIndex === null) return;
     const key = currentBlocks[focusedBlockIndex]?._key;
     const pos = key ? blockPositions.current[key] : undefined;
     const l = key ? subLayoutsRef.current[`${key}:${focusedSub}`] : undefined;
     if (!pos || !l) return;
     scrollItemToCenter({ y: pos.y + l.y, h: l.h });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    scrollSubStopToCenter();
   }, [focusedSub, focusedBlockIndex]);
 
   // 末尾の青枠・並べ替えの選択の片付け（062 Phase 4：effect で直すと lint の set-state-in-effect＋描画の後に1コマ古い値が見える。前の値と比べてレンダー中に直す）
@@ -632,7 +634,7 @@ export function BlockEditor({
   // Esc で編集を抜けたときは送らない（`skipFocusScrollRef`）＝いま編集していたブロックは画面にあり、
   // 長いブロックの下のほうを編集していると上端まで戻されてしまうため。J/K で移ったときだけ送る。
   const skipFocusScrollRef = useRef(false);
-  useEffect(() => {
+  const scrollToFocusedBlock = useEffectEvent(() => {
     if (focusedBlockIndex === null) return;
     if (skipFocusScrollRef.current) { skipFocusScrollRef.current = false; return; }
     const block = currentBlocks[focusedBlockIndex];
@@ -647,7 +649,9 @@ export function BlockEditor({
         animated: true,
       });
     }, 50);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    scrollToFocusedBlock();
   }, [focusedBlockIndex]);
 
   // ブロックの TextInput がフォーカスされたとき呼ぶ（タップ・Return/E キー共通）。

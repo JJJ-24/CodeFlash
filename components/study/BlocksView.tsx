@@ -196,21 +196,23 @@ export function BlocksView({ blocks, editableCode, editedContents, onCodeBlockCh
   }, [exitAllEditTrigger]);
 
   // キーボード表示完了時に編集中ブロックが隠れないよう再スクロールする
+  const scrollEditingBlockAboveKeyboard = useEffectEvent((kh: number) => {
+    const blockIdx = editingBlockIdxRef.current;
+    if (blockIdx === null || !scrollRef?.current) return;
+    scrollToBlockEnd(blockIdx, kh);
+  });
   useEffect(() => {
     const show = Keyboard.addListener('keyboardWillShow', (e) => {
       if (isRemoteKeyboardEvent(e)) return;
       const kh = e.endCoordinates.height;
       kbHeightRef.current = kh;
-      const blockIdx = editingBlockIdxRef.current;
-      if (blockIdx === null || !scrollRef?.current) return;
-      scrollToBlockEnd(blockIdx, kh);
+      scrollEditingBlockAboveKeyboard(kh);
     });
     const hide = Keyboard.addListener('keyboardWillHide', (e) => {
       if (isRemoteKeyboardEvent(e)) return;
       kbHeightRef.current = 0;
     });
     return () => { show.remove(); hide.remove(); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Tab キーでブロックが切り替わったら、そのブロックが画面内に入るようスクロール

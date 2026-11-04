@@ -300,12 +300,14 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   const initHtmlTapToEdit = useTapToEdit(enterInitHtmlEdit);
 
   // 058：Return＝欄を開いて（折りたたみなら展開して）入力を始める
-  useEffect(() => {
+  const startInitEdit = useEffectEvent(() => {
     if (!initEditTrigger || initEditTrigger.n === 0) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
     if (initEditTrigger.sub === 'sqlInit') { setShowInitSql(true); enterInitSqlEdit(); }
     else { setShowInitHtml(true); enterInitHtmlEdit(); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
+    startInitEdit();
   }, [initEditTrigger]);
 
   // 058：止まり先の青枠と位置（位置はブロックの上端から見た y＝セクションはブロックの直接の子）
@@ -376,26 +378,27 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
       langKeysScrollRef.current?.scrollTo({ y: Math.max(0, selectedLangYRef.current - 40), animated: false });
     }, 30);
     return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [langModalVisible, langFade]);
+  }, [langModalVisible, langFade, langKeysScrollRef]);
 
   // 058：言語の一覧の開閉を親へ伝える（開いている間はエディタのキーを手放す）
   // 開いたまま消えた（タブ切替など）ときも閉じたことにする＝エディタのキーが戻らなくなるのを防ぐ
+  const notifyOverlay = useEffectEvent((open: boolean) => { onOverlayChange?.(open); });
   useEffect(() => {
     if (!langModalVisible) return;
-    onOverlayChange?.(true);
-    return () => onOverlayChange?.(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    notifyOverlay(true);
+    return () => notifyOverlay(false);
   }, [langModalVisible]);
 
   // 058：G＝言語の一覧を開く（プレビューでは言語を変えられない）
+  const openLangPickerFromKey = useEffectEvent(() => {
+    if ((langPickerTrigger ?? 0) > 0 && !isPreview) setLangModalVisible(true);
+  });
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
-    if ((langPickerTrigger ?? 0) > 0 && !isPreview) setLangModalVisible(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    openLangPickerFromKey();
   }, [langPickerTrigger]);
 
-  useEffect(() => {
+  const runFromKey = useEffectEvent(() => {
     if ((runTrigger ?? 0) > 0 && block.executable) {
       // R キーを実行中にもう一度押したら中止（実行ボタンと同じ）
       if (isRunning) {
@@ -403,13 +406,15 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
         return;
       }
       if (PRO_LANGUAGES.includes(block.language) && !isPro) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
         setProModalVisible(true);
         return;
       }
       run(block.content, block.language, sqlInits, htmlInits, deckHtmlImages, pyPages);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- トリガーを受けて、入力欄の focus/blur と順番を守りながら変える（レンダー中へ移すと順番が逆になる・docs/062 Phase 4）
+    runFromKey();
   }, [runTrigger]);
 
   const theme = useTheme();

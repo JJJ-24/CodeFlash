@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
@@ -104,7 +104,7 @@ export function StudyTimer({
   const hintOpacity = useSharedValue(0);
   const [hintVisible, setHintVisible] = useState(false);
   const hintPrevEpochRef = useRef<number | null>(null);
-  useEffect(() => {
+  const showHintOnEpoch = useEffectEvent(() => {
     // 本コンポーネントは timerMounted ゲートにより「開始後」にマウントされるため、開始は
     // epoch 変化だけでは検出できない（初回実行時にはすでに epoch が進んでいる）。
     // 初回実行（マウント）では「残りがほぼ満タン＝開始直後」のときだけ表示し、
@@ -123,7 +123,9 @@ export function StudyTimer({
     hintOpacity.value = withDelay(INTRO_VISIBLE_MS, withTiming(0, { duration: INTRO_FADE_MS }));
     const id = setTimeout(() => setHintVisible(false), INTRO_VISIBLE_MS + INTRO_FADE_MS);
     return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    return showHintOnEpoch();
   }, [epoch]);
   const hintStyle = useAnimatedStyle(() => ({ opacity: hintOpacity.value }));
   const totalMinutes = Math.round(totalMs / 60_000);

@@ -112,9 +112,7 @@ export default function DisplaySettingsScreen() {
     if (initialContentOffset.x > 0) {
       swatchScrollRef.current?.scrollTo({ ...initialContentOffset, animated: false });
     }
-    // 初回マウントのみ。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [initialContentOffset]);
 
   return (
     <SettingsDetail

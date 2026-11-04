@@ -137,6 +137,10 @@ lint 全体の警告は **381 件**（060 の移行前の基準は 358 件・060
   - **足してはいけなかった依存**：学習画面の `screenWidth`（Duo の開閉や iPad の窓幅の変更で裏返しが戻る）・カード一覧のフォーカスの処理の `deck`（デッキが変わるたびに再読み込み＋スクロール復元。今の値を読む形にすると、編集モーダルで削除したときに1画面多く戻る＝開いた時点の値を `deckMissingAtOpen` に持つ）
   - `BlockEditor` の `useImperativeHandle` は依存の配列を外した（`handleSave` が毎回変わるので、もともと毎回作り直していた）
   - 新しく最適化された関数は1個（`TagsScreen`）・最適化されなくなった関数は0個（Phase 5 の確かめ方）
+- [x] 残っていた `eslint-disable react-hooks/exhaustive-deps`（約24行）→ 2026-11-04 すべて撤去（0行）。**この抑えの行があると、警告が出ていなくてもその関数ごとコンパイラの最適化から外れていた**（24件）
+  - 同じく `useEffectEvent`／依存に足す で直した。`HorizontalSafeArea` だけは、帯の側と幅が変わったときだけ state を差し替える形（Context の値を変えない）
+  - ⚠️ `useFocusEffect` の中の値は `useEffectEvent` が使えない＝今回は依存に足して済んだ（ホーム・学習タブ）
+  - 新しく最適化された関数は7個（学習タブ・表示設定・`ExecutionOutput`・`PyPagesList`・`BlockEditor`・`CodeBlockItem`・`StudyTimer`）・最適化されなくなった関数は0個
 
 ---
 

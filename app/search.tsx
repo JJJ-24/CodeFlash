@@ -2,7 +2,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FlatList,
@@ -291,7 +291,7 @@ export default function SearchScreen() {
     getAllTags(db).then(setTags);
   }, [db, setDecks, setTags]);
 
-  useEffect(() => {
+  const focusInputOnOpen = useEffectEvent(() => {
     // 復元した検索があるときは結果を見せたいので自動フォーカス（＝キーボード表示）しない。
     // 学習日フィルターが入っているときも同じ（文字が空でも結果は出ている）＝統計の棒から
     // 開いた直後にキーボードが結果を覆わないようにする。
@@ -300,7 +300,9 @@ export default function SearchScreen() {
       inputRef.current?.focus();
     }, 100);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    return focusInputOnOpen();
   }, []);
 
   // 文字も学習日も無ければ結果を空にする（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
@@ -314,7 +316,10 @@ export default function SearchScreen() {
     useSearchSessionStore.getState().setSearch({ query, deckIds: selectedDeckIds, tagIds: selectedTagIds, studiedDate });
   }, [query, selectedDeckIds, selectedTagIds, studiedDate]);
 
-  useEffect(() => {
+  // 依存は中身（join）で見る＝同じ選択の配列を作り直しても検索し直さない
+  const deckIdsKey = selectedDeckIds.join(',');
+  const tagIdsKey = selectedTagIds.join(',');
+  const runSearch = useEffectEvent(() => {
     // **文字が無くても学習日が指定されていれば検索する**（「昨日学習した一覧」は文字を打たない）。
     // デッキ/タグだけでは検索しない＝それは「デッキの全カード」でデッキ詳細画面の役目だが、
     // 学習日は1日ぶんに限られるので、それ単体で意味のある有限の結果になる。
@@ -346,8 +351,10 @@ export default function SearchScreen() {
       setSearched(true);
     });
     return () => { cancelled = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, searchField, selectedDeckIds.join(','), selectedTagIds.join(','), studiedDate]);
+  });
+  useEffect(() => {
+    return runSearch();
+  }, [query, searchField, deckIdsKey, tagIdsKey, studiedDate]);
 
   const deckMap = useMemo(() => Object.fromEntries(decks.map((d) => [d.id, d])), [decks]);
   const tagMap = useMemo(() => Object.fromEntries(tags.map((t) => [t.id, t])), [tags]);

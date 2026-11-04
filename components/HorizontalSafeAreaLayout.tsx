@@ -125,11 +125,12 @@ export function BandContent({ children }: { children: ReactNode }) {
 function HorizontalSafeArea({ children }: { children: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const band = verticalBandOf(insets);
+  // 帯の側と幅が変わったときだけ差し替える＝Context の値を変えない（verticalBandOf は毎回新しいオブジェクトを返す）
+  const nextBand = verticalBandOf(insets);
+  const [band, setBand] = useState(nextBand);
+  if (nextBand?.side !== band?.side || nextBand?.width !== band?.width) setBand(nextBand);
   const [content, setContent] = useState<ReactNode>(null);
-  const bandKey = band ? `${band.side}:${band.width}` : null;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const slot = useMemo<BandSlot>(() => ({ band, setContent }), [bandKey]);
+  const slot = useMemo<BandSlot>(() => ({ band, setContent }), [band]);
   return (
     <BandSlotContext.Provider value={slot}>
       <SafeAreaView edges={['left', 'right']} style={[styles.fill, { backgroundColor: theme.colors.chrome }]}>

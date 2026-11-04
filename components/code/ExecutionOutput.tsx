@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 // 編集画面ではドラッグ可能リスト（RNGH 配下）の中に置かれるため、RNGH の ScrollView を使わないと
@@ -244,7 +244,7 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
   // 058：キーからの操作。ボタンと同じ条件のときだけ効かせる（見えていないボタンを押したことにしない）。
   const handledKeyRef = useRef(keyTrigger?.n ?? 0);
   const prevKeyTriggerRef = useRef(keyTrigger);
-  useEffect(() => {
+  const handleKeyTrigger = useEffectEvent(() => {
     const prev = prevKeyTriggerRef.current;
     prevKeyTriggerRef.current = keyTrigger;
     if (!keyTrigger) return;
@@ -252,7 +252,6 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
     if (keyTrigger.n === handledKeyRef.current) return;
     handledKeyRef.current = keyTrigger.n;
     if (keyTrigger.action === 'toggleSource') {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- キー（トリガー）を受けて変える。ref で処理済みの番号を控えているのでレンダー中に移せない（docs/062 Phase 4）
       if (activeHtml && hasSource) setPreviewTab(activeTab === 'preview' ? 'source' : 'preview');
     } else if (keyTrigger.action === 'expand') {
       if (activeHtml && onExpand) onExpand();
@@ -260,7 +259,10 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
       // ⟲（実行前の土台へ戻す）と、実行結果の ✕ は同じ onClear。どちらかが出ていれば効かせる
       if (execActive || result || (liveLogs?.length ?? 0) > 0) onClear();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- キー（トリガー）を受けて変える。ref で処理済みの番号を控えているのでレンダー中に移せない（docs/062 Phase 4）
+    handleKeyTrigger();
   }, [keyTrigger]);
 
   const handleCopy = useCallback(async () => {

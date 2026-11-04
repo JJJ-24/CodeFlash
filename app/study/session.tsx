@@ -841,10 +841,11 @@ export default function StudySessionScreen() {
     [currentCard],
   );
 
-  useEffect(() => {
+  const startSession = useEffectEvent(() => {
     loadSession({ deckId, tagId, cardIds: cardIdsList, filter, shuffle: shuffle === "1" });
-    // cardIdsList はストア由来の派生値のため deps には order を入れる
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    startSession();
   }, [deckId, tagId, order, filter, shuffle]);
 
   // 046: 完了画面に出す「今日の目標に対する進捗」。null = 未取得（行を出さない）。
@@ -874,10 +875,11 @@ export default function StudySessionScreen() {
 
   // 閲覧モードは評価も記録も無いため集計画面に出すものが無い。最後まで送った／Q で終えた時点で
   // カード一覧へ戻すだけにする（completed の集計画面は描画しない）。
-  useEffect(() => {
+  const backIfBrowseDone = useEffectEvent(() => {
     if (browseMode && completed) safeBack();
-    // safeBack は毎レンダー再生成される単純な関数なので deps から除く
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    backIfBrowseDone();
   }, [browseMode, completed]);
 
   // 新しいカードに移ったらフリップ・メモをリセット、スライドイン開始

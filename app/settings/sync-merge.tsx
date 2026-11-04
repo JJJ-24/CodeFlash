@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -83,7 +83,7 @@ export default function SyncMergeScreen() {
   const [processing, setProcessing] = useState(false);
   const backupPathRef = useRef<string | null>(null);
 
-  useEffect(() => {
+  const loadBackup = useEffectEvent(() => {
     (async () => {
       try {
         const backups = await listLocalBackups();
@@ -102,8 +102,9 @@ export default function SyncMergeScreen() {
         setLoading(false);
       }
     })();
-    // ts は遷移時に固定。db/t は安定参照のため依存に含めない。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    loadBackup();
   }, []);
 
   function confirmMerge(deck: BackupDeckInfo) {

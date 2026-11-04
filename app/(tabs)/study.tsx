@@ -3,7 +3,7 @@ import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -177,7 +177,7 @@ export default function StudyScreen() {
   useShortcutsHeader(keyboardShortcutsEnabled, () => setShowShortcutsModal(true), () =>
     (activeTab === 'decks' ? deckListRef : tagListRef).current?.scrollToOffset({ offset: 0, animated: true }), openSearch);
 
-  useEffect(() => {
+  const restoreFocusOfTab = useEffectEvent(() => {
     if (activeTab === 'decks') {
       const id = focusedDeckIdRef.current;
       const idx = id ? visibleDecks.findIndex(d => d.id === id) : -1;
@@ -187,7 +187,9 @@ export default function StudyScreen() {
       const idx = id ? visibleTags.findIndex(t => t.id === id) : -1;
       setFocusedItemIndex(idx === -1 ? null : idx);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    restoreFocusOfTab();
   }, [activeTab]);
 
   useEffect(() => {
@@ -210,11 +212,13 @@ export default function StudyScreen() {
     return () => clearTimeout(timer);
   }, [focusedItemIndex, activeTab]);
 
-  useEffect(() => {
+  const restoreFilterOffset = useEffectEvent(() => {
     const offsets = activeTab === 'decks' ? deckFilterOffsets : tagFilterOffsets;
     const ref = activeTab === 'decks' ? deckListRef : tagListRef;
     ref.current?.scrollToOffset({ offset: offsets.current[activeFilter] ?? 0, animated: false });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    restoreFilterOffset();
   }, [activeFilter]);
 
   // ⚠️ async/await で書かない＝effect から呼ぶと、setState が await の後にあっても React Compiler の lint
@@ -250,8 +254,7 @@ export default function StudyScreen() {
       setTotalPerTag(totalTag);
       setTodayReviewedTotal(todayTotal);
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db]);
+  }, [db, setDecks, setTags]);
 
   useFocusEffect(
     useCallback(() => {
@@ -267,8 +270,7 @@ export default function StudyScreen() {
         initialLoadDoneRef.current = true;
         setLoading(false);
       })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [db, initialFilterPreference, loadData])
+    }, [initialFilterPreference, loadData])
   );
 
   // 同期（ダウンロード）でローカルデータが入れ替わったら、フォーカス中でも集計を再読込する。
@@ -407,13 +409,15 @@ export default function StudyScreen() {
   }, [visibleDecks]);
 
   // ソート・フィルター変更後もフォーカスを同じタグに維持
-  useEffect(() => {
+  const keepTagFocus = useEffectEvent(() => {
     if (activeTab !== 'tags') return;
     const id = focusedTagIdRef.current;
     if (id == null) return;
     const newIdx = visibleTags.findIndex(t => t.id === id);
     setFocusedItemIndex(newIdx === -1 ? null : newIdx);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    keepTagFocus();
   }, [visibleTags]);
 
   const totalAll = activeTab === 'decks'

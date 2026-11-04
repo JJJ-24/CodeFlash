@@ -1,5 +1,5 @@
 diff --git a/node_modules/@oleg_svetlichnyi/expo-icloud-storage/ios/ExpoIcloudStorageModule.swift b/node_modules/@oleg_svetlichnyi/expo-icloud-storage/ios/ExpoIcloudStorageModule.swift
-index 6853adf..86090a8 100644
+index 6853adf..c8769f9 100644
 --- a/node_modules/@oleg_svetlichnyi/expo-icloud-storage/ios/ExpoIcloudStorageModule.swift
 +++ b/node_modules/@oleg_svetlichnyi/expo-icloud-storage/ios/ExpoIcloudStorageModule.swift
 @@ -39,13 +39,20 @@ public class ExpoIcloudStorageModule: Module {
@@ -27,7 +27,7 @@ index 6853adf..86090a8 100644
                          // File is uploaded
                          if let uploadedFileURL = item.value(forAttribute: NSMetadataItemURLKey) as? URL {
                              query.stop()
-@@ -96,14 +103,49 @@ public class ExpoIcloudStorageModule: Module {
+@@ -96,14 +103,92 @@ public class ExpoIcloudStorageModule: Module {
          }
      }
  
@@ -64,6 +64,49 @@ index 6853adf..86090a8 100644
 +        }
 +    }
 +
++    // iCloud の Documents を NSMetadataQuery で調べ、名前が prefix で始まるファイル名を返す。
++    // FileManager の一覧は端末内の写しを読むだけで、iCloud の同期デーモンには何も伝わらない
++    // （別端末の新しい版が何十分も見えないことがあった）。クエリを動かしているあいだは、この App が
++    // iCloud の更新を待っていることがデーモンへ伝わるので、集め終わったあとも dwellMs だけ開いて更新を受ける。
++    private func queryRemoteFiles(prefix: String, timeoutMs: Int, dwellMs: Int, completionHandler: @escaping ([String]) -> Void) {
++        DispatchQueue.main.async {
++            let query = NSMetadataQuery()
++            query.operationQueue = .main
++            query.searchScopes = [NSMetadataQueryUbiquitousDocumentsScope]
++            query.predicate = NSPredicate(format: "%K BEGINSWITH %@", NSMetadataItemFSNameKey, prefix)
++
++            var finished = false
++            var gatherObserver: NSObjectProtocol?
++            func finish() {
++                if finished { return }
++                finished = true
++                query.disableUpdates()
++                var names: [String] = []
++                for i in 0 ..< query.resultCount {
++                    if let item = query.result(at: i) as? NSMetadataItem,
++                       let name = item.value(forAttribute: NSMetadataItemFSNameKey) as? String {
++                        names.append(name)
++                    }
++                }
++                query.stop()
++                if let gatherObserver = gatherObserver {
++                    NotificationCenter.default.removeObserver(gatherObserver)
++                }
++                completionHandler(names)
++            }
++
++            gatherObserver = NotificationCenter.default.addObserver(forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main) { _ in
++                query.enableUpdates()
++                DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(dwellMs)) { finish() }
++            }
++            if !query.start() {
++                finish()
++                return
++            }
++            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(timeoutMs)) { finish() }
++        }
++    }
++
      private func downloadFile(path: String, destinationDir: String, progressCallback: @escaping (Double, Int64, String) -> Void, completionHandler: @escaping (Result<String, Error>) -> Void) {
          let fileURL = URL(fileURLWithPath: path)
          let destinationDirURL = URL(fileURLWithPath: destinationDir)
@@ -79,7 +122,7 @@ index 6853adf..86090a8 100644
              // File doesn't exist, return an error immediately instead of starting the download
              completionHandler(.failure(NSError(domain: "expo-icloud-storage", code: 1004, userInfo: [NSLocalizedDescriptionKey: "File does not exist in iCloud: \(fileURL.path)"])))
              return
-@@ -262,7 +304,16 @@ public class ExpoIcloudStorageModule: Module {
+@@ -262,7 +347,16 @@ public class ExpoIcloudStorageModule: Module {
                  return
              }
              let fileURL = currentDocumentsURL.appendingPathComponent(path, isDirectory: isDirectory)
@@ -97,7 +140,7 @@ index 6853adf..86090a8 100644
          }
  
          AsyncFunction("createDirAsync") { (path: String, promise: Promise) in
-@@ -342,9 +393,12 @@ public class ExpoIcloudStorageModule: Module {
+@@ -342,9 +436,12 @@ public class ExpoIcloudStorageModule: Module {
                  return
              }
              
@@ -112,7 +155,7 @@ index 6853adf..86090a8 100644
                  promise.reject(NSError(domain: "expo-icloud-storage", code: 1004, userInfo: [NSLocalizedDescriptionKey: "File does not exist in iCloud: \(path)"]))
                  self.sendEvent("onDownloadFilesAsyncProgress", ["value": 0])
                  return
-@@ -442,6 +496,22 @@ public class ExpoIcloudStorageModule: Module {
+@@ -442,6 +539,33 @@ public class ExpoIcloudStorageModule: Module {
              })
          }
  
@@ -130,6 +173,17 @@ index 6853adf..86090a8 100644
 +                    promise.reject(error)
 +                }
 +            })
++        }
++
++        // NSMetadataQuery でファイル名の一覧を取る（FileManager の写しより新しいことがある）。
++        AsyncFunction("queryRemoteFilesAsync") { (prefix: String, timeoutMs: Int, dwellMs: Int, promise: Promise) in
++            guard self.iCloudDocumentsURL != nil else {
++                promise.resolve([String]())
++                return
++            }
++            self.queryRemoteFiles(prefix: prefix, timeoutMs: timeoutMs, dwellMs: dwellMs) { names in
++                promise.resolve(names)
++            }
 +        }
 +
          AsyncFunction("uploadFilesAsync") { (destinationDirectory: String, filePaths: [String], promise: Promise) in

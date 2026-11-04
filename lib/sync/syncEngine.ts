@@ -626,7 +626,7 @@ export async function syncNow(
     const remote =
       action === "upload"
         ? { exists: false, meta: null, dbFilename: null }
-        : await withTimeout(getRemoteStatus(), REMOTE_STATUS_TIMEOUT_MS);
+        : await withTimeout(getRemoteStatus({ query: true }), REMOTE_STATUS_TIMEOUT_MS);
     const localInfo = await getLocalChangeInfo(db);
     const direction = decideDirection(
       action,

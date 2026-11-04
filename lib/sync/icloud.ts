@@ -16,6 +16,7 @@ import { requireNativeModule } from 'expo';
 // iOS の実行時間制限内に収まる。ネイティブの uploadFileStagedAsync（patch で追加）を直接呼ぶ。
 interface IcloudNativeModule {
   uploadFileStagedAsync?: (destinationPath: string, filePath: string) => Promise<string>;
+  queryRemoteFilesAsync?: (prefix: string, timeoutMs: number, dwellMs: number) => Promise<string[]>;
 }
 let nativeIcloud: IcloudNativeModule | null | undefined;
 function getNativeIcloud(): IcloudNativeModule | null {
@@ -44,6 +45,25 @@ async function uploadFileStaged(destinationPath: string, filePath: string): Prom
     return;
   }
   await uploadFileAsync({ destinationPath, filePath });
+}
+
+/** 同期の確認で NSMetadataQuery を開いておく時間。上限と、集め終わったあとに更新を待つ時間 */
+const REMOTE_QUERY_TIMEOUT_MS = 3_000;
+const REMOTE_QUERY_DWELL_MS = 1_500;
+
+/**
+ * NSMetadataQuery で DB の版の名前を取る。動かしているあいだ iCloud の同期デーモンへ「この App が待っている」と伝わる。
+ * FileManager の一覧だけでは伝わらず、iPad の再起動でも直らずに別端末の新しい版が 30 分近く見えないことがあった（2026-11-04）。
+ * 失敗しても同期は止めない＝一覧の結果だけで続ける。ネイティブに無い旧バイナリも同じ。
+ */
+async function queryRemoteDbNames(): Promise<string[]> {
+  const native = getNativeIcloud();
+  if (!native || typeof native.queryRemoteFilesAsync !== 'function') return [];
+  try {
+    return await native.queryRemoteFilesAsync(REMOTE_DB_PREFIX, REMOTE_QUERY_TIMEOUT_MS, REMOTE_QUERY_DWELL_MS);
+  } catch {
+    return [];
+  }
 }
 
 const REMOTE_DIR = 'Database';
@@ -133,18 +153,22 @@ async function ensureLocalDownloadDir(): Promise<void> {
  * updatedAt が最大のものを「最新版」として返す（whole-file LWW）。メタ情報はファイル名から復元する。
  * meta を別ファイルとして読まないため、iCloud のクロスデバイス遅延中も一覧さえ取れれば判定できる。
  */
-export async function getRemoteStatus(): Promise<RemoteStatus> {
+export async function getRemoteStatus(opts?: { query?: boolean }): Promise<RemoteStatus> {
   if (!defaultICloudContainerPath) {
     return { exists: false, meta: null, dbFilename: null };
   }
+  // クエリを先に動かす＝その間に届いた版も下の一覧に載る
+  const queried = opts?.query ? await queryRemoteDbNames() : [];
   let names: string[];
   try {
     const paths = await readDirAsync(REMOTE_DIR, { isFullPath: false });
     names = paths.map(normalizeRemoteFilename);
   } catch {
-    // ディレクトリ未作成（初回）など → リモート無し扱い
-    return { exists: false, meta: null, dbFilename: null };
+    // ディレクトリ未作成（初回）など → リモート無し扱い（ただしクエリで見えた版は使う）
+    if (queried.length === 0) return { exists: false, meta: null, dbFilename: null };
+    names = [];
   }
+  names = [...names, ...queried];
 
   const now = Date.now();
   let best: { filename: string; meta: RemoteDbMeta } | null = null;

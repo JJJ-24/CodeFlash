@@ -410,9 +410,8 @@ export default function ArchiveScreen() {
           style={[
             styles.row,
             { backgroundColor: theme.colors.surface },
-            selectionMode && isSelected && { borderWidth: 2, borderColor: theme.colors.primary },
-            selectionMode && isFocused && { borderWidth: 2, borderColor: '#F57C00' },
-            !selectionMode && isFocused && { borderWidth: 2, borderColor: theme.colors.primary },
+            selectionMode && isSelected && { backgroundColor: theme.colors.selectedRow },
+            isFocused && { borderWidth: 2, borderColor: theme.colors.primary },
           ]}
           onPress={() => {
             setFocusedIndex(index);

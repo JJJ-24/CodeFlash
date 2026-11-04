@@ -126,9 +126,8 @@ const CardRow = memo(function CardRow(props: CardRowProps) {
           styles.cardItem,
           { backgroundColor: theme.colors.surface },
           effectiveArchived && { opacity: 0.55 },
-          isSelMode && isSelected && { borderWidth: 2, borderColor: theme.colors.primary },
-          isSelMode && isFocused && { borderWidth: 2, borderColor: '#F57C00' },
-          !isSelMode && isFocused && { borderWidth: 2, borderColor: theme.colors.primary },
+          isSelMode && isSelected && { backgroundColor: theme.colors.selectedRow },
+          isFocused && { borderWidth: 2, borderColor: theme.colors.primary },
         ]}
         onPress={() => onPress(item)}
         onLongPress={() => onLongPress(item, drag)}
@@ -483,13 +482,13 @@ export default function DeckDetailScreen() {
   function exitSelectionMode() {
     setSelectionMode(false);
     setSelectedCardIds(new Set());
-    // カーソル（オレンジ枠）は通常モードのフォーカスへ引き継ぐ（消えた項目は ID 基準で自動的に null）
+    // カーソル（青枠）は通常モードのフォーカスへ引き継ぐ（消えた項目は ID 基準で自動的に null）
     setShowDeckPicker(false);
   }
 
   function enterSelectionMode() {
     setSelectionMode(true);
-    // フォーカス中の項目はカーソル（オレンジ枠）として残すが、初期選択はしない。
+    // フォーカス中の項目はカーソル（青枠）として残すが、初期選択はしない。
     // （フォーカス項目以外を選びたいケースが多く、自動チェックは誤選択を生むため）
     setSelectedCardIds(new Set());
   }
@@ -600,7 +599,7 @@ export default function DeckDetailScreen() {
     focusedCardIdRef.current = item.id;
     setFocusedCardIdState(item.id);
     if (selectionModeRef.current) {
-      // タグ画面と挙動を揃える：タップした項目へカーソル（オレンジ枠）も移動
+      // タグ画面と挙動を揃える：タップした項目へカーソル（青枠）も移動
       toggleCardSelected(item.id);
     } else {
       navigateToCardEdit(item.id);

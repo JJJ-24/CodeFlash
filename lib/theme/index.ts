@@ -57,6 +57,8 @@ export interface AppColors {
   primary: string;
   primaryText: string;
   primaryLight: string;
+  /** 一覧の行の選択済みの背景（選択モード）。行には影があるので半透明にしない＝`primaryLight` と同じ見た目の不透明な色 */
+  selectedRow: string;
   danger: string;
   icon: string;
   iconSubtle: string;
@@ -115,6 +117,7 @@ export const lightTheme: Omit<AppTheme, 'fontScale' | 'fontSize' | 'cardTheme' |
     primary: '#1976D2',
     primaryText: '#FFFFFF',
     primaryLight: '#E3F2FD',
+    selectedRow: '#E3F2FD',
     danger: '#E53935',
     icon: '#666666',
     iconSubtle: '#BDBDBD',
@@ -141,6 +144,7 @@ export const darkTheme: Omit<AppTheme, 'fontScale' | 'fontSize' | 'cardTheme' | 
     primary: '#1976D2',
     primaryText: '#FFFFFF',
     primaryLight: 'rgba(25, 118, 210, 0.15)',
+    selectedRow: '#1D2B39',
     danger: '#E53935',
     icon: '#9E9E9E',
     iconSubtle: '#555555',

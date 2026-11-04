@@ -250,7 +250,7 @@ export default function TagsScreen() {
 
   function enterSelectionMode() {
     setSelectionMode(true);
-    // フォーカス中の項目はカーソル（オレンジ枠）として残すが、初期選択はしない。
+    // フォーカス中の項目はカーソル（青枠）として残すが、初期選択はしない。
     // （フォーカス項目以外を選びたいケースが多く、自動チェックは誤選択を生むため）
     setSelectedTagIds(new Set());
   }
@@ -258,7 +258,7 @@ export default function TagsScreen() {
   function exitSelectionMode() {
     setSelectionMode(false);
     setSelectedTagIds(new Set());
-    // カーソル（オレンジ枠）は通常モードのフォーカスへ引き継ぐ（消えた項目は ID 基準で自動的に null）
+    // カーソル（青枠）は通常モードのフォーカスへ引き継ぐ（消えた項目は ID 基準で自動的に null）
   }
 
   function toggleSelectTag(id: string) {
@@ -502,9 +502,8 @@ export default function TagsScreen() {
                     style={[
                       styles.tagItem,
                       { backgroundColor: theme.colors.surface },
-                      isFocused && !selectionMode && { borderWidth: 2, borderColor: theme.colors.primary },
-                      isSelected && { borderWidth: 2, borderColor: theme.colors.primary },
-                      isFocused && selectionMode && { borderWidth: 2, borderColor: '#F57C00' },
+                      isSelected && { backgroundColor: theme.colors.selectedRow },
+                      isFocused && { borderWidth: 2, borderColor: theme.colors.primary },
                     ]}
                     onPress={() => {
                       const idx = index;

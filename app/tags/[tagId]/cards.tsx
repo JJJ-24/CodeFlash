@@ -195,14 +195,14 @@ export default function TagCardsScreen() {
 
   function enterSelectionMode() {
     setSelectionMode(true);
-    // フォーカス中の項目はカーソル（オレンジ枠）として残すが、初期選択はしない。
+    // フォーカス中の項目はカーソル（青枠）として残すが、初期選択はしない。
     // （フォーカス項目以外を選びたいケースが多く、自動チェックは誤選択を生むため）
     setSelectedCardIds(new Set());
   }
   function exitSelectionMode() {
     setSelectionMode(false);
     setSelectedCardIds(new Set());
-    // カーソル（オレンジ枠）は通常モードのフォーカスへ引き継ぐ（消えた項目は ID 基準で自動的に null）
+    // カーソル（青枠）は通常モードのフォーカスへ引き継ぐ（消えた項目は ID 基準で自動的に null）
   }
   function toggleSelect(id: string) {
     setSelectedCardIds((prev) => {
@@ -267,7 +267,7 @@ export default function TagCardsScreen() {
     }, [db, tagId, cardSortOrder, takePendingFocus])
   );
 
-  // 保留分の項目が一覧に現れたらフォーカス（オレンジではなく青枠＝通常フォーカス）する。
+  // 保留分の項目が一覧に現れたらフォーカス（青枠）する。
   // **スクロールするかは用途で分かれる**：新規作成は末尾にあるので運ぶ／学習を中断して
   // 戻った位置はスクロールしない（一覧のどこにあるか分からず、遠距離ジャンプは
   // 仮想化リストの限界でパラパラ動くため）。
@@ -543,9 +543,8 @@ export default function TagCardsScreen() {
                     styles.cardItem,
                     { backgroundColor: theme.colors.surface },
                     effectiveArchived && { opacity: 0.55 },
-                    selectionMode && isSelected && { borderWidth: 2, borderColor: theme.colors.primary },
-                    selectionMode && isFocused && { borderWidth: 2, borderColor: '#F57C00' },
-                    !selectionMode && isFocused && { borderWidth: 2, borderColor: theme.colors.primary },
+                    selectionMode && isSelected && { backgroundColor: theme.colors.selectedRow },
+                    isFocused && { borderWidth: 2, borderColor: theme.colors.primary },
                   ]}
                   onPress={() => {
                     if (selectionMode) {

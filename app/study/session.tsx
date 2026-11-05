@@ -881,6 +881,13 @@ export default function StudySessionScreen() {
     }
   }, [completed, db, studyGoalEnabled, browseMode]);
 
+  // 途中で戻ったときもバッジを減らす（集計画面を通らないと、そのままホーム画面へ出たときに評価前の枚数が残る）。
+  // 未達成リマインダーは目標を達成した瞬間に取り消している（上の cancelTodayGoalReminders）ので、ここでは要らない
+  const reviewedRef = useLatestRef(result.reviewed);
+  useEffect(() => () => {
+    if (reviewedRef.current > 0) updateBadgeCount(db).catch(() => {});
+  }, [db, reviewedRef]);
+
   // 集計画面に入ったら、コードブロックの書き換えを捨てる（062 Phase 4：effect で直すと lint の set-state-in-effect＋描画の後に1コマ古い値が見える。前の値と比べてレンダー中に直す）
   const [prevCompleted, setPrevCompleted] = useState(completed);
   if (completed !== prevCompleted) {

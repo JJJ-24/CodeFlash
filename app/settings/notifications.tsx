@@ -771,7 +771,7 @@ export default function NotificationSettingsScreen() {
       {/* 鳴らない状態のときは一覧を淡くする。**操作は妨げない**（通知をオンにする前に
           スケジュールを準備できるようにするため）。opacity 0.55 はアーカイブ済みの
           デッキ/カード一覧と同じ値＝「データはあるが今は効いていない」の既存表現。 */}
-      <SettingsFocusGroup style={{ opacity: inactiveReason ? 0.55 : 1 }}>
+      <SettingsFocusGroup style={{ gap: 8, opacity: inactiveReason ? 0.55 : 1 }}>
       {schedules.length === 0 ? (
         <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
           <Text style={{ color: theme.colors.textTertiary, fontSize: theme.fontSize.sm, textAlign: 'center', paddingVertical: 8 }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>

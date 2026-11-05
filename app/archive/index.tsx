@@ -424,7 +424,7 @@ export default function ArchiveScreen() {
               color={isSelected ? theme.colors.primary : theme.colors.iconSubtle}
             />
           )}
-          {deck && <DeckIcon iconName={deck.iconName ?? 'albums-outline'} colorHex={deck.colorHex} />}
+          {deck?.iconName && <DeckIcon iconName={deck.iconName} colorHex={deck.colorHex} />}
           <View style={{ flex: 1, gap: 2 }}>
             <Text
               style={{ color: theme.colors.text, fontSize: theme.fontSize.lg }}

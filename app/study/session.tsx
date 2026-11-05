@@ -1742,6 +1742,12 @@ export default function StudySessionScreen() {
    *  本文の下の段は評価の4ボタンで埋まり置き場所が無かっただけなので、場所のある帯では出す（2026-10-31）。
    *  休憩中は本文の ◀ ▶・読み上げが覆いの下で押せないのに合わせて淡くして押せなくする（＜ はヘッダーと同じく押せる） */
   const bandDisabled = onBreak;
+  // 先頭カードの ◀ は「前のカード」ではなく一覧へ戻るボタン＝カード一覧の左下と同じ青丸にして役割の違いを見せる
+  const firstCardBack = currentIndex === 0;
+  const prevButtonColors = firstCardBack
+    ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
+    : { backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border };
+  const prevChevronColor = firstCardBack ? "#FFF" : theme.colors.textTertiary;
   const studyBand = inBand ? (
     <BandContent>
       <BandColumn
@@ -1775,7 +1781,7 @@ export default function StudySessionScreen() {
           </Pressable>
         )}
         <Pressable
-          style={[styles.bandBtn, styles.bandBtnOutline, { backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border }, bandDisabled && styles.bandBtnDisabled]}
+          style={[styles.bandBtn, styles.bandBtnOutline, prevButtonColors, bandDisabled && styles.bandBtnDisabled]}
           onPressIn={() => {
             pressNavigatedRef.current = false;
             if (curIdxRef.current > 0) startHold("prev");
@@ -1788,7 +1794,7 @@ export default function StudySessionScreen() {
           <Ionicons
             name="chevron-back"
             size={22}
-            color={currentIndex === 0 ? theme.colors.primary : theme.colors.textTertiary}
+            color={prevChevronColor}
           />
         </Pressable>
         <Pressable
@@ -2263,7 +2269,7 @@ export default function StudySessionScreen() {
           {(!isFlipped || browseMode) && !inBand && (
             <>
               <Pressable
-                style={[styles.navFab, styles.navFabFloating, { left: 20, bottom: insets.bottom + 16, backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border }]}
+                style={[styles.navFab, styles.navFabFloating, { left: 20, bottom: insets.bottom + 16 }, prevButtonColors]}
                 onPressIn={() => {
                   pressNavigatedRef.current = false;
                   if (curIdxRef.current > 0) startHold("prev");
@@ -2275,7 +2281,7 @@ export default function StudySessionScreen() {
                 <Ionicons
                   name="chevron-back"
                   size={24}
-                  color={currentIndex === 0 ? theme.colors.primary : theme.colors.textTertiary}
+                  color={prevChevronColor}
                 />
               </Pressable>
               <Pressable
@@ -2681,7 +2687,7 @@ export default function StudySessionScreen() {
               {/* 左: 前カードへ。先頭カードではセッションを抜けて戻る（配色を変えて区別）。帯があるときは帯へ（061 Phase 4） */}
               {!inBand && (
               <Pressable
-                style={[styles.navFab, { backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border }]}
+                style={[styles.navFab, prevButtonColors]}
                 onPressIn={() => {
                   pressNavigatedRef.current = false;
                   if (curIdxRef.current > 0) startHold("prev");
@@ -2693,7 +2699,7 @@ export default function StudySessionScreen() {
                 <Ionicons
                   name="chevron-back"
                   size={24}
-                  color={currentIndex === 0 ? theme.colors.primary : theme.colors.textTertiary}
+                  color={prevChevronColor}
                 />
               </Pressable>
               )}

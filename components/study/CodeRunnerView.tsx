@@ -532,8 +532,9 @@ export function CodeRunnerView({
       style={[
         styles.container,
         { backgroundColor: theme.cardTheme.codeBackground },
-        isRunning && { borderWidth: 2, borderColor: "#43A047" },
         isEditing && { borderWidth: 2, borderColor: "#FB8C00" },
+        // 実行中は編集中（⌘R）でも緑（カード編集と同じ）。終わればオレンジへ戻る
+        isRunning && { borderWidth: 2, borderColor: "#43A047" },
         isSelected &&
           !isEditing &&
           !isRunning && { borderWidth: 2, borderColor: theme.colors.primary },
@@ -544,8 +545,8 @@ export function CodeRunnerView({
       <Pressable
         style={[
           styles.header,
-          isRunning && { backgroundColor: CODE_STATE_HEADERS[theme.dark ? 'dark' : 'light'].running },
           isEditing && { backgroundColor: CODE_STATE_HEADERS[theme.dark ? 'dark' : 'light'].editing },
+          isRunning && { backgroundColor: CODE_STATE_HEADERS[theme.dark ? 'dark' : 'light'].running },
           isSelected && !isEditing && !isRunning && { backgroundColor: CODE_STATE_HEADERS[theme.dark ? 'dark' : 'light'].focus },
         ]}
         onTouchStart={() => { if (isEditingRef.current) suppress?.(); }}

@@ -621,6 +621,8 @@
     "goalScheduleRestore": "重新開啟",
     "goalScheduleKeep": "保持關閉",
     "studyGoalEnable": "目標張數",
+    "studyStartFullscreen": "以全螢幕開始",
+    "studyStartFullscreenInfo": "以全螢幕開啟學習畫面。\n即使在學習時切換顯示，下次學習仍依此設定開始。",
     "studyGoalCount": "目標",
     "studyGoalCountValue": "{{count}} 張",
     "studyGoalReachedBehavior": "達成時的動作",

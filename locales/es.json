@@ -652,6 +652,8 @@
     "goalScheduleRestore": "Volver a activarlos",
     "goalScheduleKeep": "Dejarlos desactivados",
     "studyGoalEnable": "Objetivo diario",
+    "studyStartFullscreen": "Empezar en pantalla completa",
+    "studyStartFullscreenInfo": "Abre la pantalla de estudio en pantalla completa.\nAunque cambies la vista durante el estudio, la siguiente sesión empezará con este ajuste.",
     "studyGoalCount": "Objetivo",
     "studyGoalCountValue": "{{count}} tarjetas",
     "studyGoalCountValue_one": "1 tarjeta",

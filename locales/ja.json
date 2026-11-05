@@ -621,6 +621,8 @@
     "goalScheduleRestore": "オンに戻す",
     "goalScheduleKeep": "オフのまま",
     "studyGoalEnable": "目標枚数",
+    "studyStartFullscreen": "全画面で開始",
+    "studyStartFullscreenInfo": "学習画面を全画面で開きます。\n学習中に表示を切り替えても、次の学習ではこの設定で開始されます。",
     "studyGoalCount": "目標",
     "studyGoalCountValue": "{{count}} 枚",
     "studyGoalReachedBehavior": "達成時の動作",

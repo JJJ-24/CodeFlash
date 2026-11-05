@@ -648,6 +648,8 @@
     "goalScheduleRestore": "Turn them on",
     "goalScheduleKeep": "Leave them off",
     "studyGoalEnable": "Daily goal",
+    "studyStartFullscreen": "Start in fullscreen",
+    "studyStartFullscreenInfo": "Opens the study screen in fullscreen.\nEven if you switch the view during study, your next session starts with this setting.",
     "studyGoalCount": "Goal",
     "studyGoalCountValue": "{{count}} cards",
     "studyGoalCountValue_one": "1 card",

@@ -387,6 +387,7 @@ iPadOS は**ハードキーボードの「修飾なし矢印」と Tab を OS �
 #### 学習・設定機能
 
 - **スケジューリングアルゴリズム**: `lib/fsrs.ts` が `ts-fsrs` ライブラリを使って FSRS アルゴリズムで次回復習日を計算する。`lib/sm2.ts` は `Grade` 型の定義のみ残存。`reviews` テーブルには FSRS 用カラム（`fsrsState`・`fsrsReps`・`fsrsLapses`・`fsrsScheduledDays`）がマイグレーション済み。
+- **全画面で開始**: `store/settings.ts` の `studyStartFullscreen`（学習設定の1行・無料・既定 OFF）を学習画面の `isFullscreen` の初期値に使う。⚠️ 「抜けたときの状態を覚える」方式にしない＝Esc・⌘W は全画面の解除が先なので、キーで抜けると毎回「全画面ではない」と記憶され、試しただけでも次回の開始が変わる。学習中の切り替えは設定を変えない。
 - **学習セッション終了**: `useStudySession.finishSession()` を呼ぶと残カードを何もせず即座に完了画面へ遷移する。学習画面ヘッダー右端の `play-skip-forward` ボタン、または `Q` キーから確認ダイアログ経由で呼び出す。
 - **デッキソート**: `store/settings.ts` の `deckSortOrder`（`'manual' | 'name' | 'cardCount'`）で制御。`'manual'` 時のみ長押しドラッグが有効。他のソートは Zustand の `decks` 配列を `.sort()` するだけで DB 順序を変えない。
 - **シャッフル学習**: `store/settings.ts` の `shuffleEnabled`（AsyncStorage永続化）で管理。学習タブ「学習一覧」行の右端にトグルボタン（ソートボタンと同形状）。ON 時は `useStudySession.loadSession` に `shuffle: true` を渡し、カード配列を Fisher-Yates でシャッフルする。セッション遷移時は `params: { shuffle: '1' | '0' }` で受け渡し。

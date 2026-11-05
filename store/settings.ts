@@ -202,6 +202,8 @@ interface SettingsValues {
   lastSearchField: string;
   fsrsDesiredRetention: number;
   studyHideEmpty: boolean;
+  // 学習画面を全画面で開く（学習中の切り替えでは変わらない）
+  studyStartFullscreen: boolean;
   gradeRankingSortBy: GradeRankingSortBy;
   gradeRankingPeriod: GradeRankingPeriod;
   gradeRankingDeckIds: string[];
@@ -333,6 +335,7 @@ const DEFS: { [K in keyof SettingsValues]: SettingDef<SettingsValues[K]> } = {
     normalize: clampRetention,
   },
   studyHideEmpty: { key: '@codeflash_study_hide_empty', default: false, parse: asBool },
+  studyStartFullscreen: { key: '@codeflash_study_start_fullscreen', default: false, parse: asBool },
   gradeRankingSortBy: { key: '@codeflash_grade_ranking_by_time', default: 'count', parse: parseGradeRankingSortBy },
   // 「学習の記録」の表示モード。**シートを開くたびにリセットしない**＝一覧のソートやフィルターと
   // 同じで直近の選択を覚える（4軸すべてに効くので「平均で見たい」等の好みが固定されうる）。
@@ -524,6 +527,7 @@ interface SettingsState extends SettingsValues {
   setLastSearchField: (v: string) => void;
   setFsrsDesiredRetention: (v: number) => void;
   setStudyHideEmpty: (v: boolean) => void;
+  setStudyStartFullscreen: (v: boolean) => void;
   setGradeRankingSortBy: (v: GradeRankingSortBy) => void;
   setRecordSheetMode: (v: RecordSheetMode) => void;
   setHeatmapMode: (v: HeatmapMode) => void;
@@ -590,6 +594,7 @@ export const useSettingsStore = create<SettingsState>((set) => {
     setLastSearchField: makeSetter('lastSearchField'),
     setFsrsDesiredRetention: makeSetter('fsrsDesiredRetention'),
     setStudyHideEmpty: makeSetter('studyHideEmpty'),
+    setStudyStartFullscreen: makeSetter('studyStartFullscreen'),
     setGradeRankingSortBy: makeSetter('gradeRankingSortBy'),
     setRecordSheetMode: makeSetter('recordSheetMode'),
     setHeatmapMode: makeSetter('heatmapMode'),

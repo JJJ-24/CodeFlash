@@ -78,6 +78,7 @@ export default function StudySettingsScreen() {
     studyTimerEndBehavior, setStudyTimerEndBehavior,
     studyTimerBreakMinutes, setStudyTimerBreakMinutes,
     studyTimerCycles, setStudyTimerCycles,
+    studyStartFullscreen, setStudyStartFullscreen,
     studyGoalEnabled, setStudyGoalEnabled,
     studyGoalCount, setStudyGoalCount,
     studyGoalReachedBehavior, setStudyGoalReachedBehavior,
@@ -888,6 +889,22 @@ export default function StudySettingsScreen() {
     />
   );
 
+  // 全画面で開始（無料）。ⓘ はアイコンだけで開く（アプリ全体の規約）
+  const fullscreenCard = (
+    <SettingsFocusGroup frame style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+      <SettingsFocusRow style={styles.notificationRow} onToggle={() => setStudyStartFullscreen(!studyStartFullscreen)}>
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text style={[styles.notificationLabel, { flex: 0, flexShrink: 1, color: theme.colors.text, fontSize: theme.fontSize.md }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+            {t('settings.studyStartFullscreen')}
+          </Text>
+          <Pressable onPress={() => toggleInfo('startFullscreen')} hitSlop={8}>{infoIcon('startFullscreen')}</Pressable>
+        </View>
+        <AppSwitch value={studyStartFullscreen} onValueChange={setStudyStartFullscreen} />
+      </SettingsFocusRow>
+      {infoBox('startFullscreen', 'settings.studyStartFullscreenInfo')}
+    </SettingsFocusGroup>
+  );
+
   // 非 Pro でも直接到達しうるので、ロック状態はここでも提示する（ペイウォールへ誘導）。
   if (!isPro) {
     return (
@@ -923,6 +940,7 @@ export default function StudySettingsScreen() {
             <Ionicons name="chevron-forward" size={theme.fontSize.lg} color={theme.colors.iconSubtle} />
           </View>
         </SettingsFocusCard>
+        {fullscreenCard}
         {goalCard}
         {speechCard}
         {goalConflictModal}
@@ -1177,6 +1195,8 @@ export default function StudySettingsScreen() {
         )}
         </>)}
       </SettingsFocusGroup>
+
+      {fullscreenCard}
 
       {goalCard}
       {speechCard}

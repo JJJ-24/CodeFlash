@@ -257,6 +257,7 @@ export default function StudySessionScreen() {
     studyGoalReachedBehavior,
     speechEnabled,
     speechAuto,
+    studyStartFullscreen,
   } = useSettingsStore();
   const { isPro } = useProStore();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
@@ -366,7 +367,8 @@ export default function StudySessionScreen() {
 
   const [grading, setGrading] = useState(false);
   const [prevGrade, setPrevGrade] = useState<Grade | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  // 開始時だけ設定を見る＝学習中の切り替えで設定は変わらない（Esc は全画面の解除が先なので、「抜けたときの状態を覚える」方式にしない）
+  const [isFullscreen, setIsFullscreen] = useState(studyStartFullscreen);
   const [showLinksModal, setShowLinksModal] = useState(false);
   const [showTagSheet, setShowTagSheet] = useState(false);
   // 現在カードのタグ（裏面のタグ行に表示）と、シート用の全タグ（開くたびに DB から取得）

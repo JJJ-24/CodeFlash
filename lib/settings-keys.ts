@@ -22,6 +22,7 @@ export const SETTINGS_ASYNC_STORAGE_KEYS = [
   '@codeflash_last_search_field',
   '@codeflash_fsrs_retention',
   '@codeflash_study_hide_empty',
+  '@codeflash_study_start_fullscreen',
   '@codeflash_grade_ranking_by_time',
   '@codeflash_grade_ranking_period',
   // デッキIDの配列。別データへの merge では存在しないIDになりうるが、

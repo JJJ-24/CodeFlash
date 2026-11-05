@@ -47,6 +47,89 @@ index 14a08b4..2c8f2d1 100644
    BOOL isHorizontal = _scrollView.contentSize.width > self.frame.size.width;
    if (isHorizontal) {
      return;
+diff --git a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm
+index 8f55121..77ffcc5 100644
+--- a/node_modules/react-native/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm
++++ b/node_modules/react-native/React/Fabric/Mounting/ComponentViews/TextInput/RCTTextInputComponentView.mm
+@@ -456,7 +456,8 @@ - (NSString *)textInputShouldChangeText:(NSString *)text inRange:(NSRange)range
+ {
+   const auto &props = static_cast<const TextInputProps &>(*_props);
+ 
+-  if (!_backedTextInputView.textWasPasted) {
++  // CodeFlash: JS からの書き換えを replaceRange で当てるとここを通る＝キー入力ではないので onKeyPress を出さない
++  if (!_backedTextInputView.textWasPasted && !_comingFromJS) {
+     if (_eventEmitter) {
+       const auto &textInputEventEmitter = static_cast<const TextInputEventEmitter &>(*_eventEmitter);
+       textInputEventEmitter.onKeyPress({
+@@ -788,6 +789,49 @@ - (void)_restoreTextSelectionAndIgnoreCaretChange:(BOOL)ignore
+   [_backedTextInputView setSelectedTextRange:range notifyDelegate:YES];
+ }
+ 
++// CodeFlash: 入力中の複数行の欄を JS が書き換えるとき（記号パレット・文字装飾・Tab のインデント・引用符の変換）、
++// `attributedText =` だと iOS の取り消し履歴が消えるので、変わった範囲だけを replaceRange で当てる（⌘Z で戻せる）。
++// 変換中（marked text）・文字が同じで見た目だけ違うときは当てない＝従来どおり全体を差し替える。
++- (BOOL)_replaceChangedRangeWithText:(NSString *)newText
++{
++  if (!_comingFromJS || !static_cast<const TextInputProps &>(*_props).multiline ||
++      !_backedTextInputView.isFirstResponder || _backedTextInputView.markedTextRange) {
++    return NO;
++  }
++  NSString *oldText = _backedTextInputView.attributedText.string;
++  NSUInteger oldLength = oldText.length;
++  NSUInteger newLength = newText.length;
++  NSUInteger maxCommon = MIN(oldLength, newLength);
++  NSUInteger prefix = 0;
++  while (prefix < maxCommon && [oldText characterAtIndex:prefix] == [newText characterAtIndex:prefix]) {
++    prefix++;
++  }
++  // 絵文字などのサロゲートペアを範囲の境界で割らない
++  if (prefix > 0 && CFStringIsSurrogateHighCharacter([oldText characterAtIndex:prefix - 1])) {
++    prefix--;
++  }
++  NSUInteger suffix = 0;
++  while (suffix < maxCommon - prefix &&
++         [oldText characterAtIndex:oldLength - suffix - 1] == [newText characterAtIndex:newLength - suffix - 1]) {
++    suffix++;
++  }
++  if (suffix > 0 && CFStringIsSurrogateLowCharacter([oldText characterAtIndex:oldLength - suffix])) {
++    suffix--;
++  }
++  if (prefix + suffix == oldLength && oldLength == newLength) {
++    return NO;
++  }
++  UITextPosition *begin = _backedTextInputView.beginningOfDocument;
++  UITextPosition *start = [_backedTextInputView positionFromPosition:begin offset:prefix];
++  UITextPosition *end = [_backedTextInputView positionFromPosition:begin offset:oldLength - suffix];
++  if (!start || !end) {
++    return NO;
++  }
++  [_backedTextInputView replaceRange:[_backedTextInputView textRangeFromPosition:start toPosition:end]
++                            withText:[newText substringWithRange:NSMakeRange(prefix, newLength - prefix - suffix)]];
++  return [_backedTextInputView.attributedText.string isEqualToString:newText];
++}
++
+ - (void)_setAttributedString:(NSAttributedString *)attributedString
+ {
+   if ([self _textOf:attributedString equals:_backedTextInputView.attributedText]) {
+@@ -795,13 +839,15 @@ - (void)_setAttributedString:(NSAttributedString *)attributedString
+   }
+   UITextRange *selectedRange = _backedTextInputView.selectedTextRange;
+   NSInteger oldTextLength = _backedTextInputView.attributedText.string.length;
+-  _backedTextInputView.attributedText = attributedString;
++  NSInteger offsetStart = [_backedTextInputView offsetFromPosition:_backedTextInputView.beginningOfDocument
++                                                        toPosition:selectedRange.start];
++  if (![self _replaceChangedRangeWithText:attributedString.string]) {
++    _backedTextInputView.attributedText = attributedString;
++  }
+   // Updating the UITextView attributedText, for example changing the lineHeight, the color or adding
+   // a new paragraph with \n, causes the cursor to move to the end of the Text and scroll.
+   // This is fixed by restoring the cursor position and scrolling to that position (iOS issue 652653).
+   // Maintaining a cursor position relative to the end of the old text.
+-  NSInteger offsetStart = [_backedTextInputView offsetFromPosition:_backedTextInputView.beginningOfDocument
+-                                                        toPosition:selectedRange.start];
+   NSInteger offsetFromEnd = oldTextLength - offsetStart;
+   NSInteger newOffset = attributedString.string.length - offsetFromEnd;
+   UITextPosition *position = [_backedTextInputView positionFromPosition:_backedTextInputView.beginningOfDocument
 diff --git a/node_modules/react-native/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm b/node_modules/react-native/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm
 index 5f9847a..b240fbf 100644
 --- a/node_modules/react-native/ReactCommon/react/renderer/textlayoutmanager/platform/ios/react/renderer/textlayoutmanager/RCTTextLayoutManager.mm

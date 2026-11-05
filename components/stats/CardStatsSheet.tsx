@@ -21,10 +21,15 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 
+import { getCardPreview } from '@/lib/cardPreview';
+import { getCardById } from '@/lib/database/cards';
+import { getDeckById } from '@/lib/database/decks';
+import { resolveDeckIconColors } from '@/lib/deckIconColors';
 import { GRADE_COLORS, MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import { getCardGradeHistory, getCardGradeStats, getCardNextReviewDate } from '@/lib/database/reviews';
 import { localDateStr } from '@/lib/database/utils';
 import type { CardGradeStats } from '@/lib/database/reviews';
+import type { Card, Deck } from '@/types';
 
 interface Props {
   cardId: string | null;
@@ -52,6 +57,8 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
   const [stats, setStats] = useState<CardGradeStats | null>(null);
   const [history, setHistory] = useState<{ grade: number; reviewedAt: string }[]>([]);
   const [nextReviewDate, setNextReviewDate] = useState<string | null>(null);
+  const [card, setCard] = useState<Card | null>(null);
+  const [deck, setDeck] = useState<Deck | null>(null);
 
   const visible = cardId !== null;
   const [mounted, setMounted] = useState(visible);
@@ -93,7 +100,12 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
   const [prevCardId, setPrevCardId] = useState(cardId);
   if (cardId !== prevCardId) {
     setPrevCardId(cardId);
-    if (cardId) setLoading(true);
+    if (cardId) {
+      setLoading(true);
+      // 前に開いたカードの名前が一瞬出ないように（数字は loading が隠すが、カードの行は固定部分なので隠れない）
+      setCard(null);
+      setDeck(null);
+    }
   }
   useEffect(() => {
     if (!cardId) return;
@@ -101,11 +113,17 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
       getCardGradeStats(db, cardId),
       getCardGradeHistory(db, cardId),
       getCardNextReviewDate(db, cardId),
+      getCardById(db, cardId).then(async (c) => ({
+        c,
+        d: c ? await getDeckById(db, c.deckId) : null,
+      })),
     ])
-      .then(([s, h, n]) => {
+      .then(([s, h, n, { c, d }]) => {
         setStats(s);
         setHistory(h);
         setNextReviewDate(n);
+        setCard(c);
+        setDeck(d);
       })
       .finally(() => setLoading(false));
   }, [cardId, db]);
@@ -160,7 +178,38 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
         <Pressable onPress={onClose} hitSlop={8} style={{ position: 'absolute', top: 14, right: 16, padding: 4, zIndex: 1 }}>
           <Ionicons name="close-outline" size={24} color={theme.colors.iconSubtle} />
         </Pressable>
-        <View style={{ maxWidth: sheetMaxWidth, width: '100%', alignSelf: 'center' }}>
+        {/* どのカードの統計か（行がシートに隠れることがあり、検索・タグ・ランキングはデッキも混ざる）。記録の無いカードでも出す */}
+        {card && (
+          <View style={[styles.cardInfo, { maxWidth: sheetMaxWidth, borderBottomColor: theme.colors.border }]}>
+            <Text
+              numberOfLines={2}
+              style={{ color: theme.colors.text, fontSize: theme.fontSize.sm }}
+              maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
+            >
+              {getCardPreview(card.frontContent, t('card.imageBlock')) || t('card.noText')}
+            </Text>
+            {deck && (
+              <View style={styles.deckRow}>
+                {deck.iconName && (
+                  <Ionicons
+                    name={deck.iconName as any}
+                    size={theme.fontSize.sm}
+                    color={resolveDeckIconColors(deck.colorHex, theme).color}
+                  />
+                )}
+                <Text
+                  numberOfLines={1}
+                  style={{ flexShrink: 1, color: theme.colors.textSecondary, fontSize: theme.fontSize.xs }}
+                  maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
+                >
+                  {deck.name}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
+        {/* flexShrink：シートの上限（80%）を超えたら統計の部分だけスクロールする（カードの行のぶん高くなるので、無いと下が切れて届かない） */}
+        <View style={{ maxWidth: sheetMaxWidth, width: '100%', alignSelf: 'center', flexShrink: 1 }}>
 
         {loading ? (
           <View style={styles.center}>
@@ -412,6 +461,19 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontWeight: '700',
+  },
+  cardInfo: {
+    width: '100%',
+    alignSelf: 'center',
+    gap: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  deckRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   center: {
     height: 120,

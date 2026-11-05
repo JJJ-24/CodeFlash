@@ -1303,14 +1303,14 @@ export default function StudySessionScreen() {
             >
               <Ionicons name="pencil-sharp" size={26} color={theme.colors.primary} />
             </Pressable>
-            {/* 閲覧モードは集計画面が無く「終了＝戻る」なので、戻るボタンと重複する ✓ は出さない */}
+            {/* 閲覧モードは集計画面が無く「終了＝戻る」なので、戻るボタンと重複する終了ボタンは出さない */}
             {!browseMode && (
               <Pressable
                 onPress={handleFinishSession}
                 style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
                 hitSlop={4}
               >
-                <Ionicons name="checkmark-done-outline" size={26} color={theme.colors.primary} />
+                <Ionicons name="play-skip-forward" size={26} color={theme.colors.primary} />
               </Pressable>
             )}
           </>
@@ -1686,7 +1686,7 @@ export default function StudySessionScreen() {
 
   /** 達成ピル（「お知らせ」＝`'pill'` 用）。配色は ArchivePill と同じテーマ反転＝カードから確実に浮く。
    *  `pointerEvents="none"` ＝**タップ標的にしない**（2.5秒の的は押し損ねやすく、外すと
-   *  カードがフリップする）。学習を完了したいときはヘッダーの ✓ か Q キーを使う。 */
+   *  カードがフリップする）。学習を完了したいときはヘッダーの終了ボタンか Q キーを使う。 */
   const renderGoalPill = (top: number) =>
     goalPillVisible ? (
       <View pointerEvents="none" style={[styles.goalPillOverlay, { top }]}>
@@ -2082,7 +2082,7 @@ export default function StudySessionScreen() {
               onPress={handleFinishSession}
             >
               <Ionicons
-                name="checkmark-done-outline"
+                name="play-skip-forward"
                 size={Math.round(theme.fontSize.xl)}
                 color={theme.colors.iconSubtle}
               />
@@ -2418,14 +2418,14 @@ export default function StudySessionScreen() {
             >
               <Ionicons name="pencil-sharp" size={26} color={theme.colors.primary} />
             </Pressable>
-            {/* 閲覧モードは集計画面が無く「終了＝戻る」なので ✓ は出さない（iPhone と同じ） */}
+            {/* 閲覧モードは集計画面が無く「終了＝戻る」なので終了ボタンは出さない（iPhone と同じ） */}
             {!browseMode && (
               <Pressable
                 onPress={handleFinishSession}
                 style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
                 hitSlop={4}
               >
-                <Ionicons name="checkmark-done-outline" size={26} color={theme.colors.primary} />
+                <Ionicons name="play-skip-forward" size={26} color={theme.colors.primary} />
               </Pressable>
             )}
           </View>

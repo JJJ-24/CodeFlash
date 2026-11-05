@@ -57,8 +57,8 @@ export default function TabsLayout() {
           title: t('tabs.home'),
           // ホームも 2026-10-31 に標準ヘッダーへ戻した（061 Phase 2。自前にしていた経緯は 8b447b8）
           headerTitle: () => <Text pointerEvents="none" style={{ fontSize: theme.fontSize.lg, fontWeight: '600', color: theme.colors.text }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>{t('tabs.home')}</Text>,
-          tabBarIcon: ({ color, size }) => (
-            <TabIcon name="home-outline" color={color} size={size} />
+          tabBarIcon: ({ focused, color, size }) => (
+            <TabIcon name={focused ? "home" : "home-outline"} color={color} size={size} />
           ),
         }}
       />
@@ -67,8 +67,8 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.study'),
           headerTitle: () => <Text pointerEvents="none" style={{ fontSize: theme.fontSize.lg, fontWeight: '600', color: theme.colors.text }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>{t('tabs.study')}</Text>,
-          tabBarIcon: ({ color, size }) => (
-            <TabIcon name="book-outline" color={color} size={size} />
+          tabBarIcon: ({ focused, color, size }) => (
+            <TabIcon name={focused ? "book" : "book-outline"} color={color} size={size} />
           ),
         }}
       />
@@ -77,8 +77,8 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.stats'),
           headerTitle: () => <Text pointerEvents="none" style={{ fontSize: theme.fontSize.lg, fontWeight: '600', color: theme.colors.text }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>{t('tabs.stats')}</Text>,
-          tabBarIcon: ({ color, size }) => (
-            <TabIcon name="bar-chart-outline" color={color} size={size} />
+          tabBarIcon: ({ focused, color, size }) => (
+            <TabIcon name={focused ? "bar-chart" : "bar-chart-outline"} color={color} size={size} />
           ),
         }}
       />
@@ -87,8 +87,8 @@ export default function TabsLayout() {
         options={{
           title: t('tabs.settings'),
           headerTitle: () => <Text pointerEvents="none" style={{ fontSize: theme.fontSize.lg, fontWeight: '600', color: theme.colors.text }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>{t('tabs.settings')}</Text>,
-          tabBarIcon: ({ color, size }) => (
-            <TabIcon name="settings-outline" color={color} size={size} />
+          tabBarIcon: ({ focused, color, size }) => (
+            <TabIcon name={focused ? "settings" : "settings-outline"} color={color} size={size} />
           ),
         }}
       />

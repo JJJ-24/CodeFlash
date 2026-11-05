@@ -599,7 +599,7 @@ export default function TagsScreen() {
             hitSlop={4}
           >
             <Ionicons
-              name={selectionMode ? 'close' : 'albums-outline'}
+              name={selectionMode ? 'close' : 'checkbox-outline'}
               size={26}
               color={theme.colors.primary}
             />

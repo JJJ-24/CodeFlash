@@ -436,7 +436,7 @@ export default function TagCardsScreen() {
               hitSlop={4}
               accessibilityLabel={t('card.select')}
             >
-              <Ionicons name={selectionMode ? 'close' : 'albums-outline'} size={26} color={theme.colors.primary} />
+              <Ionicons name={selectionMode ? 'close' : 'checkbox-outline'} size={26} color={theme.colors.primary} />
             </Pressable>
           ) : (
             <View style={{ width: 36 }} />
@@ -567,7 +567,11 @@ export default function TagCardsScreen() {
                   >
                     {preview || t('card.noText')}
                   </Text>
-                  {effectiveArchived && (
+                  {/* デッキが混ざる一覧なので、アーカイブの理由を行ごとに分ける（archive＝カード自身／file-tray-full＝デッキ）。淡い表示は両方 */}
+                  {!!deck?.archived && (
+                    <Ionicons name="file-tray-full" size={theme.fontSize.lg} color={theme.colors.textTertiary} />
+                  )}
+                  {item.archived && (
                     <Ionicons name="archive" size={theme.fontSize.lg} color={theme.colors.textTertiary} />
                   )}
                   {!selectionMode && (

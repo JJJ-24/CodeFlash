@@ -30,6 +30,9 @@ const ICON_TOKENS: Record<string, React.ComponentProps<typeof Ionicons>['name']>
   palette: 'color-palette-outline',
   archive: 'archive-outline',
   unarchive: 'arrow-undo-outline',
+  // 一覧の行・ヘッダーに出るアーカイブ中の印（ボタンの archive と違い塗りつぶし）。実物と同じアイコン。
+  archived: 'archive',
+  deckArchived: 'file-tray-full',
   trash: 'trash-outline',
   pencil: 'pencil-sharp',
   analytics: 'analytics-sharp',

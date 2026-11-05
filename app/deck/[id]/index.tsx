@@ -154,7 +154,8 @@ const CardRow = memo(function CardRow(props: CardRowProps) {
             <Text allowFontScaling={false} style={[styles.newBadgeText, { color: theme.colors.primaryText, fontSize: theme.fontSize.xs }]}>{`×${bulkDragCount}`}</Text>
           </View>
         )}
-        {effectiveArchived && (
+        {/* 行のアイコンはカード自身のアーカイブだけ（デッキのアーカイブは全行同じなのでヘッダーに1つ出す）。淡い表示は両方 */}
+        {item.archived && (
           <Ionicons name="archive" size={theme.fontSize.lg} color={theme.colors.textTertiary} />
         )}
         {!isSelMode && (
@@ -1248,7 +1249,11 @@ export default function DeckDetailScreen() {
               hitSlop={HEADER_BUTTON_HIT_SLOP}
               style={{ maxWidth: '100%', alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 4 }}
             >
-              {!selectionMode && deck?.iconName && (
+              {/* デッキのアイコンの場所に出す（並べると タイトルの周りがうるさい＝後ろにキーボードのアイコンもある）。全行が淡い理由をここで示す */}
+              {!selectionMode && deck?.archived && (
+                <Ionicons name="file-tray-full" size={20} color={theme.colors.textTertiary} />
+              )}
+              {!selectionMode && !deck?.archived && deck?.iconName && (
                 <Ionicons
                   name={deck.iconName as any}
                   size={20}
@@ -1288,7 +1293,7 @@ export default function DeckDetailScreen() {
             hitSlop={4}
           >
             <Ionicons
-              name={selectionMode ? 'close' : 'albums-outline'}
+              name={selectionMode ? 'close' : 'checkbox-outline'}
               size={26}
               color={theme.colors.primary}
             />

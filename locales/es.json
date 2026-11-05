@@ -10,7 +10,7 @@
     "sortDescName": "Ordenado por nombre",
     "sortDescCardCount": "Más tarjetas primero",
     "deckListInfoLabel": "Sobre la lista de mazos",
-    "deckListInfoMessage": "[Tocar]\n  Abrir la lista de tarjetas\n  {{pencil}} Editar mazo\n[Deslizar]\n  Archivar / Eliminar\n※ No disponible en el modo {{menu}} con {{unlock}} desbloqueado\n\n[Modo de orden]\n  {{menu}} Mantener pulsado y arrastrar\n  {{name}} Nombre (A→Z)\n  {{count}} Número de tarjetas\nEl orden también se aplica a las pestañas Estudio y Estadísticas."
+    "deckListInfoMessage": "[Tocar]\n  Abrir la lista de tarjetas\n  {{pencil}} Editar mazo\n[Deslizar]\n  Archivar / Eliminar\n※ No disponible en el modo {{menu}} con {{unlock}} desbloqueado\n[Archivado]\n  {{deckArchived}} Mazo\n\n[Modo de orden]\n  {{menu}} Mantener pulsado y arrastrar\n  {{name}} Nombre (A→Z)\n  {{count}} Número de tarjetas\nEl orden también se aplica a las pestañas Estudio y Estadísticas."
   },
   "deck": {
     "new": "Nuevo mazo",
@@ -188,7 +188,7 @@
     "removeFromCardsConfirm": "¿Quitar la etiqueta «{{name}}» de las {{count}} tarjetas seleccionadas?",
     "removeFromCardsConfirm_one": "¿Quitar la etiqueta «{{name}}» de la tarjeta seleccionada?",
     "cardListInfoLabel": "Sobre las tarjetas de la etiqueta",
-    "cardListInfoMessage": "[Tocar]\n  Abrir el editor\n  {{analytics}} Estadísticas de la tarjeta (Pro)\n[Deslizar]\n  Archivar / Eliminar\n\nEl orden sigue al ajuste de la lista de tarjetas del mazo.",
+    "cardListInfoMessage": "[Tocar]\n  Abrir el editor\n  {{analytics}} Estadísticas de la tarjeta (Pro)\n[Deslizar]\n  Archivar / Eliminar\n[Archivado]\n  {{archived}} Tarjeta\n  {{deckArchived}} Mazo\n\nEl orden sigue al ajuste de la lista de tarjetas del mazo.",
     "cardSelectInfoLabel": "Sobre el modo de selección",
     "cardSelectInfoMessage": "[Tocar]\n  Seleccionar o quitar\n[Botones de abajo]\n  {{selectAll}} Seleccionar todo o nada\n  {{pricetag}} Quitar la etiqueta\n  {{archive}} Archivar\n※ Las tarjetas a las que quites la etiqueta salen de esta lista (no se eliminan)\n※ Con «En uso» también salen las que archives",
     "selectHint": "Selecciona etiquetas",
@@ -245,7 +245,7 @@
     "archivedPill": "Archivada",
     "unarchivedPill": "Desarchivada",
     "listInfoLabel": "Sobre la lista de tarjetas",
-    "listInfoMessage": "[Tocar]\n  Abrir el editor\n  {{analytics}} Estadísticas de la tarjeta (Pro)\n[Deslizar]\n  Izquierda: Archivar / Eliminar\n  Derecha: Estudiar desde aquí\n※ No disponible en el modo {{menu}} con {{unlock}} desbloqueado\n[{{play}} Empezar a estudiar]\n  Abrir la pantalla de estudio\nSolo las tarjetas que toca repasar (incluidas las de reaprendizaje) actualizan el historial.\n\n[Modo de orden]\n  {{menu}} Mantener pulsado y arrastrar\n  {{newest}} Más recientes primero\n  {{oldest}} Más antiguas primero\n※ Solo cuando se muestra «Todo»",
+    "listInfoMessage": "[Tocar]\n  Abrir el editor\n  {{analytics}} Estadísticas de la tarjeta (Pro)\n[Deslizar]\n  Izquierda: Archivar / Eliminar\n  Derecha: Estudiar desde aquí\n※ No disponible en el modo {{menu}} con {{unlock}} desbloqueado\n[{{play}} Empezar a estudiar]\n  Abrir la pantalla de estudio\nSolo las tarjetas que toca repasar (incluidas las de reaprendizaje) actualizan el historial.\n[Archivado]\n  {{archived}} Tarjeta\n  {{deckArchived}} Mazo\n\n[Modo de orden]\n  {{menu}} Mantener pulsado y arrastrar\n  {{newest}} Más recientes primero\n  {{oldest}} Más antiguas primero\n※ Solo cuando se muestra «Todo»",
     "reorderHintMessage": "Para reordenar las tarjetas, pon el filtro en «Todo», cambia al modo {{menu}} y luego mantén pulsada una tarjeta y arrástrala.",
     "sortDescNewest": "Más recientes primero",
     "sortDescOldest": "Más antiguas primero",
@@ -766,8 +766,8 @@
     "cardListTitle": "Lista de tarjetas",
     "listInfoLabel": "Sobre esta lista",
     "selectInfoLabel": "Sobre el modo de selección",
-    "deckListInfoMessage": "[Tocar]\n  Abrir la lista de tarjetas\n[Deslizar]\n  Desarchivar / Eliminar",
-    "cardListInfoMessage": "[Tocar]\n  Abrir el editor\n[Deslizar]\n  Desarchivar / Eliminar\n※ Las tarjetas de un mazo archivado se gestionan en la pestaña «Mazos»",
+    "deckListInfoMessage": "[Tocar]\n  Abrir la lista de tarjetas\n[Deslizar]\n  Desarchivar / Eliminar\n[Archivado]\n  {{deckArchived}} Mazo",
+    "cardListInfoMessage": "[Tocar]\n  Abrir el editor\n[Deslizar]\n  Desarchivar / Eliminar\n※ Las tarjetas de un mazo archivado se gestionan en la pestaña «Mazos»\n[Archivado]\n  {{archived}} Tarjeta\n  {{deckArchived}} Mazo",
     "selectInfoMessage": "[Tocar]\n  Seleccionar o quitar\n[Botones de abajo]\n  {{selectAll}} Seleccionar todo o nada\n  {{unarchive}} Desarchivar\n  {{trash}} Eliminar",
     "noDecks": "No hay mazos archivados",
     "noDecksSub": "Puedes archivar desde la edición\ndel mazo o deslizando a la izquierda",

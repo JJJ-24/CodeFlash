@@ -134,7 +134,7 @@ function DeckCard({
       </View>
       <View style={styles.cardActions}>
         {deck.archived && (
-          <Ionicons name="archive" size={theme.fontSize.lg} color={theme.colors.textTertiary} style={{ marginRight: 4 }} />
+          <Ionicons name="file-tray-full" size={theme.fontSize.lg} color={theme.colors.textTertiary} style={{ marginRight: 4 }} />
         )}
         <CountBadge value={deck.cardCount} backgroundColor={theme.dark ? '#4B5563' : '#8B949E'} style={{ marginRight: 8 }} />
         <Pressable

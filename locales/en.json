@@ -10,7 +10,7 @@
     "sortDescName": "Sorted by deck name",
     "sortDescCardCount": "Most cards first",
     "deckListInfoLabel": "About deck list",
-    "deckListInfoMessage": "[Tap]\n  Open card list\n  {{pencil}} Edit deck\n[Swipe]\n  Archive / Delete\n※ Not available in {{menu}} mode when {{unlock}} unlocked\n\n[Reorder mode]\n  {{menu}} Long-press drag\n  {{name}} Name (A→Z)\n  {{count}} Card count\nOrder also applies to the Study and Stats tabs."
+    "deckListInfoMessage": "[Tap]\n  Open card list\n  {{pencil}} Edit deck\n[Swipe]\n  Archive / Delete\n※ Not available in {{menu}} mode when {{unlock}} unlocked\n[Archived]\n  {{deckArchived}} Deck\n\n[Reorder mode]\n  {{menu}} Long-press drag\n  {{name}} Name (A→Z)\n  {{count}} Card count\nOrder also applies to the Study and Stats tabs."
   },
   "deck": {
     "new": "New Deck",
@@ -186,7 +186,7 @@
     "removeFromCardsAction": "Remove",
     "removeFromCardsConfirm": "Remove the tag \"{{name}}\" from {{count}} selected cards?",
     "cardListInfoLabel": "About tag card list",
-    "cardListInfoMessage": "[Tap]\n  Open editor\n  {{analytics}} Card stats (Pro)\n[Swipe]\n  Archive / Delete\n\nOrder follows the sort setting of the deck's card list.",
+    "cardListInfoMessage": "[Tap]\n  Open editor\n  {{analytics}} Card stats (Pro)\n[Swipe]\n  Archive / Delete\n[Archived]\n  {{archived}} Card\n  {{deckArchived}} Deck\n\nOrder follows the sort setting of the deck's card list.",
     "cardSelectInfoLabel": "About select mode",
     "cardSelectInfoMessage": "[Tap]\n  Select / deselect\n[Bottom buttons]\n  {{selectAll}} Select all / none\n  {{pricetag}} Remove tag\n  {{archive}} Archive\n※ Cards you untag leave this list (the cards themselves stay)\n※ In \"Active\", cards you archive leave the list too",
     "selectHint": "Select tags",
@@ -243,7 +243,7 @@
     "archivedPill": "Archived",
     "unarchivedPill": "Unarchived",
     "listInfoLabel": "About card list",
-    "listInfoMessage": "[Tap]\n  Open editor\n  {{analytics}} Card stats (Pro)\n[Swipe]\n  Left: Archive / Delete\n  Right: Study from here\n※ Not available in {{menu}} mode when {{unlock}} unlocked\n[{{play}} Start study]\n  Open study screen\nOnly review-due cards (including relearning) update your study history.\n\n[Reorder mode]\n  {{menu}} Long-press drag\n  {{newest}} Newest first\n  {{oldest}} Oldest first\n※ Only when \"All\" is shown",
+    "listInfoMessage": "[Tap]\n  Open editor\n  {{analytics}} Card stats (Pro)\n[Swipe]\n  Left: Archive / Delete\n  Right: Study from here\n※ Not available in {{menu}} mode when {{unlock}} unlocked\n[{{play}} Start study]\n  Open study screen\nOnly review-due cards (including relearning) update your study history.\n[Archived]\n  {{archived}} Card\n  {{deckArchived}} Deck\n\n[Reorder mode]\n  {{menu}} Long-press drag\n  {{newest}} Newest first\n  {{oldest}} Oldest first\n※ Only when \"All\" is shown",
     "reorderHintMessage": "To reorder cards, set the filter to \"All\", switch to {{menu}} mode, then long-press a card and drag.",
     "sortDescNewest": "Newest first",
     "sortDescOldest": "Oldest first",
@@ -764,8 +764,8 @@
     "cardListTitle": "Card List",
     "listInfoLabel": "About this list",
     "selectInfoLabel": "About select mode",
-    "deckListInfoMessage": "[Tap]\n  Open the card list\n[Swipe]\n  Unarchive / Delete",
-    "cardListInfoMessage": "[Tap]\n  Open editor\n[Swipe]\n  Unarchive / Delete\n※ Cards inside an archived deck are handled on the \"Decks\" tab",
+    "deckListInfoMessage": "[Tap]\n  Open the card list\n[Swipe]\n  Unarchive / Delete\n[Archived]\n  {{deckArchived}} Deck",
+    "cardListInfoMessage": "[Tap]\n  Open editor\n[Swipe]\n  Unarchive / Delete\n※ Cards inside an archived deck are handled on the \"Decks\" tab\n[Archived]\n  {{archived}} Card\n  {{deckArchived}} Deck",
     "selectInfoMessage": "[Tap]\n  Select / deselect\n[Bottom buttons]\n  {{selectAll}} Select all / none\n  {{unarchive}} Unarchive\n  {{trash}} Delete",
     "noDecks": "No archived decks",
     "noDecksSub": "Archive from deck edit\nor by swiping left",

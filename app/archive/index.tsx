@@ -441,7 +441,19 @@ export default function ArchiveScreen() {
               {deck ? t('common.cardsCount', { count: deck.cardCount }) : (ownerDeck?.name ?? '')}
             </Text>
           </View>
-          <Ionicons name="archive" size={theme.fontSize.lg} color={theme.colors.textTertiary} />
+          {/* カードを解除してもデッキがアーカイブ中なら学習には戻らない＝それが見えるよう並べる（タグ別カード一覧と同じ） */}
+          {!!ownerDeck?.archived && (
+            <Ionicons name="file-tray-full" size={theme.fontSize.lg} color={theme.colors.textTertiary} />
+          )}
+          <Ionicons name={deck ? 'file-tray-full' : 'archive'} size={theme.fontSize.lg} color={theme.colors.textTertiary} />
+          {/* タップの行き先の手がかり（ホームの > ・カード一覧の鉛筆と同じ）。デッキの編集はホームの「すべて」から＝この画面は解除と削除の場所 */}
+          {!selectionMode && (deck ? (
+            <Ionicons name="chevron-forward" size={theme.fontSize.lg} color={theme.colors.textTertiary} />
+          ) : (
+            <Pressable onPress={() => { setFocusedIndex(index); openItem(item); }} hitSlop={8} style={{ padding: 4 }}>
+              <Ionicons name="pencil-sharp" size={theme.fontSize.xxl} color={theme.colors.primary} />
+            </Pressable>
+          ))}
         </Pressable>
       </SwipeToDeleteRow>
     );
@@ -492,7 +504,7 @@ export default function ArchiveScreen() {
               hitSlop={4}
               accessibilityLabel={t('card.select')}
             >
-              <Ionicons name={selectionMode ? 'close' : 'albums-outline'} size={26} color={theme.colors.primary} />
+              <Ionicons name={selectionMode ? 'close' : 'checkbox-outline'} size={26} color={theme.colors.primary} />
             </Pressable>
           ) : (
             <View style={{ width: 36 }} />

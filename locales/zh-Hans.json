@@ -10,7 +10,7 @@
     "sortDescName": "按名称",
     "sortDescCardCount": "按卡片数量（多→少）",
     "deckListInfoLabel": "牌组列表说明",
-    "deckListInfoMessage": "[点按]\n  进入卡片列表\n  {{pencil}} 编辑牌组\n[滑动]\n  归档・删除\n※ {{menu}} 模式・{{unlock}} 解锁时不可用\n\n[排序模式]\n  {{menu}} 长按拖动\n  {{name}} 按名称（A→Z）\n  {{count}} 按卡片数量\n排列顺序也会反映到学习和统计标签页。"
+    "deckListInfoMessage": "[点按]\n  进入卡片列表\n  {{pencil}} 编辑牌组\n[滑动]\n  归档・删除\n※ {{menu}} 模式・{{unlock}} 解锁时不可用\n[已归档]\n  {{deckArchived}} 牌组\n\n[排序模式]\n  {{menu}} 长按拖动\n  {{name}} 按名称（A→Z）\n  {{count}} 按卡片数量\n排列顺序也会反映到学习和统计标签页。"
   },
   "deck": {
     "new": "新建牌组",
@@ -176,7 +176,7 @@
     "removeFromCardsAction": "移除",
     "removeFromCardsConfirm": "要从所选的 {{count}} 张卡片中移除标签“{{name}}”吗？",
     "cardListInfoLabel": "标签卡片列表说明",
-    "cardListInfoMessage": "[点按]\n  进入编辑界面\n  {{analytics}} 卡片统计（Pro）\n[滑动]\n  归档・删除\n\n排列顺序与牌组卡片列表的设置联动。",
+    "cardListInfoMessage": "[点按]\n  进入编辑界面\n  {{analytics}} 卡片统计（Pro）\n[滑动]\n  归档・删除\n[已归档]\n  {{archived}} 卡片\n  {{deckArchived}} 牌组\n\n排列顺序与牌组卡片列表的设置联动。",
     "cardSelectInfoLabel": "选择模式说明",
     "cardSelectInfoMessage": "[点按]\n  选择/取消选择\n[底部按钮]\n  {{selectAll}} 全选/全部取消\n  {{pricetag}} 移除标签\n  {{archive}} 归档\n※ 移除标签的卡片会从列表中消失（卡片不会被删除）\n※ 在“使用中”视图下，已归档的卡片也会消失",
     "selectHint": "选择标签",
@@ -231,7 +231,7 @@
     "archivedPill": "已归档",
     "unarchivedPill": "已取消归档",
     "listInfoLabel": "卡片列表说明",
-    "listInfoMessage": "[点按]\n  进入编辑界面\n  {{analytics}} 卡片统计（Pro）\n[滑动]\n  向左：归档・删除\n  向右：从这里开始学习\n※ {{menu}} 模式・{{unlock}} 解锁时不可用\n[{{play}} 开始学习]\n  进入学习界面\n只有复习对象卡片（含重新学习）会更新学习记录。\n\n[排序模式]\n  {{menu}} 长按拖动\n  {{newest}} 从新到旧\n  {{oldest}} 从旧到新\n※ 仅在显示“全部”时",
+    "listInfoMessage": "[点按]\n  进入编辑界面\n  {{analytics}} 卡片统计（Pro）\n[滑动]\n  向左：归档・删除\n  向右：从这里开始学习\n※ {{menu}} 模式・{{unlock}} 解锁时不可用\n[{{play}} 开始学习]\n  进入学习界面\n只有复习对象卡片（含重新学习）会更新学习记录。\n[已归档]\n  {{archived}} 卡片\n  {{deckArchived}} 牌组\n\n[排序模式]\n  {{menu}} 长按拖动\n  {{newest}} 从新到旧\n  {{oldest}} 从旧到新\n※ 仅在显示“全部”时",
     "reorderHintMessage": "要给卡片排序，请把筛选切换为“全部”，选择 {{menu}} 模式，然后长按卡片并拖动。",
     "sortDescNewest": "从新到旧",
     "sortDescOldest": "从旧到新",
@@ -732,8 +732,8 @@
     "cardListTitle": "卡片列表",
     "listInfoLabel": "列表说明",
     "selectInfoLabel": "选择模式说明",
-    "deckListInfoMessage": "[点按]\n  进入卡片列表\n[滑动]\n  取消归档・删除",
-    "cardListInfoMessage": "[点按]\n  进入编辑界面\n[滑动]\n  取消归档・删除\n※ 已归档牌组中的卡片在“牌组”标签页中处理",
+    "deckListInfoMessage": "[点按]\n  进入卡片列表\n[滑动]\n  取消归档・删除\n[已归档]\n  {{deckArchived}} 牌组",
+    "cardListInfoMessage": "[点按]\n  进入编辑界面\n[滑动]\n  取消归档・删除\n※ 已归档牌组中的卡片在“牌组”标签页中处理\n[已归档]\n  {{archived}} 卡片\n  {{deckArchived}} 牌组",
     "selectInfoMessage": "[点按]\n  选择/取消选择\n[底部按钮]\n  {{selectAll}} 全选/全部取消\n  {{unarchive}} 取消归档\n  {{trash}} 删除",
     "noDecks": "没有已归档的牌组",
     "noDecksSub": "可以在编辑牌组时或向左滑动\n来归档",

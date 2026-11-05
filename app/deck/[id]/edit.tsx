@@ -335,6 +335,7 @@ export default function EditDeckScreen() {
           onTitlePress={keyboardShortcutsEnabled ? () => setShowShortcutsModal(true) : undefined}
           onHeaderPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
           archived={archived}
+          archivedIcon="file-tray-full"
         />
         <ScrollView
           // iPad は OS の scrollsToTop がヘッダーのボタンの上でも発火する（ショートカット一覧を開くと先頭へ戻る）ので切り、

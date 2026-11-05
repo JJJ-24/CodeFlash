@@ -30,6 +30,8 @@ interface Props {
    * 見えるうえ、保存前（まだアーカイブされていない）の予約を確定済みのように見せてしまう。
    */
   archived?: boolean;
+  /** アーカイブ中の印（既定＝カードの archive。デッキの編集画面は file-tray-full） */
+  archivedIcon?: 'archive' | 'file-tray-full';
   /**
    * ヘッダーの何も無いところ（ボタン以外）のタップで先頭へ戻す（components/HeaderTapToTop.tsx）。
    * iPad は OS の scrollsToTop がヘッダーのボタンの上でも発火し、ショートカット一覧を開くと裏の画面が
@@ -56,7 +58,7 @@ const TITLE_ICON_SPACE = 24;
  * 構造: 左＝×（閉じる）／中央＝タイトル（ショートカット有効時はキーボードアイコン付きで
  * タップ→一覧表示）／右＝✓（保存）。
  */
-export function ModalFormHeader({ title, onClose, onSave, canSave, onTitlePress, showKeyboardIcon, titleMaxWidth, archived, onHeaderPress }: Props) {
+export function ModalFormHeader({ title, onClose, onSave, canSave, onTitlePress, showKeyboardIcon, titleMaxWidth, archived, archivedIcon = 'archive', onHeaderPress }: Props) {
   const theme = useTheme();
   const headerHeights = useSimpleHeaderHeights();
   const headerHorizontal = useHeaderHorizontal();
@@ -82,7 +84,7 @@ export function ModalFormHeader({ title, onClose, onSave, canSave, onTitlePress,
             style={[{ flexDirection: 'row', alignItems: 'center', gap: 4 }, titleMaxWidth != null && { maxWidth: titleMaxWidth }]}
           >
             {archived && (
-              <Ionicons name="archive" size={20} color={theme.colors.textTertiary} />
+              <Ionicons name={archivedIcon} size={20} color={theme.colors.textTertiary} />
             )}
             <Text
               style={[{ fontSize: theme.fontSize.lg, fontWeight: '600', color: theme.colors.text }, titleTextMaxWidth != null && { maxWidth: titleTextMaxWidth }]}

@@ -240,11 +240,13 @@ export function TagSheet({ visible, onClose, tags, selectedIds, onToggle: onTogg
                 onLayout={(e) => { chipYs.current[index] = e.nativeEvent.layout.y; }}
               >
                 <Pressable
+                  // ⚠️ 選択済みにも同じ太さの枠を付ける＝無いと未選択より 3pt 低くなり、同じ行の青枠の下に隙間ができる（青枠は行の高さまで伸びる）
                   style={[
                     styles.chip,
+                    { borderColor: tagColor, borderWidth: 1.5 },
                     selected
                       ? { backgroundColor: tagColor }
-                      : { backgroundColor: theme.colors.background, borderColor: tagColor, borderWidth: 1.5, opacity: 0.45 },
+                      : { backgroundColor: theme.colors.background, opacity: 0.45 },
                     blendsWithBackdrop && { borderColor: outline, borderWidth: 1.5 },
                   ]}
                   onPress={() => { setFocusedIndex(index); onToggle(item.id); }}

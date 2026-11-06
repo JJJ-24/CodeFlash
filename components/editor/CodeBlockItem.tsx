@@ -637,14 +637,6 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                   />
                 </Pressable>
                 {!!block.sqlInit?.trim() && <View style={[styles.initSqlDot, { backgroundColor: theme.colors.primary }]} />}
-                {!!block.sqlInit?.trim() && (
-                  <>
-                    <View style={{ flex: 1 }} />
-                    <Pressable onPress={handleSqlInitCopy} hitSlop={8} style={[styles.initCopyBtn, sqlInitCopied && { backgroundColor: COPY_DONE_BG }]}>
-                      <Ionicons name={sqlInitCopied ? 'checkmark-sharp' : 'copy-outline'} size={theme.fontSize.sm} color={sqlInitCopied ? COPY_DONE_COLOR : '#C9C9C9'} />
-                    </Pressable>
-                  </>
-                )}
               </Pressable>
               {showSqlInitInfo && (
                 <View style={styles.blockInfoBox}>
@@ -654,7 +646,8 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                 </View>
               )}
               {showInitSql && (
-                initSqlFocused ? (
+                <View style={styles.codeArea}>
+                {initSqlFocused ? (
                   <>
                   <View onLayout={initInputLayout}>
                     {onCaretMove && initInputBox.w > 0 ? (
@@ -699,7 +692,14 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                         </Text>
                       )}
                   </View>
-                )
+                )}
+                {/* 本文のコピーは本文の右上（本文のコードブロックと同じ位置）。⚠️ タップで編集に入る View の外に置く＝中だとコピーと同時に編集が始まる */}
+                {!!block.sqlInit?.trim() && (
+                  <Pressable onPress={handleSqlInitCopy} hitSlop={8} style={[styles.codeCopyBtn, sqlInitCopied && { backgroundColor: COPY_DONE_BG }]}>
+                    <Ionicons name={sqlInitCopied ? 'checkmark-sharp' : 'copy-outline'} size={theme.fontSize.sm} color={sqlInitCopied ? COPY_DONE_COLOR : '#9CA3AF'} />
+                  </Pressable>
+                )}
+                </View>
               )}
             </View>
           )}
@@ -738,14 +738,6 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                   />
                 </Pressable>
                 {!!block.htmlInit?.trim() && <View style={[styles.initSqlDot, { backgroundColor: theme.colors.primary }]} />}
-                {!!block.htmlInit?.trim() && (
-                  <>
-                    <View style={{ flex: 1 }} />
-                    <Pressable onPress={handleHtmlInitCopy} hitSlop={8} style={[styles.initCopyBtn, htmlInitCopied && { backgroundColor: COPY_DONE_BG }]}>
-                      <Ionicons name={htmlInitCopied ? 'checkmark-sharp' : 'copy-outline'} size={theme.fontSize.sm} color={htmlInitCopied ? COPY_DONE_COLOR : '#C9C9C9'} />
-                    </Pressable>
-                  </>
-                )}
               </Pressable>
               {showHtmlInitInfo && (
                 <View style={styles.blockInfoBox}>
@@ -755,7 +747,8 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                 </View>
               )}
               {showInitHtml && (
-                initHtmlFocused ? (
+                <View style={styles.codeArea}>
+                {initHtmlFocused ? (
                   <>
                   <View onLayout={initInputLayout}>
                     {onCaretMove && initInputBox.w > 0 ? (
@@ -800,7 +793,14 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                         </Text>
                       )}
                   </View>
-                )
+                )}
+                {/* 本文のコピーは本文の右上（本文のコードブロックと同じ位置）。⚠️ タップで編集に入る View の外に置く＝中だとコピーと同時に編集が始まる */}
+                {!!block.htmlInit?.trim() && (
+                  <Pressable onPress={handleHtmlInitCopy} hitSlop={8} style={[styles.codeCopyBtn, htmlInitCopied && { backgroundColor: COPY_DONE_BG }]}>
+                    <Ionicons name={htmlInitCopied ? 'checkmark-sharp' : 'copy-outline'} size={theme.fontSize.sm} color={htmlInitCopied ? COPY_DONE_COLOR : '#9CA3AF'} />
+                  </Pressable>
+                )}
+                </View>
               )}
             </View>
           )}
@@ -1083,11 +1083,6 @@ langBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     height: 6,
     borderRadius: 3,
     marginLeft: 2,
-  },
-  initCopyBtn: {
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    borderRadius: 4,
   },
   initSqlInput: {
     fontFamily: 'monospace',

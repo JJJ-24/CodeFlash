@@ -19,7 +19,7 @@ import { useInsertPair } from '@/hooks/useInsertPair';
 import { normalizeCodeText } from '@/lib/editor/codeInput';
 import { useKeyCommands } from '@/lib/useKeyCommands';
 import { useSheetKeyboardLift } from '@/lib/useSheetKeyboardLift';
-import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
+import { COPY_DONE_BG, COPY_DONE_COLOR, useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
@@ -105,6 +105,12 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
         <Pressable style={styles.closeArea} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: theme.colors.surface, maxHeight: sheetMaxHeight }]}>
             <View style={styles.header}>
+              {/* 下書きの編集面は入力系モーダルのヘッダーと同じ並び（✕・中央のタイトル・✓） */}
+              {onSave && (
+                <Pressable onPress={onClose} hitSlop={8} style={styles.draftSide}>
+                  <Ionicons name="close" size={26} color={theme.colors.textSecondary} />
+                </Pressable>
+              )}
               {onTitleChange ? (
                 <TextInput
                   style={[styles.title, styles.titleInput, { color: theme.colors.text, fontSize: theme.fontSize.lg, borderColor: theme.colors.inputBorder }]}
@@ -117,32 +123,23 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
                 />
               ) : (
                 <Text
-                  style={[styles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]}
+                  style={[styles.title, !!onSave && styles.draftTitle, { color: theme.colors.text, fontSize: theme.fontSize.lg }]}
+                  numberOfLines={1}
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
                 >
                   {title ?? t('deck.sqlInitLabel')}
                 </Text>
               )}
-              <View style={styles.headerRight}>
+              <View style={[styles.headerRight, !!onSave && styles.draftSide]}>
                 {/* 説明は ⓘ で開閉（既定は閉じる）。タイトル位置は土台の名前入力なので、
                     見出し行を増やさずヘッダーのボタン群に並べる（キーボード時は縦が特に貴重）。 */}
                 {!notice && (
-                  <Pressable onPress={() => setShowInfo((v) => !v)} hitSlop={8} style={styles.copyBtn}>
+                  <Pressable onPress={() => setShowInfo((v) => !v)} hitSlop={8} style={styles.infoBtn}>
                     <Ionicons
                       name={showInfo ? 'information-circle' : 'information-circle-outline'}
                       size={22}
                       color={theme.colors.textTertiary}
                     />
-                  </Pressable>
-                )}
-                {!!value.trim() && (
-                  <Pressable onPress={handleCopy} hitSlop={8} style={styles.copyBtn}>
-                    <Ionicons name={copied ? 'checkmark-sharp' : 'copy-outline'} size={22} color={theme.colors.textSecondary} />
-                  </Pressable>
-                )}
-                {onSave && (
-                  <Pressable onPress={onClose} hitSlop={8} style={styles.copyBtn}>
-                    <Ionicons name="close" size={24} color={theme.colors.textSecondary} />
                   </Pressable>
                 )}
                 <Pressable
@@ -173,8 +170,9 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
                 </Text>
               </View>
             )}
+            <View style={styles.inputArea}>
             <TextInput
-              style={[styles.input, { backgroundColor: theme.colors.background, borderColor: theme.colors.inputBorder, color: theme.colors.text, fontSize: theme.fontSize.md }]}
+              style={[styles.input, !!value.trim() && styles.inputWithCopy, { backgroundColor: theme.colors.background, borderColor: theme.colors.inputBorder, color: theme.colors.text, fontSize: theme.fontSize.md }]}
               placeholder={placeholder ?? t('deck.sqlInitPlaceholder')}
               placeholderTextColor={theme.colors.textTertiary}
               ref={inputRef}
@@ -192,6 +190,13 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
               textAlignVertical="top"
               maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
             />
+            {/* 本文のコピーは本文の右上（コードブロック・ソースの表示と同じ位置）。文字が潜らないよう入力欄の右に余白を取る */}
+            {!!value.trim() && (
+              <Pressable onPress={handleCopy} hitSlop={8} style={[styles.copyBtn, copied && { backgroundColor: COPY_DONE_BG }]}>
+                <Ionicons name={copied ? 'checkmark-sharp' : 'copy-outline'} size={theme.fontSize.sm} color={copied ? COPY_DONE_COLOR : theme.colors.textSecondary} />
+              </Pressable>
+            )}
+            </View>
             <SymbolPalette visible={inputFocused} onInsertPair={insertPair} theme={theme} onSurface />
         </View>
         {/* 持ち上げた分の隙間を**シートと同じ色で塗る**（marginBottom の代わり）。透明のままだと
@@ -232,11 +237,22 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: 6,
   },
-  copyBtn: {
+  infoBtn: {
     paddingHorizontal: 4,
   },
+  copyBtn: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    padding: 4,
+    borderRadius: 4,
+  },
+  // 下書きの編集面：タイトルが画面の中央に来るよう、左右の幅をそろえる
+  draftSide: { width: 44 },
+  draftTitle: { flex: 1, textAlign: 'center' },
   doneBtn: {
     paddingHorizontal: 4,
   },
@@ -244,6 +260,8 @@ const styles = StyleSheet.create({
   // 土台の行と同じ色で、カードテーマにも追従する）。
   infoBox: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12 },
   hint: { lineHeight: 20 },
+  inputArea: { flex: 1 },
+  inputWithCopy: { paddingRight: 40 },
   notice: { lineHeight: 20, marginBottom: 10 },
   input: {
     flex: 1,

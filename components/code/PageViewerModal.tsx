@@ -259,11 +259,6 @@ export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }
               {shown?.url ?? ''}
             </Text>
           </View>
-          {canEdit && (
-            <Pressable onPress={startEdit} hitSlop={10} style={styles.headerBtn}>
-              <Ionicons name="pencil" size={Math.round(theme.fontSize.xl)} color="#E5E7EB" />
-            </Pressable>
-          )}
         </View>
 
         <View style={styles.tabs}>
@@ -279,9 +274,10 @@ export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }
               </Pressable>
             ))}
           </View>
-          {activeTab === 'source' && (
-            <Pressable onPress={copySource} hitSlop={8} style={[styles.copyBtn, copied && { backgroundColor: COPY_DONE_BG }]}>
-              <Ionicons name={copied ? 'checkmark-sharp' : 'copy-outline'} size={Math.round(theme.fontSize.md)} color={copied ? COPY_DONE_COLOR : '#8B949E'} />
+          {/* 鉛筆はどのタブでも同じ位置に出す（プレビューを見て直したくなることが多い・押しても編集面が開くだけ） */}
+          {canEdit && (
+            <Pressable onPress={startEdit} hitSlop={10} style={styles.editBtn}>
+              <Ionicons name="pencil" size={Math.round(theme.fontSize.lg)} color="#E5E7EB" />
             </Pressable>
           )}
         </View>
@@ -318,11 +314,17 @@ export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }
           </View>
         )}
         {activeTab === 'source' && (
-          <ScrollView style={styles.source} contentContainerStyle={styles.sourceContent}>
-            <ScrollView horizontal showsHorizontalScrollIndicator indicatorStyle="white" alwaysBounceHorizontal={false}>
-              <SyntaxHighlightedCode code={sourceText} language={isJson ? 'javascript' : 'html'} wrap={false} />
+          <View style={styles.source}>
+            <ScrollView style={styles.source} contentContainerStyle={styles.sourceContent}>
+              <ScrollView horizontal showsHorizontalScrollIndicator indicatorStyle="white" alwaysBounceHorizontal={false}>
+                <SyntaxHighlightedCode code={sourceText} language={isJson ? 'javascript' : 'html'} wrap={false} />
+              </ScrollView>
             </ScrollView>
-          </ScrollView>
+            {/* 本文のコピーは本文の右上（コードブロックと同じ位置） */}
+            <Pressable onPress={copySource} hitSlop={8} style={[styles.copyBtn, copied && { backgroundColor: COPY_DONE_BG }]}>
+              <Ionicons name={copied ? 'checkmark-sharp' : 'copy-outline'} size={Math.round(theme.fontSize.md)} color={copied ? COPY_DONE_COLOR : '#8B949E'} />
+            </Pressable>
+          </View>
         )}
       </View>
       {/* 開いている間だけ置く（SqlInitModal は visible に関係なくキーを登録する＝Python ブロックの数だけ増やさない）。
@@ -383,7 +385,8 @@ const styles = StyleSheet.create({
   tabActive: { backgroundColor: '#1F6FEB' },
   tabText: { color: '#8B949E', fontWeight: '600' },
   tabTextActive: { color: '#FFFFFF' },
-  copyBtn: { padding: 4, borderRadius: 4 },
+  editBtn: { padding: 6 },
+  copyBtn: { position: 'absolute', top: 8, right: 12, padding: 4, borderRadius: 4, backgroundColor: 'rgba(0,0,0,0.4)' },
   webviewWrap: { flex: 1, backgroundColor: '#FFFFFF' },
   webview: { flex: 1, backgroundColor: '#FFFFFF' },
   hidden: { display: 'none' },

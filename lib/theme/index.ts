@@ -232,6 +232,8 @@ export function darkenHex(hex: string, factor: number): string {
 // 注: 暖色（オレンジ）は同じ係数でも知覚的に明るく見えるため、編集だけ係数を 0.4 に下げて
 // 青(≈0.06)とほぼ同じ落ち着いた知覚輝度（≈0.055）に揃える（ダークモードでも浮かない）。青/緑は 0.6。
 export const CODE_FOCUS_HEADER = darkenHex(PRIMARY_COLOR, 0.6); // ≈ #0F477E（青）
+/** カーソルが入っていて入力中の枠の色（アプリ全体で共通。青＝選んでいる／オレンジ＝入力中） */
+export const EDITING_BORDER = '#FB8C00';
 export const CODE_EDITING_HEADER = darkenHex('#FB8C00', 0.4); // ≈ #643800（アンバー・grade hard 由来）
 export const CODE_RUNNING_HEADER = darkenHex('#43A047', 0.6); // ≈ #28602B（緑・grade good 由来）
 

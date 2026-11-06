@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Children, createContext, isValidElement, useContext } from 'react';
+import { Children, createContext, isValidElement, useContext, useEffect, useEffectEvent } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppSwitch } from '@/components/AppSwitch';
 import { InfoContent } from '@/components/InfoContent';
-import { SettingsFocusGroup, SettingsFocusRow, type SettingsFocusHandlers } from '@/components/settings/settingsFocus';
+import { SettingsFocusGroup, SettingsFocusRow, SettingsRowClaimContext, type SettingsFocusHandlers } from '@/components/settings/settingsFocus';
 import { MAX_FONT_MULTIPLIER, SHADOW, useTheme } from '@/lib/theme';
 
 /**
@@ -128,8 +128,18 @@ export function DeckFormDivider() {
  * かつては項目名を上の段に置き、その下に要約のボタンを並べていた（1項目で2段）。
  * 左のアイコンは撤去した（状態は右の要約と重複・項目名で見分けがつく・デッキ編集の他の行にアイコンが無い）。
  */
+/** 押したら行を青枠の対象にしてから開く（閉じたあと、前の項目に青枠が残らないように） */
+function DeckFormNavPressable({ onPress, claimTrigger = 0, ...rest }: React.ComponentProps<typeof Pressable> & { onPress?: () => void; claimTrigger?: number }) {
+  const claim = useContext(SettingsRowClaimContext);
+  const claimLatest = useEffectEvent(() => { claim?.(); });
+  useEffect(() => {
+    if (claimTrigger > 0) claimLatest();
+  }, [claimTrigger]);
+  return <Pressable {...rest} onPress={() => { claim?.(); onPress?.(); }} />;
+}
+
 export function DeckFormNavRow({
-  configured, label, summary, locked, dim, note, onPress, ...handlers
+  configured, label, summary, locked, dim, note, onPress, claimTrigger, ...handlers
 }: SettingsFocusHandlers & {
   /**
    * 中身があるか＝項目名の右に青いドット（カード編集の表/裏/メモのタブの点と同じ「中身あり」の印）。
@@ -145,12 +155,14 @@ export function DeckFormNavRow({
   /** 行の下に出す注記（なぜ効かないか） */
   note?: string | null;
   onPress: () => void;
+  /** 値が増えたらこの行を青枠の対象にする（開いた一覧の中身を変えて閉じたとき） */
+  claimTrigger?: number;
 }) {
   const theme = useTheme();
   const ring = useRowRing();
   return (
     <SettingsFocusRow style={styles.row} onActivate={onPress} {...ring} {...handlers}>
-      <Pressable style={[styles.navRow, dim && styles.inactive]} onPress={onPress}>
+      <DeckFormNavPressable style={[styles.navRow, dim && styles.inactive]} onPress={onPress} claimTrigger={claimTrigger}>
         <View style={styles.navLabelWrap}>
           <Text
             style={[styles.navLabel, { color: theme.colors.text, fontSize: theme.fontSize.md }]}
@@ -169,7 +181,7 @@ export function DeckFormNavRow({
         </Text>
         {locked && <Ionicons name="lock-closed" size={theme.fontSize.sm} color={theme.colors.primary} />}
         <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
-      </Pressable>
+      </DeckFormNavPressable>
       {!!note && (
         <Text style={[styles.note, { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
           {note}

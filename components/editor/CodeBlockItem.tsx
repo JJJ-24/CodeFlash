@@ -44,7 +44,7 @@ import { useCodeExecution } from '@/hooks/useCodeExecution';
 import { useInsertPair } from '@/hooks/useInsertPair';
 import { useTapToEdit } from '@/hooks/useTapToEdit';
 import { normalizeCodeText } from '@/lib/editor/codeInput';
-import { useTheme, MAX_FONT_MULTIPLIER, CODE_STATE_HEADERS, COPY_DONE_COLOR, COPY_DONE_BG } from '@/lib/theme';
+import { EDITING_BORDER, useTheme, MAX_FONT_MULTIPLIER, CODE_STATE_HEADERS, COPY_DONE_COLOR, COPY_DONE_BG } from '@/lib/theme';
 import { useProStore } from '@/store/pro';
 import { useSettingsStore } from '@/store/settings';
 import type { CodeBlock, DeckImage, DeckStage } from '@/types';
@@ -326,7 +326,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
 
   // 058：止まり先の青枠と位置（位置はブロックの上端から見た y＝セクションはブロックの直接の子）
   const subRing = (sub: CodeSubStop) =>
-    focusedSub === sub ? <View pointerEvents="none" style={[styles.subRing, { borderColor: theme.colors.primary }]} /> : null;
+    focusedSub === sub ? <View pointerEvents="none" style={[styles.subRing, { borderColor: (sub === 'sqlInit' && initSqlFocused) || (sub === 'htmlInit' && initHtmlFocused) ? EDITING_BORDER : theme.colors.primary }]} /> : null;
   // ⚠️ 062：「ref を使う関数を作る関数」をレンダー中に呼ばせない（React Compiler の lint〈refs〉）＝(key, e) を受ける1つの関数にする
   const onSubLayoutEvent = (sub: CodeSubStop, e: { nativeEvent: { layout: { y: number; height: number } } }) => {
     sectionYRef.current[sub] = e.nativeEvent.layout.y;

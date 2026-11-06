@@ -4,7 +4,7 @@ import { constants as KeyCommand } from 'react-native-key-command';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
-import { forgetAfterAlert, restoreAfterAlert, useAlertPresence } from '@/lib/alertFocus';
+import { flushNestedRestore, forgetAfterAlert, restoreAfterAlert, useAlertPresence } from '@/lib/alertFocus';
 import { useExclusiveKeyCommands } from '@/lib/useKeyCommands';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
@@ -15,6 +15,8 @@ interface Props {
   message: string;
   onConfirm: () => void;
   onClose: () => void;
+  /** 閉じ切った後に呼ぶ（iOS の Modal の onDismiss）。親の Modal を続けて閉じるときに使う＝同時に閉じると提示状態が固着する */
+  onDismissed?: () => void;
 }
 
 /**
@@ -23,7 +25,7 @@ interface Props {
  * （Return 1回で消えないように。開いた時点では未選択）・Esc で閉じる。独占登録（表示中は裏の画面のキーが反応しない）。
  * 矢印は iPhone だけ（iPad はエディタの上に出たとき矢印のキャッシュが残るため）。
  */
-export function ConfirmDeleteModal({ visible, message, onConfirm, onClose }: Props) {
+export function ConfirmDeleteModal({ visible, message, onConfirm, onClose, onDismissed }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const bandAvoid = useBandAvoidingStyle();
@@ -70,7 +72,7 @@ export function ConfirmDeleteModal({ visible, message, onConfirm, onClose }: Pro
   ], visible);
 
   return (
-    <Modal visible={shown} transparent animationType="none" onRequestClose={cancel}>
+    <Modal visible={shown} transparent animationType="none" onRequestClose={cancel} onDismiss={() => { flushNestedRestore(); onDismissed?.(); }}>
       <Animated.View style={[styles.overlay, bandAvoid, { opacity: fade }]}>
         {/* ⚠️ **背景（タップで閉じる）を ScrollView の祖先にしない**＝兄弟として背面に敷く。
             Fabric の `_shouldDisableScrollInteraction` は「スクロールビューの祖先に JS レスポンダ

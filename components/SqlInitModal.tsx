@@ -17,9 +17,10 @@ import {
 import { SymbolPalette } from '@/components/code/SymbolPalette';
 import { useInsertPair } from '@/hooks/useInsertPair';
 import { normalizeCodeText } from '@/lib/editor/codeInput';
-import { useKeyCommands } from '@/lib/useKeyCommands';
+import { KEY_DELETE_ANY, useKeyCommands } from '@/lib/useKeyCommands';
 import { useSheetKeyboardLift } from '@/lib/useSheetKeyboardLift';
-import { COPY_DONE_BG, COPY_DONE_COLOR, useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
+import { COPY_DONE_BG, COPY_DONE_COLOR, EDITING_BORDER, useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
+import { useSettingsStore } from '@/store/settings';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
@@ -43,6 +44,10 @@ interface Props {
    *  省略時（デッキ編集）は入力がそのまま親へ渡るので ✓ も閉じるだけ。 */
   onSave?: () => void;
   saveDisabled?: boolean;
+  /** 指定するとヘッダーの ✓ の左にゴミ箱を出す（確認は呼び出し側） */
+  onDelete?: () => void;
+  /** 値が変わるたびに、最後にカーソルがあった欄へ戻す（確認をキャンセルしたとき。確認が閉じ切ってから変える） */
+  restoreFocusTrigger?: number;
   /** 常に見せる注意（下書きの編集面で、保存の影響を示す）。指定すると ⓘ は出さない */
   notice?: string;
   /** Modal の中に描くもの（確認ダイアログなど＝RN Modal を重ねるときは入れ子にする） */
@@ -59,7 +64,7 @@ interface Props {
  * 名前・説明欄と同じく入力は即時に親 state へ反映し（ライブ）、確定はデッキ編集画面の保存で行う。
  * モーダルは項目を広く編集するための拡大入力面という位置づけ。文言は props で差し替え可能。
  */
-export function SqlInitModal({ visible, value, onChangeText, onClose, title, hint, placeholder, onTitleChange, titlePlaceholder, titleMaxLength, onSave, saveDisabled, notice, children }: Props) {
+export function SqlInitModal({ visible, value, onChangeText, onClose, title, hint, placeholder, onTitleChange, titlePlaceholder, titleMaxLength, onSave, saveDisabled, onDelete, restoreFocusTrigger = 0, notice, children }: Props) {
   const theme = useTheme();
   const bandAvoid = useBandAvoidingStyle();
   const { t } = useTranslation();
@@ -74,13 +79,36 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
   // 記号パレット（カード編集の土台の欄と同じ）。出すのは本文の欄にカーソルがあるときだけ＝名前の欄の入力中に押すと本文へ入ってしまう
   const inputRef = useRef<TextInputInstance>(null);
   const [inputFocused, setInputFocused] = useState(false);
+  const titleRef = useRef<TextInputInstance>(null);
+  const [titleFocused, setTitleFocused] = useState(false);
+  // J/K の枠。開いた時点は本文（カーソルも本文）。巡回は タイトル → 本文 → なし。青＝選んでいる／オレンジ＝入力中
+  const [focusStop, setFocusStop] = useState<'title' | 'body' | null>('body');
+  const keyboardShortcutsEnabled = useSettingsStore((s) => s.keyboardShortcutsEnabled);
+  const ringStyle = (field: 'title' | 'body') => (keyboardShortcutsEnabled && focusStop === field
+    ? { borderWidth: 2, borderColor: (field === 'title' ? titleFocused : inputFocused) ? EDITING_BORDER : theme.colors.primary }
+    : null);
+  const lastFieldRef = useRef<'title' | 'body'>('body');
+  const focusField = useCallback((field: 'title' | 'body') => {
+    (field === 'title' ? titleRef : inputRef).current?.focus();
+  }, []);
+  useEffect(() => {
+    if (restoreFocusTrigger > 0) focusField(lastFieldRef.current);
+  }, [restoreFocusTrigger, focusField]);
   const handleChangeText = useCallback((text: string) => onChangeText(normalizeCodeText(text)), [onChangeText]);
   const { insertPair, selection, handleSelectionChange, initCursorPosition } = useInsertPair(value, handleChangeText, inputRef);
   // このシートは土台を切り替えて使い回す＝開いたら末尾から（autoFocus のカーソルと同じ位置）
   const resetCursor = useEffectEvent(() => { initCursorPosition(value.length); });
   useEffect(() => {
-    if (visible) resetCursor();
+    if (!visible) return;
+    resetCursor();
+    lastFieldRef.current = 'body';
   }, [visible]);
+  // 開いたら本文から（レンダー中に直す＝062 の形）
+  const [prevVisible, setPrevVisible] = useState(visible);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    setFocusStop('body');
+  }
   // 位置と高さは共通フックへ（`DeckStagesModal` と同じ規則。経緯・注意点はフック側のコメント参照）。
   const { sheetLift, sheetMaxHeight } = useSheetKeyboardLift();
 
@@ -92,10 +120,33 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
   }, [visible]);
   useEffect(() => () => Keyboard.dismiss(), []);
 
-  // 全面テキストエディタのため、編集中も発火する Esc で「閉じる（確定＝ライブ値を保持）」だけを受ける。
-  // 非表示中は親画面の Esc に委ねるため visible でガードする。
+  // Esc＝入力中ならカーソルを外す（枠は残す＝そこから J/K で移る）→ 枠を外す → 閉じる（確定＝ライブ値を保持）。
+  // デッキ編集・カード編集の Esc と同じ順番。編集中も発火する。非表示中は親画面の Esc に委ねるため visible でガードする。
+  const moveFocusStop = (dir: 1 | -1) => {
+    const stops: ('title' | 'body' | null)[] = onTitleChange ? ['title', 'body', null] : ['body', null];
+    setFocusStop((cur) => stops[(stops.indexOf(cur) + dir + stops.length) % stops.length]);
+  };
+  // 入力欄にカーソルがあるときは J/K・Return・Delete は入力欄が受け取る（034 の住み分け）
   useKeyCommands([
-    { input: KeyCommand.keyInputEscape, handler: () => { if (visible) onClose(); } },
+    { input: 'j', handler: () => moveFocusStop(1) },
+    { input: 'k', handler: () => moveFocusStop(-1) },
+    { input: KeyCommand.keyInputEnter, handler: () => { if (focusStop) focusField(focusStop); } },
+    ...(onDelete ? [{ input: KEY_DELETE_ANY, handler: onDelete }] : []),
+  ], visible);
+  useKeyCommands([
+    {
+      input: KeyCommand.keyInputEscape,
+      handler: () => {
+        if (!visible) return;
+        if (inputFocused || titleFocused) {
+          inputRef.current?.blur();
+          titleRef.current?.blur();
+          return;
+        }
+        if (focusStop) { setFocusStop(null); return; }
+        onClose();
+      },
+    },
     ...(onSave ? [{ input: 's', modifierFlags: KeyCommand.keyModifierCommand, handler: () => { if (visible && !saveDisabled) onSave(); } }] : []),
   ]);
 
@@ -115,7 +166,10 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
               )}
               {onTitleChange ? (
                 <TextInput
-                  style={[styles.title, styles.titleInput, { color: theme.colors.text, fontSize: theme.fontSize.lg, borderColor: theme.colors.inputBorder }]}
+                  ref={titleRef}
+                  style={[styles.title, styles.titleInput, { color: theme.colors.text, fontSize: theme.fontSize.lg, borderColor: theme.colors.inputBorder }, ringStyle('title')]}
+                  onFocus={() => { lastFieldRef.current = 'title'; setTitleFocused(true); setFocusStop('title'); }}
+                  onBlur={() => setTitleFocused(false)}
                   value={title ?? ''}
                   onChangeText={onTitleChange}
                   maxLength={titleMaxLength}
@@ -143,6 +197,11 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
                       size={22}
                       color={theme.colors.textTertiary}
                     />
+                  </Pressable>
+                )}
+                {onDelete && (
+                  <Pressable onPress={onDelete} hitSlop={8} style={styles.infoBtn}>
+                    <Ionicons name="trash-outline" size={22} color={theme.colors.danger} />
                   </Pressable>
                 )}
                 <Pressable
@@ -175,7 +234,7 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
             )}
             <View style={styles.inputArea}>
             <TextInput
-              style={[styles.input, !!value.trim() && styles.inputWithCopy, { backgroundColor: theme.colors.background, borderColor: theme.colors.inputBorder, color: theme.colors.text, fontSize: theme.fontSize.md }]}
+              style={[styles.input, !!value.trim() && styles.inputWithCopy, { backgroundColor: theme.colors.background, borderColor: theme.colors.inputBorder, color: theme.colors.text, fontSize: theme.fontSize.md }, ringStyle('body')]}
               placeholder={placeholder ?? t('deck.sqlInitPlaceholder')}
               placeholderTextColor={theme.colors.textTertiary}
               ref={inputRef}
@@ -183,7 +242,7 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
               selection={selection}
               onChangeText={handleChangeText}
               onSelectionChange={handleSelectionChange}
-              onFocus={() => setInputFocused(true)}
+              onFocus={() => { lastFieldRef.current = 'body'; setInputFocused(true); setFocusStop('body'); }}
               onBlur={() => setInputFocused(false)}
               multiline
               autoFocus

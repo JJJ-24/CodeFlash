@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { constants as KeyCommand } from 'react-native-key-command';
@@ -6,12 +8,14 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewIn
 
 import { PageViewerModal } from '@/components/code/PageViewerModal';
 import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal';
+import { SwipeToDeleteRow } from '@/components/SwipeToDeleteRow';
+import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { SqlInitModal } from '@/components/SqlInitModal';
 import { useListNavigation } from '@/hooks/useListNavigation';
 import { generateId } from '@/lib/database/utils';
 import { DECK_STAGE_NAME_MAX, DECK_STAGE_KEYS, type DeckStageKind } from '@/lib/deckStageLabels';
 import { pagesFromDeckStages } from '@/lib/deckStages';
-import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
+import { COPY_DONE_BG, COPY_DONE_COLOR, MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import { KEY_DELETE_ANY, useKeyCommands } from '@/lib/useKeyCommands';
 import { useSheetKeyboardLift } from '@/lib/useSheetKeyboardLift';
 import type { DeckImage, DeckStage } from '@/types';
@@ -37,6 +41,8 @@ interface Props {
    *  土台を書きながらタグが要るときは、一覧でコピーしてから編集面を開く（土台テキストは
    *  `onChangeText` で親 state に即時反映されるので、閉じて開き直しても内容は失われない）。 */
   listFooter?: React.ReactNode;
+  /** 中身を変えて閉じ切ったときに呼ぶ（カーソルを前の入力欄へ戻さないとき＝親が青枠をこの一覧の行へ移す） */
+  onChangedAndDismissed?: () => void;
   /** 059：デッキの HTML 画像ライブラリ（ページを見る画面で `img://` を解決する。HTML のときだけ渡す） */
   deckImages?: DeckImage[];
 }
@@ -55,10 +61,16 @@ interface Props {
  * ときに使われるのが先頭だからで、**先頭を削除すると既定が次の土台にずれる**ため削除確認の
  * 文言も分けている。
  */
-export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClose, kind, listFooter, deckImages }: Props) {
+export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClose, onChangedAndDismissed, kind, listFooter, deckImages }: Props) {
   // 開いたら裏の入力欄（デッキ名・説明）のカーソルを外し、何も変えずに閉じたら戻す（lib/alertFocus.ts）
   const shown = useOverlayFocus(visible, { keepEditing: true });
-  const onChange = (next: DeckStage[]) => { forgetAfterAlert(); onChangeProp(next); };
+  const changedRef = useRef(false);
+  const onChange = (next: DeckStage[]) => { forgetAfterAlert(); changedRef.current = true; onChangeProp(next); };
+  function handleDismiss() {
+    restoreAfterAlert();
+    // 少し待つ＝閉じたあとに iOS が開く前の入力欄へフォーカスを戻すことがある。親はそれが終わるまで受け付けない
+    if (changedRef.current) { changedRef.current = false; setTimeout(() => onChangedAndDismissed?.(), 300); }
+  }
   const keys = DECK_STAGE_KEYS[kind];
   const theme = useTheme();
   const bandAvoid = useBandAvoidingStyle();
@@ -68,6 +80,14 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
   const [showInfo, setShowInfo] = useState(false);
   /** 059：ページを見る画面で開いている土台（名前が URL の土台だけ。行のタップは編集なので、見るのは目のボタンと V キー） */
   const [viewingStage, setViewingStage] = useState<DeckStage | null>(null);
+  // 閉じるアニメーションの間も同じ土台の種類で描く（JSON のページがプレビューへ切り替わって見えないように）
+  const shownStage = useLastNonNull(viewingStage);
+  const [copiedStageId, setCopiedStageId] = useState<string | null>(null);
+  /** 編集面のゴミ箱で確定した土台。確認が閉じ切ってから消す＝確認と編集面を同時に閉じると iOS の提示状態が固着する */
+  const deleteAfterConfirmRef = useRef<DeckStage | null>(null);
+  // 編集面の確認をキャンセルしたら、閉じ切ってから入力欄へ戻す
+  const editorCancelledRef = useRef(false);
+  const [editorRefocus, setEditorRefocus] = useState(0);
   /** 一覧の ScrollView（キーボード表示時に末尾＝画像ライブラリへ送るために持つ）。 */
   const listRef = useRef<ScrollViewInstance>(null);
 
@@ -120,6 +140,24 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
     return kind === 'html' && pagesFromDeckStages([stage]).length > 0;
   }
 
+  async function copyStageUrl(stage: DeckStage) {
+    await Clipboard.setStringAsync(stage.name.trim());
+    setCopiedStageId(stage.id);
+    setTimeout(() => setCopiedStageId((cur) => (cur === stage.id ? null : cur)), 1000);
+  }
+
+  function handleConfirmDeleteDismissed() {
+    if (editorCancelledRef.current) {
+      editorCancelledRef.current = false;
+      setEditorRefocus((n) => n + 1);
+    }
+    const stage = deleteAfterConfirmRef.current;
+    if (!stage) return;
+    deleteAfterConfirmRef.current = null;
+    onChange(stages.filter((s) => s.id !== stage.id));
+    setEditingId(null);
+  }
+
   function updateStage(id: string, patch: Partial<DeckStage>) {
     onChange(stages.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   }
@@ -157,8 +195,8 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
     { input: 'n', modifierFlags: KeyCommand.keyModifierCommand, handler: handleAdd },
     { input: KeyCommand.keyInputEnter, handler: () => { if (addFocused) handleAdd(); else if (focusedStage) setEditingId(focusedStage.id); } },
     { input: KEY_DELETE_ANY, handler: () => { if (focusedStage) setPendingDelete(focusedStage); } },
-    // 059：V＝フォーカス中の土台をページとして見る（名前が URL の土台だけ。058 のプレビュー枠の V と同じ「見る」）
-    { input: 'v', handler: () => { if (focusedStage && isPageStage(focusedStage)) setViewingStage(focusedStage); } },
+    // 059：V＝フォーカス中の土台を確認画面で見る（中身があるときだけ。058 のプレビュー枠の V と同じ「見る」）
+    { input: 'v', handler: () => { if (focusedStage?.content.trim()) setViewingStage(focusedStage); } },
   // 削除確認（アラート）は表示中にキーを独占する（054）ので、ここでは止めない・閉じない。
   // ページを見る画面が上に乗っている間も解除する（そちらの V/Esc が最上位）。
   ], visible && editingId === null && viewingStage === null);
@@ -201,8 +239,9 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
   })();
 
   return (
-    <Modal visible={shown} transparent animationType="slide" onRequestClose={onClose} onDismiss={restoreAfterAlert}>
-      <View style={[styles.overlay, bandAvoid]}>
+    <Modal visible={shown} transparent animationType="slide" onRequestClose={onClose} onDismiss={handleDismiss}>
+      {/* Modal は別の VC なので、一覧のスワイプにはこの中にもルートが要る */}
+      <GestureHandlerRootView style={[styles.overlay, bandAvoid]}>
         <Pressable style={styles.closeArea} onPress={onClose} />
         <View style={[styles.sheet, { backgroundColor: theme.colors.surface, maxHeight: sheetMaxHeight }]}>
             <View style={styles.header}>
@@ -257,9 +296,10 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
                   // 059：名前が URL の土台＝Python の requests.get() で取得できるページ（判定は実行側と同じ関数）
                   const isPage = isPageStage(stage);
                   return (
+                    // 余白はスワイプ領域の外（SwipeToDeleteRow の containerStyle）。行の高さの位置はこの外側で測る
+                    <View key={stage.id} onLayout={(e) => { rowYRef.current[stage.id] = e.nativeEvent.layout.y; }}>
+                    <SwipeToDeleteRow onDelete={() => setPendingDelete(stage)} containerStyle={styles.rowContainer}>
                     <View
-                      key={stage.id}
-                      onLayout={(e) => { rowYRef.current[stage.id] = e.nativeEvent.layout.y; }}
                       style={[
                         styles.row,
                         { backgroundColor: theme.colors.background, borderColor: theme.colors.inputBorder },
@@ -297,16 +337,21 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
                           {preview || t('deck.stageEmptyBody')}
                         </Text>
                       </Pressable>
-                      {/* 059：ページを見る（行のタップは編集を開くので、見るのはこのボタンだけ） */}
+                      {/* URL のコピー（コードに書くため。タイトルの欄を全選択しなくて済むように） */}
                       {isPage && (
+                        <Pressable onPress={() => void copyStageUrl(stage)} hitSlop={6} style={[styles.rowBtn, styles.rowCopy, copiedStageId === stage.id && { backgroundColor: COPY_DONE_BG }]}>
+                          <Ionicons name={copiedStageId === stage.id ? 'checkmark-sharp' : 'copy-outline'} size={20} color={copiedStageId === stage.id ? COPY_DONE_COLOR : theme.colors.primary} />
+                        </Pressable>
+                      )}
+                      {/* 確認画面を開く（行のタップは編集を開くので、見るのはこのボタンだけ）。中身が無ければ見るものが無い */}
+                      {!!stage.content.trim() && (
                         <Pressable onPress={() => setViewingStage(stage)} hitSlop={6} style={styles.rowBtn}>
                           <Ionicons name="eye-outline" size={20} color={theme.colors.primary} />
                         </Pressable>
                       )}
-                      <Pressable onPress={() => setPendingDelete(stage)} hitSlop={6} style={styles.rowBtn}>
-                        <Ionicons name="trash-outline" size={20} color={theme.colors.danger} />
-                      </Pressable>
                       <Ionicons name="chevron-forward" size={20} color={theme.colors.textSecondary} />
+                    </View>
+                    </SwipeToDeleteRow>
                     </View>
                   );
                 })
@@ -358,23 +403,36 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
           titleMaxLength={DECK_STAGE_NAME_MAX[kind]}
           hint={t(keys.editorHint)}
           placeholder={t(keys.editorPlaceholder)}
-        />
+          onDelete={() => editingStage && setPendingDelete(editingStage)}
+          restoreFocusTrigger={editorRefocus}
+        >
+          {/* 編集面のゴミ箱の確認（編集面の上に出すのでこの中に置く） */}
+          <ConfirmDeleteModal
+            visible={pendingDelete !== null && editingId !== null}
+            message={deleteMessage}
+            onConfirm={() => { deleteAfterConfirmRef.current = pendingDelete; setPendingDelete(null); }}
+            onClose={() => { editorCancelledRef.current = true; setPendingDelete(null); }}
+            onDismissed={handleConfirmDeleteDismissed}
+          />
+        </SqlInitModal>
 
-        {/* 059：ページを見る画面（この Modal の中に置く＝上の注意と同じ） */}
+        {/* 土台の確認画面（この Modal の中に置く＝上の注意と同じ）。URL の土台は Python のページとして開く＝リンクで移れる。
+            デッキ編集は保存前の入力も見せる（ここでは鉛筆を出さない＝行のタップが編集） */}
         <PageViewerModal
-          page={viewingStage ? { url: viewingStage.name.trim(), content: viewingStage.content } : null}
-          pages={pagesFromDeckStages(stages)}
+          page={viewingStage ? { url: displayName(viewingStage, stages.findIndex((s) => s.id === viewingStage.id)), content: viewingStage.content } : null}
+          kind={shownStage && isPageStage(shownStage) ? 'page' : kind}
+          pages={shownStage && isPageStage(shownStage) ? pagesFromDeckStages(stages) : undefined}
           onClose={() => setViewingStage(null)}
           deckImages={deckImages}
         />
 
         <ConfirmDeleteModal
-          visible={pendingDelete !== null}
+          visible={pendingDelete !== null && editingId === null}
           message={deleteMessage}
           onConfirm={() => pendingDelete && handleDelete(pendingDelete)}
           onClose={() => setPendingDelete(null)}
         />
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -406,13 +464,14 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    marginBottom: 8,
   },
+  rowContainer: { marginBottom: 8 },
   rowMain: { flex: 1, gap: 2 },
   rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   badge: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4 },
   preview: { fontFamily: 'monospace' },
   rowBtn: { padding: 4 },
+  rowCopy: { borderRadius: 4 },
   addBtn: {
     borderWidth: 1.5,
     borderStyle: 'dashed',

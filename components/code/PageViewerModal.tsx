@@ -95,6 +95,7 @@ export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, onCl
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const savingRef = useRef(false);
+  const [editorRefocus, setEditorRefocus] = useState(0);
   /** 確認が閉じ切った後にすること。⚠️ 確認とその親（編集シート）を同時に閉じない＝入れ子の Modal を一緒に閉じると
    *  iOS の提示状態が固着し、シートは消えるのに画面がタッチを受けなくなる（実機で確認） */
   const afterConfirmRef = useRef<(() => void) | null>(null);
@@ -356,6 +357,7 @@ export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, onCl
           onClose={cancelEdit}
           onSave={() => void saveEdit()}
           saveDisabled={!draft?.trim()}
+          restoreFocusTrigger={editorRefocus}
           title={t(isSql ? 'editor.sqlStageEditTitle' : 'editor.pyPageEditTitle')}
           notice={t(saveFailed ? 'editor.pyPageEditFailed' : 'editor.pyPageEditNotice')}
           placeholder={t(isSql ? 'deck.sqlInitPlaceholder' : 'deck.htmlInitPlaceholder')}
@@ -365,7 +367,7 @@ export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, onCl
             canSave={!!draft?.trim()}
             onSave={() => { afterConfirmRef.current = () => void saveEdit(); setConfirmDiscard(false); }}
             onDiscard={() => { afterConfirmRef.current = () => setDraft(null); setConfirmDiscard(false); }}
-            onClose={() => setConfirmDiscard(false)}
+            onClose={() => { afterConfirmRef.current = () => setEditorRefocus((n) => n + 1); setConfirmDiscard(false); }}
             onDismissed={() => { const next = afterConfirmRef.current; afterConfirmRef.current = null; next?.(); }}
           />
         </SqlInitModal>

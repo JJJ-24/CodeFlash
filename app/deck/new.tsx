@@ -100,6 +100,13 @@ export default function NewDeckScreen() {
   // 043: HTML 画像ライブラリ。土台と同じくライブ編集し、確定は画面の保存で行う。
   const [htmlImages, setHtmlImages] = useState<DeckImage[]>([]);
   const [showHtmlInitModal, setShowHtmlInitModal] = useState(false);
+  // 土台の一覧の中身を変えて閉じたら、青枠をその一覧の行へ移す
+  // ⚠️ 一覧を閉じると iOS が開く前の入力欄へフォーカスを戻すことがある＝中身を変えて閉じたときは受け付けない
+  // （戻すのはキャンセルのときだけ＝lib/alertFocus.ts の規則。放っておくと枠がデッキ名へ移って見える）
+  const formFocusGuardRef = useRef(false);
+  const releaseFormFocusGuardLater = () => setTimeout(() => { formFocusGuardRef.current = false; }, 1000);
+  const [htmlRowClaim, setHtmlRowClaim] = useState(0);
+  const [sqlRowClaim, setSqlRowClaim] = useState(0);
   // 043: 行の「設定済み」表示は土台テキストと画像ライブラリのどちらかがあれば点灯させる
   // （行が両方への入口なので、画像だけ登録した状態を「未設定」と見せないため）。
   const filledStages = htmlStages.filter((s) => s.content.trim() !== '').length;
@@ -334,7 +341,7 @@ export default function NewDeckScreen() {
                 maxLength={50}
                 autoFocus
                 returnKeyType="next"
-                onFocus={() => { editingRef.current = true; setInputFocus('name'); }}
+                onFocus={() => { if (formFocusGuardRef.current) { nameRef.current?.blur(); return; } editingRef.current = true; setInputFocus('name'); }}
                 onBlur={() => { editingRef.current = false; setInputFocus((f) => (f === 'name' ? null : f)); }}
                 onSubmitEditing={() => descRef.current?.focus()}
                 autoCorrect={false}
@@ -354,7 +361,7 @@ export default function NewDeckScreen() {
                 onChangeText={setDescription}
                 multiline
                 numberOfLines={3}
-                onFocus={() => { editingRef.current = true; setInputFocus('desc'); }}
+                onFocus={() => { if (formFocusGuardRef.current) { descRef.current?.blur(); return; } editingRef.current = true; setInputFocus('desc'); }}
                 onBlur={() => { editingRef.current = false; setInputFocus((f) => (f === 'desc' ? null : f)); }}
                 autoCorrect={false}
                 spellCheck={false}
@@ -466,6 +473,7 @@ export default function NewDeckScreen() {
                   section
                   configured={htmlConfigured}
                   label={t('deck.htmlInitLabel')}
+                  claimTrigger={htmlRowClaim}
                   // この行は土台と画像ライブラリの両方への入口なので、**中にある物をそのまま出す**。
                   // 047 Phase 0: 1文に count が2つあると複数形が効かないので、各々複数形つきで作ってから繋ぐ。
                   summary={filledStages > 0
@@ -484,6 +492,7 @@ export default function NewDeckScreen() {
                 <DeckFormNavRow
                   configured={filledSqlStages > 0}
                   label={t('deck.sqlInitLabel')}
+                  claimTrigger={sqlRowClaim}
                   summary={filledSqlStages > 0 ? t('deck.sqlStagesSet', { count: filledSqlStages }) : t('deck.sqlInitNone')}
                   onPress={() => setShowSqlInitModal(true)}
                 />
@@ -505,15 +514,17 @@ export default function NewDeckScreen() {
         visible={showSqlInitModal}
         kind="sql"
         stages={sqlStages}
-        onChange={setSqlStages}
-        onClose={() => setShowSqlInitModal(false)}
+        onChange={(next) => { formFocusGuardRef.current = true; setSqlStages(next); }}
+        onClose={() => { setShowSqlInitModal(false); releaseFormFocusGuardLater(); }}
+        onChangedAndDismissed={() => { formFocusGuardRef.current = false; setSqlRowClaim((n) => n + 1); }}
       />
       <DeckStagesModal
         visible={showHtmlInitModal}
         kind="html"
         stages={htmlStages}
-        onChange={setHtmlStages}
-        onClose={() => setShowHtmlInitModal(false)}
+        onChange={(next) => { formFocusGuardRef.current = true; setHtmlStages(next); }}
+        onClose={() => { setShowHtmlInitModal(false); releaseFormFocusGuardLater(); }}
+        onChangedAndDismissed={() => { formFocusGuardRef.current = false; setHtmlRowClaim((n) => n + 1); }}
         listFooter={<HtmlImageLibrary images={htmlImages} onChange={setHtmlImages} />}
         deckImages={htmlImages}
       />

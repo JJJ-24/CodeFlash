@@ -35,6 +35,19 @@ export function registerAlertRestoreProvider(p: RestoreProvider): () => void {
 
 let pendingRestore: (() => void) | null = null;
 let openAlerts = 0;
+/** 重なった上の段（一覧の上の編集シートの確認など）をキャンセルで閉じるところ＝閉じたらその段の入力欄へ戻す */
+let restoreNestedOnClose = false;
+let nestedRestore: (() => void) | null = null;
+
+/**
+ * 上の段のアラートが閉じ切ったら呼ぶ（Modal の `onDismiss`）。⚠️ 上の段の入力欄は別の Modal の中にあり、
+ * アラートの Modal が閉じ切る前にフォーカスしても効かないので、固定の待ち時間ではなく閉じ切った合図で戻す。
+ */
+export function flushNestedRestore() {
+  const r = nestedRestore;
+  nestedRestore = null;
+  r?.();
+}
 
 /**
  * カーソルを外しても「編集をやめた」と扱わない間 true（`useAlertPresence(visible, { keepEditing: true })`）。
@@ -89,6 +102,8 @@ function blurForAlert(keepEditing = false): boolean {
 
 /** キャンセルで閉じたとき：元の編集へ戻す（アラートが閉じ切ってから）。 */
 export function restoreAfterAlert() {
+  // 上の段のキャンセル：閉じるときに useAlertPresence がその段の入力欄へ戻す（下の段の控えはそのまま残す）
+  if (openAlerts > 1) { restoreNestedOnClose = true; return; }
   if (!pendingRestore) return;
   setTimeout(() => {
     // まだ上に何か開いている（一覧の中で出した削除の確認をキャンセルした等）＝一番下が閉じたときに戻す
@@ -126,8 +141,13 @@ export function useAlertPresence(visible: boolean, opts?: { keepEditing?: boolea
     if (!visible) { setShown(false); return; }
     openAlerts += 1;
     // 最初のアラートが開くときに控えを取り直す（前のアラートが onClose を通らずに閉じて残った控えで、
-    // 別の画面の入力欄へ戻さないため）。重なったアラートは最初の控えを引き継ぐ。
+    // 別の画面の入力欄へ戻さないため）。
     if (openAlerts === 1) { pendingRestore = null; editHeld = false; }
+    // 重なった上の段は控えを段ごとに分ける。⚠️ 1つの控えを上書きすると、上の段の入力欄（閉じると消える編集シート）への
+    // 戻し方が残ったまま一番下が閉じ、消えた入力欄へフォーカスして dispatchCommand のエラーになる（下の段の控えも失う）
+    const nested = openAlerts > 1;
+    const outerRestore = nested ? pendingRestore : null;
+    if (nested) { pendingRestore = null; restoreNestedOnClose = false; }
     let timer: ReturnType<typeof setTimeout> | undefined;
     // keepEditing は見た目が変わらない（編集の見た目のまま）ので待たずに出す
     if (enabled && blurForAlert(keepEditing) && !keepEditing) timer = setTimeout(() => setShown(true), PRESENT_DELAY_MS);
@@ -135,6 +155,14 @@ export function useAlertPresence(visible: boolean, opts?: { keepEditing?: boolea
     return () => {
       if (timer) clearTimeout(timer);
       openAlerts -= 1;
+      if (nested) {
+        const own = pendingRestore;
+        const restore = restoreNestedOnClose;
+        pendingRestore = outerRestore;
+        restoreNestedOnClose = false;
+        // 合図が届かなかったときの保険に少し待って戻す（戻すのは1回だけ）
+        if (own && restore) { nestedRestore = own; setTimeout(flushNestedRestore, 500); }
+      }
     };
   }, [visible, enabled, keepEditing]);
   return visible && shown;

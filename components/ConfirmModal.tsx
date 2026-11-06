@@ -3,7 +3,7 @@ import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, use
 import { constants as KeyCommand } from 'react-native-key-command';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
-import { forgetAfterAlert, restoreAfterAlert, useAlertPresence } from '@/lib/alertFocus';
+import { flushNestedRestore, forgetAfterAlert, restoreAfterAlert, useAlertPresence } from '@/lib/alertFocus';
 import { useExclusiveKeyCommands } from '@/lib/useKeyCommands';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
@@ -105,7 +105,7 @@ export function ConfirmModal({ visible, title, message, actions, onClose, onDism
   ], visible);
 
   return (
-    <Modal visible={shown} transparent animationType="none" onRequestClose={cancel} onDismiss={onDismissed}>
+    <Modal visible={shown} transparent animationType="none" onRequestClose={cancel} onDismiss={() => { flushNestedRestore(); onDismissed?.(); }}>
       <Animated.View style={[styles.overlay, bandAvoid, { opacity: fade }]}>
         {/* ⚠️ **背景（タップで閉じる）を ScrollView の祖先にしない**＝兄弟として背面に敷く。
             Fabric の `_shouldDisableScrollInteraction` は「スクロールビューの祖先に JS レスポンダ

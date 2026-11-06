@@ -5,7 +5,7 @@ import type { GestureResponderEvent, LayoutChangeEvent, ScrollViewInstance, Styl
 
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { centeredScrollY } from '@/lib/scrollCenter';
-import { useTheme } from '@/lib/theme';
+import { EDITING_BORDER, useTheme } from '@/lib/theme';
 import { useSettingsStore } from '@/store/settings';
 
 import { settingsStyles } from './styles';
@@ -45,6 +45,9 @@ export interface SettingsFocusRegistry {
   focusedId: string | null;
   /** 055：項目を青枠の対象にする（入力欄にカーソルが入ったとき＝キー以外の経路でその項目へ移ったとき） */
   claim: (id: string) => void;
+  /** 中の入力欄にカーソルが入っている項目（枠をオレンジにする） */
+  editingId: string | null;
+  setEditing: (id: string, editing: boolean) => void;
 }
 
 export const SettingsFocusContext = createContext<SettingsFocusRegistry | null>(null);
@@ -135,7 +138,7 @@ export function SettingsFocusGroup({ children, style, frame, bleed = 6 }: {
           pointerEvents="none"
           style={{
             position: 'absolute', left: 0, right: 0, top, height: bottom - top,
-            borderWidth: 2, borderColor: theme.colors.primary,
+            borderWidth: 2, borderColor: ctx?.editingId === focusedId ? EDITING_BORDER : theme.colors.primary,
             borderTopLeftRadius: snapTop ? FRAME_RADIUS : 0, borderTopRightRadius: snapTop ? FRAME_RADIUS : 0,
             borderBottomLeftRadius: snapBottom ? FRAME_RADIUS : 0, borderBottomRightRadius: snapBottom ? FRAME_RADIUS : 0,
           }}
@@ -168,6 +171,9 @@ export function SettingsFocusGroup({ children, style, frame, bleed = 6 }: {
  * 項目を登録し、フォーカス中かどうかと、位置を控える `onLayout` を返す。
  * `SettingsDetail` の外（キー操作に対応していない画面）では何もしない（focused は常に false）。
  */
+/** 行の中のボタンから、この行を青枠の対象にする（モーダルを開くボタンはタッチの終わりが届かないことがある＝`tapToClaim` の代わり） */
+export const SettingsRowClaimContext = createContext<(() => void) | null>(null);
+
 export function useSettingsFocusItem(handlers: SettingsFocusHandlers, claim = false) {
   const ctx = useContext(SettingsFocusContext);
   const getOffset = useContext(SettingsFocusOffsetContext);
@@ -180,6 +186,12 @@ export function useSettingsFocusItem(handlers: SettingsFocusHandlers, claim = fa
   }, [register, id, handlersRef]);
   // 055：`claim` が true になったら、この項目を青枠の対象にする（入力欄にカーソルが入ったとき）。
   const claimFn = ctx?.claim;
+  const setEditing = ctx?.setEditing;
+  useEffect(() => {
+    if (!setEditing) return;
+    setEditing(id, claim);
+    return () => setEditing(id, false);
+  }, [claim, setEditing, id]);
   useEffect(() => {
     if (claim && claimFn) claimFn(id);
   }, [claim, claimFn, id]);
@@ -210,7 +222,7 @@ export function useSettingsFocusItem(handlers: SettingsFocusHandlers, claim = fa
     },
     onTouchCancel: () => { touchStartRef.current = null; },
   };
-  return { id, focused: ctx?.focusedId === id, onLayout, tapToClaim, getAbsLayout };
+  return { id, focused: ctx?.focusedId === id, onLayout, tapToClaim, getAbsLayout, claimSelf: () => claimFn?.(id) };
 }
 
 /** タップとみなす指の移動量の上限（pt）。これ以上動いたらスクロールとして扱い、青枠を移さない。 */
@@ -275,7 +287,8 @@ export function SettingsFocusRow({ children, style, variant = 'row', ringRadius,
   claim?: boolean;
 }) {
   const theme = useTheme();
-  const { id, focused, onLayout, tapToClaim, getAbsLayout } = useSettingsFocusItem(handlers, claim);
+  const { id, focused, onLayout, tapToClaim, getAbsLayout, claimSelf } = useSettingsFocusItem(handlers, claim);
+  const ringColor = claim ? EDITING_BORDER : theme.colors.primary;
   // 白枠（frame）の中の行は、青枠を白枠に描いてもらう（白枠の縁いっぱいに広げるため）。
   const frame = useContext(FrameContext);
   const inFrame = frame !== null && variant === 'row';
@@ -294,21 +307,21 @@ export function SettingsFocusRow({ children, style, variant = 'row', ringRadius,
   };
   return (
     <View style={style} onLayout={handleLayout} {...tapToClaim}>
-      {children}
+      <SettingsRowClaimContext.Provider value={claimSelf}>{children}</SettingsRowClaimContext.Provider>
       {focused && !inFrame && (
         <View
           pointerEvents="none"
           style={variant === 'card'
-            ? { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 12, borderWidth: 2, borderColor: theme.colors.primary }
+            ? { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 12, borderWidth: 2, borderColor: ringColor }
             : variant === 'fill'
             ? {
-              position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderWidth: 2, borderColor: theme.colors.primary,
+              position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderWidth: 2, borderColor: ringColor,
               borderTopLeftRadius: ringRadius?.top ?? 0, borderTopRightRadius: ringRadius?.top ?? 0,
               borderBottomLeftRadius: ringRadius?.bottom ?? 0, borderBottomRightRadius: ringRadius?.bottom ?? 0,
             }
             : {
               position: 'absolute', top: -5, bottom: -5, left: -8, right: -8,
-              borderRadius: 8, borderWidth: 2, borderColor: theme.colors.primary,
+              borderRadius: 8, borderWidth: 2, borderColor: ringColor,
             }}
         />
       )}
@@ -385,10 +398,14 @@ export function useFocusRegistry(scrollRef: RefObject<ScrollViewInstance | null>
   const keyboardShortcutsEnabled = useSettingsStore((s) => s.keyboardShortcutsEnabled);
   const enabledRef = useLatestRef(keyboardShortcutsEnabled);
   const claim = useCallback((id: string) => { if (enabledRef.current) setFocusedId(id); }, [enabledRef]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const setEditing = useCallback((id: string, editing: boolean) => {
+    setEditingId((cur) => (editing ? id : cur === id ? null : cur));
+  }, []);
   // ショートカットを OFF にしたら（表示画面のキーボードのトグルなど）残っている青枠を消す
   // 062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形
   if (!keyboardShortcutsEnabled && focusedId !== null) setFocusedId(null);
-  const registry = useMemo<SettingsFocusRegistry>(() => ({ register, setLayout, focusedId, claim }), [register, setLayout, focusedId, claim]);
+  const registry = useMemo<SettingsFocusRegistry>(() => ({ register, setLayout, focusedId, claim, editingId, setEditing }), [register, setLayout, focusedId, claim, editingId, setEditing]);
 
   const viewportHRef = useRef(0);
   const contentHRef = useRef(0);

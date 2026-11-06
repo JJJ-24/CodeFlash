@@ -126,7 +126,7 @@ export function PyPagesList({ pages, expanded, onToggleExpanded, deckImages, onI
           <Ionicons name="eye-outline" size={Math.round(theme.fontSize.md)} color="#C9C9C9" />
         </Pressable>
       ))}
-      <PageViewerModal page={viewing} onClose={close} deckImages={deckImages} />
+      <PageViewerModal page={viewing} pages={pages} onClose={close} deckImages={deckImages} />
     </View>
   );
 }

@@ -1,13 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as KeyCommand from 'react-native-key-command';
-import { WebView, type WebViewNavigation } from 'react-native-webview';
+import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
 
 import { SyntaxHighlightedCode } from '@/components/study/SyntaxHighlightedCode';
-import { isJsonPage } from '@/lib/code-execution/pyRequestsShim';
+import { findLinkedPage, isJsonPage, normalizePageUrl, type PyPage } from '@/lib/code-execution/pyRequestsShim';
 import { buildStaticPreviewHtml } from '@/lib/code-execution/sandbox';
 import { hasImageRefs, resolveHtmlImageRefs } from '@/lib/htmlImages';
 import { COPY_DONE_BG, COPY_DONE_COLOR, MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
@@ -18,10 +18,24 @@ import type { DeckImage } from '@/types';
 const KEY_ESCAPE = (KeyCommand.constants?.keyInputEscape as string) ?? '';
 /** リンク・画像の長押しで出る iOS のメニュー（開く・コピー・共有）を出さない（プレビューにだけ足す＝ソースには入らない） */
 const NO_CALLOUT_STYLE = '<style>a, img { -webkit-touch-callout: none; }</style>';
+/** リンクのタップを RN へ渡す（プレビューにだけ足す＝ソースには入らない）。about:blank の文書では相対 URL の遷移が
+ *  始まらず `onShouldStartLoadWithRequest` に届かないので、遷移の前に `href` の文字列を受け取る。
+ *  ページ自身が preventDefault したリンク（JS で動かすタブなど）と `#` だけのリンクには触らない */
+const LINK_SCRIPT = `<script>document.addEventListener('click', function (e) {
+  if (e.defaultPrevented) return;
+  var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+  var href = a ? a.getAttribute('href') : null;
+  if (!href || href.trim().charAt(0) === '#') return;
+  e.preventDefault();
+  window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'pageLink', href: href }));
+});</script>`;
+const LINK_NOTICE_MS = 2500;
 
 interface Props {
   /** 表示するページ（null＝閉じている）。`url` は土台の名前・`content` は土台の中身 */
-  page: { url: string; content: string } | null;
+  page: PyPage | null;
+  /** リンクで移れるページ（`pagesFromDeckStages()` の結果＝`requests.get()` で取得できるものと同じ） */
+  pages: PyPage[];
   onClose: () => void;
   /** デッキの HTML 画像ライブラリ（043）。ページの `img://name` を data URI へ解決するのに使う */
   deckImages?: DeckImage[];
@@ -31,8 +45,10 @@ interface Props {
  * 059 Phase 3：Python の `requests.get()` で取得できる「ページ」（URL 名の HTML/CSS 土台）を見る全画面モーダル。
  * ミニブラウザの役：上部に URL（アドレスバー）、[プレビュー｜ソース] の切替。
  *
- * - **プレビュー**＝ページを描画（スクロールできる）。⚠️ **ページ遷移は止める**＝リンクをタップすると、相対 URL は
- *   about:blank で解決できず何も起きないが、絶対 URL は本物のサイトへ飛んでしまう。ここは「見るだけ」の画面。
+ * - **プレビュー**＝ページを描画（スクロールできる）。リンクは**デッキのページの間だけ**移れる＝見えるページと
+ *   `requests.get()` で取得できるページを一致させる。⚠️ **本物のサイトへは絶対に飛ばさない**（ここは架空のサイトで、
+ *   実サイトが見えると取得できると誤解させる。041 の全画面が実サイトへ飛べるのは、そちらが本物のブラウザの役だから）。
+ *   登録の無い URL は移らず、下に短く知らせる。URL の照合は代役と同じ規則（`normalizePageUrl`）。`<form>` の送信は止める。
  * - **ソース**＝中身を**そのまま**（`requests` の `res.text` と同じ文字列）色付けして出す。整形しない
  *   ＝学習者がセレクタを考えるときに見る HTML が `res.text` とずれないように（040 の `formatBodyHtml()` とは目的が違う）。
  * - **中身が JSON のページ**はソースだけ（整形して出す）。API の練習用ページを描画しても意味がない。
@@ -41,7 +57,7 @@ interface Props {
  * （041 の `InteractivePreviewModal` と同じ）。⚠️ 別の RN `Modal` の上から開くときは、その Modal の children の中に置く
  * （兄弟にすると2枚目の提示が黙って失敗する＝CLAUDE.md「RN Modal を2枚重ねるときは入れ子」）。
  */
-export function PageViewerModal({ page, onClose, deckImages }: Props) {
+export function PageViewerModal({ page, pages, onClose, deckImages }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   // iPad のウィンドウ表示では ✕ が赤黄青のウィンドウ操作ボタンに重ならないよう下げる
@@ -54,18 +70,27 @@ export function PageViewerModal({ page, onClose, deckImages }: Props) {
   const visible = page !== null;
   // 閉じるアニメーションの間も中身を出し続ける（null にすると閉じかけで空になる）
   const [shown, setShown] = useState(page);
-  // 062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形
-  if (page && page !== shown) setShown(page);
+  /** リンクでたどってきた前のページ（ヘッダーの ‹・B で戻る） */
+  const [history, setHistory] = useState<PyPage[]>([]);
+  const [linkNotice, setLinkNotice] = useState<string | null>(null);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current); }, []);
   const content = shown?.content ?? '';
   const isJson = useMemo(() => isJsonPage(content), [content]);
   const [tab, setTab] = useState<'preview' | 'source'>('preview');
   const [copied, setCopied] = useState(false);
 
-  // 開くたびにプレビューから（最後に選んだ側は覚えない）
+  // 開くたびに渡されたページのプレビューから（最後に選んだ側・たどった履歴は覚えない）
+  // 062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形
   const [prevVisible, setPrevVisible] = useState(false);
   if (visible !== prevVisible) {
     setPrevVisible(visible);
-    if (visible) setTab('preview');
+    if (visible) {
+      setTab('preview');
+      setShown(page);
+      setHistory([]);
+      setLinkNotice(null);
+    }
   }
   const activeTab = isJson ? 'source' : tab;
 
@@ -80,7 +105,7 @@ export function PageViewerModal({ page, onClose, deckImages }: Props) {
 
   // 043：`img://name` があれば data URI へ解決してから WebView に渡す。解決待ちの間は WebView を出さない
   // （041 と同じ。未解決の HTML を一瞬描画して差し替えるとページのスクリプトが2回走る）。
-  const baseHtml = useMemo(() => (isJson ? '' : buildStaticPreviewHtml([NO_CALLOUT_STYLE, content])), [content, isJson]);
+  const baseHtml = useMemo(() => (isJson ? '' : buildStaticPreviewHtml([NO_CALLOUT_STYLE + LINK_SCRIPT, content])), [content, isJson]);
   const needsImages = hasImageRefs(baseHtml);
   const [resolvedHtml, setResolvedHtml] = useState<string | null>(null);
   // 参照が無くなったら解決済みを捨てる（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
@@ -96,10 +121,47 @@ export function PageViewerModal({ page, onClose, deckImages }: Props) {
   const html = needsImages ? resolvedHtml : baseHtml;
 
   // 最初の読み込み（about:blank）と、ページ内のアンカー（about:blank#x＝スクロールだけ）以外は止める
+  // （リンクは LINK_SCRIPT が先に受け取る。これは絶対 URL への `location.href` や `<form>` で実サイトへ出ないための止め）
   const onShouldStartLoadWithRequest = useCallback(
-    (req: WebViewNavigation) => req.url === 'about:blank' || req.url.startsWith('about:blank#') || req.url.startsWith('about:srcdoc'),
+    (req: WebViewNavigation) =>
+      req.navigationType !== 'formsubmit' && // action="" の送信（about:blank への再読み込み）で真っ白にならないように
+      (req.url === 'about:blank' || req.url.startsWith('about:blank#') || req.url.startsWith('about:srcdoc')),
     [],
   );
+
+  // 前のページの画像を解決した HTML が、次のページで一瞬描画されないように捨てる
+  function moveTo(next: PyPage) {
+    setResolvedHtml(null);
+    setLinkNotice(null);
+    setShown(next);
+  }
+
+  function goBack() {
+    const previous = history[history.length - 1];
+    if (!previous) return;
+    setHistory(history.slice(0, -1));
+    moveTo(previous);
+  }
+
+  function handleMessage(e: WebViewMessageEvent) {
+    let message: { type?: unknown; href?: unknown };
+    try {
+      message = JSON.parse(e.nativeEvent.data);
+    } catch {
+      return;
+    }
+    if (message?.type !== 'pageLink' || typeof message.href !== 'string' || !shown) return;
+    const { url, page: target } = findLinkedPage(message.href, shown.url, pages);
+    if (normalizePageUrl(url) === normalizePageUrl(shown.url)) return; // 今のページへのリンク
+    if (target) {
+      setHistory([...history, shown]);
+      moveTo(target);
+      return;
+    }
+    setLinkNotice(url);
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setLinkNotice(null), LINK_NOTICE_MS);
+  }
 
   const copySource = useCallback(async () => {
     await Clipboard.setStringAsync(sourceText);
@@ -107,10 +169,11 @@ export function PageViewerModal({ page, onClose, deckImages }: Props) {
     setTimeout(() => setCopied(false), 1000);
   }, [sourceText]);
 
-  // V＝[プレビュー｜ソース] 切替（058 のプレビュー枠の V と同じ）・Esc＝閉じる
+  // V＝[プレビュー｜ソース] 切替（058 のプレビュー枠の V と同じ）・B＝前のページへ・Esc＝閉じる
   useKeyCommands([
     ...(KEY_ESCAPE ? [{ input: KEY_ESCAPE, handler: onClose }] : []),
     { input: 'v', handler: () => { if (!isJson) setTab((v) => (v === 'preview' ? 'source' : 'preview')); } },
+    { input: 'b', handler: goBack },
   ], visible);
 
   return (
@@ -119,6 +182,15 @@ export function PageViewerModal({ page, onClose, deckImages }: Props) {
         <View style={[styles.header, { paddingLeft: headerSides.left, paddingRight: headerSides.right, height: headerRowHeight }]}>
           <Pressable onPress={onClose} hitSlop={10} style={styles.headerBtn}>
             <Ionicons name="close" size={Math.round(theme.fontSize.xxl)} color="#E5E7EB" />
+          </Pressable>
+          {/* 戻れないときも幅を残す＝リンクをたどってもアドレスバーの位置が動かない */}
+          <Pressable
+            onPress={goBack}
+            disabled={history.length === 0}
+            hitSlop={10}
+            style={[styles.headerBtn, { opacity: history.length > 0 ? 1 : 0 }]}
+          >
+            <Ionicons name="chevron-back" size={Math.round(theme.fontSize.xxl)} color="#E5E7EB" />
           </Pressable>
           {/* アドレスバーの役。長い URL は中ほどを省略（ホストとパスの末尾が残る） */}
           <View style={styles.addressBar}>
@@ -132,7 +204,6 @@ export function PageViewerModal({ page, onClose, deckImages }: Props) {
               {shown?.url ?? ''}
             </Text>
           </View>
-          <View style={styles.headerBtn} />
         </View>
 
         <View style={styles.tabs}>
@@ -163,6 +234,7 @@ export function PageViewerModal({ page, onClose, deckImages }: Props) {
                 style={styles.webview}
                 source={{ html, baseUrl: 'about:blank' }}
                 onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
+                onMessage={handleMessage}
                 // iPad でリンクをタップ（押し込み）すると iOS がリンク先のプレビューを小窓で開き、「Open Link」で
                 // 外部のブラウザへ飛べてしまう（遷移の拒否より手前で起きる）。見るだけの画面なので切る
                 allowsLinkPreview={false}
@@ -171,6 +243,17 @@ export function PageViewerModal({ page, onClose, deckImages }: Props) {
                 scrollEnabled
                 allowsInlineMediaPlayback={false}
               />
+            )}
+            {linkNotice && (
+              <View pointerEvents="none" style={styles.linkNotice}>
+                <Text
+                  style={[styles.linkNoticeText, { fontSize: theme.fontSize.sm }]}
+                  numberOfLines={3}
+                  maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
+                >
+                  {t('editor.pyPagesLinkNotFound', { url: linkNotice })}
+                </Text>
+              </View>
             )}
           </View>
         )}
@@ -220,6 +303,8 @@ const styles = StyleSheet.create({
   webviewWrap: { flex: 1, backgroundColor: '#FFFFFF' },
   webview: { flex: 1, backgroundColor: '#FFFFFF' },
   hidden: { display: 'none' },
+  linkNotice: { position: 'absolute', left: 16, right: 16, bottom: 24, backgroundColor: 'rgba(22,27,34,0.94)', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
+  linkNoticeText: { color: '#E5E7EB', textAlign: 'center' },
   source: { flex: 1 },
   sourceContent: { padding: 12, paddingBottom: 48 },
 });

@@ -362,6 +362,7 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
         {/* 059：ページを見る画面（この Modal の中に置く＝上の注意と同じ） */}
         <PageViewerModal
           page={viewingStage ? { url: viewingStage.name.trim(), content: viewingStage.content } : null}
+          pages={pagesFromDeckStages(stages)}
           onClose={() => setViewingStage(null)}
           deckImages={deckImages}
         />

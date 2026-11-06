@@ -16,7 +16,7 @@ installModuleStubs(); // `@/` の解決（codeBlockStops が使う）
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { codeBlockSubStops, deckPagesShown, deckPagesShownPatch } = require('../lib/codeBlockStops');
-const { PY_REQUESTS_SHIM_SOURCE, mentionsRequests, isJsonPage } = require('../lib/code-execution/pyRequestsShim');
+const { PY_REQUESTS_SHIM_SOURCE, mentionsRequests, isJsonPage, normalizePageUrl, resolvePageHref, findLinkedPage } = require('../lib/code-execution/pyRequestsShim');
 const { pagesFromDeckStages } = require('../lib/deckStages');
 const { buildSandboxHtml } = require('../lib/code-execution/sandbox');
 
@@ -223,6 +223,57 @@ if (py.status !== 0) {
 } else {
   const results = JSON.parse(py.stdout.trim().split('\n').pop() ?? '[]') as [string, boolean, string][];
   for (const [name, ok, detail] of results) check(name, ok, detail);
+}
+
+// ---- 4. ページの中のリンク（ページを見る画面）--------------------------------------
+// 相対 URL の解決は Node の URL（＝ブラウザと同じ規則）と突き合わせる。Hermes の URL は相対を解決できないので自前で組んでいる
+const hrefCases: [string, string][] = [
+  ['/a', 'https://example.com/news/list'],
+  ['a', 'https://example.com/news/list'],
+  ['a/b', 'https://example.com/news/'],
+  ['../a', 'https://example.com/news/x/list'],
+  ['../../../a', 'https://example.com/news/list'],
+  ['./a', 'https://example.com/news/list'],
+  ['.', 'https://example.com/news/list'],
+  ['..', 'https://example.com/news/x/list'],
+  ['a/./b/../c', 'https://example.com/news/list'],
+  ['a?x=1#y', 'https://example.com/news/list?q=2'],
+  ['?x=1', 'https://example.com/news/list?q=2'],
+  ['//other.example.com/z', 'https://example.com/news'],
+  ['https://other.example.com/z', 'https://example.com/news'],
+  ['a', 'https://example.com'],
+];
+for (const [href, base] of hrefCases) {
+  check(`T5 ${href} @ ${base}`, resolvePageHref(href, base) === new URL(href, base).href, resolvePageHref(href, base));
+}
+const linkPages = [
+  { url: 'https://example.com/news', content: '1' },
+  { url: 'https://example.com/a/', content: '2' },
+  { url: 'https://example.com/search?q=py', content: '3' },
+  { url: 'https://EXAMPLE.com/news', content: 'duplicate' },
+];
+check('T5 相対リンクで登録ページへ', findLinkedPage('/a', linkPages[0].url, linkPages).page === linkPages[1]);
+check('T5 末尾の / と # は無視', findLinkedPage('https://example.com/news/#top', linkPages[1].url, linkPages).page === linkPages[0]);
+check('T5 クエリは完全一致', findLinkedPage('/search?q=py', linkPages[0].url, linkPages).page === linkPages[2] && findLinkedPage('/search?q=js', linkPages[0].url, linkPages).page === undefined);
+check('T5 重複は先の土台が勝つ', findLinkedPage('https://example.com/news', linkPages[1].url, linkPages).page === linkPages[0]);
+const outside = findLinkedPage('https://www.python.org/', linkPages[0].url, linkPages);
+check('T5 未登録は行き先の URL だけ返す', outside.page === undefined && outside.url === 'https://www.python.org/', outside);
+check('T5 mailto は未登録', findLinkedPage('mailto:a@example.com', linkPages[0].url, linkPages).page === undefined);
+
+// 照合の規則が代役（Python の _normalize）と同じか
+const urlCases = ['https://Example.COM/News/', 'https://example.com', 'https://example.com/', 'https://example.com/a//', 'https://example.com/a?x=1#y', 'https://example.com/a?', 'HTTP://EXAMPLE.com/a/?b=C'];
+const pyNormalize = spawnSync('python3', ['-c', `
+import json, sys
+scope = {}
+exec(sys.stdin.read(), scope)
+print(json.dumps([scope['_normalize'](u) for u in ${JSON.stringify(urlCases)}]))
+`], { input: PY_REQUESTS_SHIM_SOURCE, encoding: 'utf8' });
+if (pyNormalize.status !== 0) {
+  failures++;
+  console.log('✗ _normalize の実行に失敗', pyNormalize.stderr || pyNormalize.error);
+} else {
+  const expected = JSON.parse(pyNormalize.stdout.trim().split('\n').pop() ?? '[]') as string[];
+  urlCases.forEach((u, i) => check(`T6 normalizePageUrl ${u}`, normalizePageUrl(u) === expected[i], [normalizePageUrl(u), expected[i]]));
 }
 
 console.log(`\n${failures === 0 ? '✓' : '✗'} verify:pyrequests  ${passes} passed, ${failures} failed`);

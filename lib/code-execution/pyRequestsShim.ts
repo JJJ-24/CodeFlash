@@ -272,6 +272,55 @@ export function mentionsRequests(code: string): boolean {
   return /\brequests\b/.test(code);
 }
 
+const ABSOLUTE_URL = /^([a-z][a-z0-9+.-]*):\/\/([^/?#]*)([^?#]*)(\?[^#]*)?/i;
+
+/** URL の照合用の形（代役の `_normalize` と**同じ規則**＝`#` 以降を捨て・スキームとホストを小文字に・末尾の `/` の有無を同一視・
+ *  クエリは完全一致）。絶対 URL でなければ null。⚠️ 規則を変えるときは Python 側も直す（`verify:pyrequests` が突き合わせる）。 */
+export function normalizePageUrl(url: string): string | null {
+  const m = ABSOLUTE_URL.exec(url.trim());
+  if (!m) return null;
+  let path = m[3] || '/';
+  if (path.length > 1 && path.endsWith('/')) path = path.replace(/\/+$/, '') || '/';
+  const query = m[4] && m[4] !== '?' ? m[4] : '';
+  return `${m[1].toLowerCase()}://${m[2].toLowerCase()}${path}${query}`;
+}
+
+/** リンクの `href` を表示中のページの URL を基準に絶対 URL へ解決する。
+ *  プレビューの文書は about:blank なのでブラウザに解決させられず、Hermes の `URL` は相対 URL を解決できないので自前で組む。 */
+export function resolvePageHref(href: string, baseUrl: string): string {
+  const target = href.trim();
+  if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return target; // 絶対 URL・mailto: など
+  const base = ABSOLUTE_URL.exec(baseUrl.trim());
+  if (!base) return target;
+  const origin = `${base[1]}://${base[2]}`;
+  if (target.startsWith('//')) return `${base[1]}:${target}`;
+  const [, path, rest] = /^([^?#]*)(.*)$/s.exec(target) as RegExpExecArray;
+  const basePath = base[3] || '/';
+  if (path === '') return `${origin}${basePath}${rest.startsWith('?') ? rest : `${base[4] ?? ''}${rest}`}`;
+  const joined = path.startsWith('/') ? path : `${basePath.slice(0, basePath.lastIndexOf('/') + 1)}${path}`;
+  const parts = joined.split('/').slice(1);
+  const out: string[] = [];
+  parts.forEach((part, i) => {
+    const last = i === parts.length - 1;
+    if (part === '..') {
+      out.pop();
+      if (last) out.push('');
+    } else if (part === '.') {
+      if (last) out.push('');
+    } else {
+      out.push(part);
+    }
+  });
+  return `${origin}/${out.join('/')}${rest}`;
+}
+
+/** ページの中のリンクの行き先。`page` は登録済みのページ（無ければ undefined）。同じ URL が2つあれば先の土台が勝つ（代役と同じ） */
+export function findLinkedPage<T extends PyPage>(href: string, currentUrl: string, pages: T[]): { url: string; page: T | undefined } {
+  const url = resolvePageHref(href, currentUrl);
+  const key = normalizePageUrl(url);
+  return { url, page: key === null ? undefined : pages.find((p) => normalizePageUrl(p.url) === key) };
+}
+
 /** ページの中身が JSON か（代役の `_content_type` と**同じ判定**＝先頭が `{`/`[` で JSON として読める）。
  *  ページを見る画面で「描画せずソースだけ・整形して出す」かを決める。⚠️ 判定を変えるときは Python 側も直す
  *  （`verify:pyrequests` が両者の結果を突き合わせる）。 */

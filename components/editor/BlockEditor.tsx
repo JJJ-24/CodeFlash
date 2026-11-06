@@ -521,9 +521,11 @@ export function BlockEditor({
     return deckPagesShown(block as CodeBlock) ? stops.filter((s) => s === "pyPages" || pyPageIndexOf(s) !== null) : [];
   };
 
+  const skipFocusScrollRef = useRef(false);
   // 058：止まり先へフォーカスが来たら画面の真ん中へ送る（末尾の項目と同じ）
   const scrollSubStopToCenter = useEffectEvent(() => {
     if (!focusedSub || focusedBlockIndex === null) return;
+    if (skipFocusScrollRef.current) return; // 編集を抜けただけ＝画面を動かさない（印は下のブロックの effect が下ろす）
     const key = currentBlocks[focusedBlockIndex]?._key;
     const pos = key ? blockPositions.current[key] : undefined;
     const l = key ? subLayoutsRef.current[`${key}:${focusedSub}`] : undefined;
@@ -647,7 +649,6 @@ export function BlockEditor({
   // フォーカス中ブロックへスクロール
   // Esc で編集を抜けたときは送らない（`skipFocusScrollRef`）＝いま編集していたブロックは画面にあり、
   // 長いブロックの下のほうを編集していると上端まで戻されてしまうため。J/K で移ったときだけ送る。
-  const skipFocusScrollRef = useRef(false);
   const scrollToFocusedBlock = useEffectEvent(() => {
     if (focusedBlockIndex === null) return;
     if (skipFocusScrollRef.current) { skipFocusScrollRef.current = false; return; }
@@ -691,6 +692,15 @@ export function BlockEditor({
     editingSubRef.current = sub ?? null;
     setFocusedBlockIndex(null);
     setFooterFocus(null);
+  }
+
+  // 入力中の土台・初期化の欄を畳んだ＝Esc で抜けたときと同じに、その欄へ青枠を残す（スクロールはしない）
+  function handleInitCollapse(blockKey: string, sub: CodeSubStop) {
+    setEditingBlockKey(null);
+    const idx = currentBlocksRef.current.findIndex((b) => b._key === blockKey);
+    if (idx === -1) return;
+    skipFocusScrollRef.current = true;
+    setFocusedBlockIndex(idx, sub);
   }
 
   function handleCodeBlockRunButtonPress(blockKey: string) {
@@ -1814,6 +1824,7 @@ export function BlockEditor({
                   }}
                   onOutputLayout={(y) => { subLayoutsRef.current[`${block._key}:__out`] = { y, h: 0 }; }}
                   onFocusInput={(sub) => handleBlockTapFocus(block._key, sub)}
+                  onInitCollapse={(sub) => handleInitCollapse(block._key, sub)}
                   focusedSub={focusedBlockIndex === index ? focusedSub : null}
                   onSubLayout={(sub, y, h) => { subLayoutsRef.current[`${block._key}:${sub}`] = { y, h }; }}
                   initEditTrigger={initEditTriggerMap[block._key]}

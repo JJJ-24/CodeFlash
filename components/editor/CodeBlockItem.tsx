@@ -89,6 +89,8 @@ interface Props {
   initEditTrigger?: { sub: 'sqlInit' | 'htmlInit'; n: number };
   /** 059：「デッキのページ」の一覧の開閉。J/K の止まり先（開いているときだけ URL に止まる）が開閉に依存するので BlockEditor が持つ */
   pyPagesExpanded?: boolean;
+  /** 入力中の土台・初期化の欄を見出しのタップで畳んだ（入力をやめて、その欄に青枠を移す） */
+  onInitCollapse?: (sub: 'sqlInit' | 'htmlInit') => void;
   /** 059：ページを見る画面から土台の中身を直すためのデッキ id */
   deckId?: string;
   /** Return／V で土台の確認画面を開く（`n` が変わるたびに1回） */
@@ -114,7 +116,7 @@ interface Props {
   onCaretMove?: (top: number, bottom: number) => void;
 }
 
-export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart, onMoveUp, onMoveDown, collapsed, flashTrigger = 0, onFocusInput, autoFocus, isFocused, editTrigger, restoreTrigger, blurTrigger, onEditBlur, onRunButtonPress, runTrigger, onAutoFocused, deckSqlStages, deckHtmlStages, deckHtmlImages, focusedSub, onSubLayout, initEditTrigger, pyPagesExpanded = false, deckId, stageViewTrigger = 0, onPyPagesExpandedChange, pyPageOpenTrigger, langPickerTrigger, onOverlayChange, outputKeyTrigger, onCodeAreaLayout, onOutputLayout, onCaretMove }: Props) {
+export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart, onMoveUp, onMoveDown, collapsed, flashTrigger = 0, onFocusInput, autoFocus, isFocused, editTrigger, restoreTrigger, blurTrigger, onEditBlur, onRunButtonPress, runTrigger, onAutoFocused, deckSqlStages, deckHtmlStages, deckHtmlImages, focusedSub, onSubLayout, initEditTrigger, pyPagesExpanded = false, onInitCollapse, deckId, stageViewTrigger = 0, onPyPagesExpandedChange, pyPageOpenTrigger, langPickerTrigger, onOverlayChange, outputKeyTrigger, onCodeAreaLayout, onOutputLayout, onCaretMove }: Props) {
   const { t } = useTranslation();
   const [langModalVisible, setLangModalVisible] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -123,6 +125,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   const [expandVisible, setExpandVisible] = useState(false);
   const { setOpen: setPreviewOpen } = useInteractivePreview();
   const isPro = useProStore(s => s.isPro);
+  const keyboardShortcutsEnabled = useSettingsStore((s) => s.keyboardShortcutsEnabled);
   const { width } = useWindowDimensions();
   const { result, liveLogs, htmlSource, baseUrl, previewMode, runNonce, isRunning, run, clear, reset, stop, handleMessage } = useCodeExecution(onRunStart);
   const isEmpty = block.content.trim() === '';
@@ -325,8 +328,30 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   }, [initEditTrigger]);
 
   // 058：止まり先の青枠と位置（位置はブロックの上端から見た y＝セクションはブロックの直接の子）
-  const subRing = (sub: CodeSubStop) =>
-    focusedSub === sub ? <View pointerEvents="none" style={[styles.subRing, { borderColor: (sub === 'sqlInit' && initSqlFocused) || (sub === 'htmlInit' && initHtmlFocused) ? EDITING_BORDER : theme.colors.primary }]} /> : null;
+  // 入力中に畳むと入力欄が消えて onBlur が届かず「入力中」のまま残るので、先に入力をやめる
+  function toggleInitSql() {
+    if (showInitSql && initSqlFocused) {
+      initSqlInputRef.current?.blur();
+      setInitSqlFocused(false);
+      onInitCollapse?.('sqlInit');
+    }
+    setShowInitSql((v) => !v);
+  }
+  function toggleInitHtml() {
+    if (showInitHtml && initHtmlFocused) {
+      initHtmlInputRef.current?.blur();
+      setInitHtmlFocused(false);
+      onInitCollapse?.('htmlInit');
+    }
+    setShowInitHtml((v) => !v);
+  }
+
+  // 入力中はオレンジ。⚠️ 編集が始まるとエディタ側のフォーカス（focusedSub）は外れるので、入力中かどうかはこの欄の状態で見る
+  const subRing = (sub: CodeSubStop) => {
+    const editing = keyboardShortcutsEnabled && ((sub === 'sqlInit' && initSqlFocused) || (sub === 'htmlInit' && initHtmlFocused));
+    if (!editing && focusedSub !== sub) return null;
+    return <View pointerEvents="none" style={[styles.subRing, { borderColor: editing ? EDITING_BORDER : theme.colors.primary }]} />;
+  };
   // ⚠️ 062：「ref を使う関数を作る関数」をレンダー中に呼ばせない（React Compiler の lint〈refs〉）＝(key, e) を受ける1つの関数にする
   const onSubLayoutEvent = (sub: CodeSubStop, e: { nativeEvent: { layout: { y: number; height: number } } }) => {
     sectionYRef.current[sub] = e.nativeEvent.layout.y;
@@ -663,7 +688,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
           {block.language === 'sql' && isPro && !isPreview && (
             <View style={[styles.initSqlSection, { borderTopColor: theme.colors.border }]} onLayout={(e) => onSubLayoutEvent('sqlInit', e)}>
               {subRing('sqlInit')}
-              <Pressable style={styles.initSqlHeader} onPress={() => setShowInitSql((v) => !v)} hitSlop={6}>
+              <Pressable style={styles.initSqlHeader} onPress={toggleInitSql} hitSlop={6}>
                 <Ionicons name={showInitSql ? 'chevron-down' : 'chevron-forward'} size={theme.fontSize.sm} color="#C9C9C9" />
                 <Text style={{ color: '#C9C9C9', fontSize: theme.fontSize.sm, fontWeight: '600' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
                   {t('editor.sqlInitLabel')}
@@ -767,7 +792,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
           {isWebLang && isPro && !isPreview && (
             <View style={[styles.initSqlSection, { borderTopColor: theme.colors.border }]} onLayout={(e) => onSubLayoutEvent('htmlInit', e)}>
               {subRing('htmlInit')}
-              <Pressable style={styles.initSqlHeader} onPress={() => setShowInitHtml((v) => !v)} hitSlop={6}>
+              <Pressable style={styles.initSqlHeader} onPress={toggleInitHtml} hitSlop={6}>
                 <Ionicons name={showInitHtml ? 'chevron-down' : 'chevron-forward'} size={theme.fontSize.sm} color="#C9C9C9" />
                 <Text style={{ color: '#C9C9C9', fontSize: theme.fontSize.sm, fontWeight: '600' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
                   {t('editor.htmlInitLabel')}

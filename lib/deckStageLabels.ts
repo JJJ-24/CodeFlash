@@ -11,6 +11,13 @@
 
 export type DeckStageKind = 'html' | 'sql';
 
+/**
+ * 土台の名前の文字数の上限。⚠️ HTML/CSS 土台の名前は Python の「デッキのページ」の URL にもなるので長く取る＝
+ * 上限を超えて貼り付けると RN が何も知らせずに切り捨て、切れた URL は別の URL として 404 になる。
+ * 空の欄への貼り付けでは URL かどうかをまだ判定できないので、URL のときだけ上限を増やす形にはできない。
+ */
+export const DECK_STAGE_NAME_MAX: Record<DeckStageKind, number> = { html: 2000, sql: 50 };
+
 export const DECK_STAGE_KEYS = {
   html: {
     /** 一覧モーダルのタイトル・デッキ編集の行ラベル */

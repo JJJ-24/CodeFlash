@@ -9,7 +9,7 @@ import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal';
 import { SqlInitModal } from '@/components/SqlInitModal';
 import { useListNavigation } from '@/hooks/useListNavigation';
 import { generateId } from '@/lib/database/utils';
-import { DECK_STAGE_KEYS, type DeckStageKind } from '@/lib/deckStageLabels';
+import { DECK_STAGE_NAME_MAX, DECK_STAGE_KEYS, type DeckStageKind } from '@/lib/deckStageLabels';
 import { pagesFromDeckStages } from '@/lib/deckStages';
 import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import { KEY_DELETE_ANY, useKeyCommands } from '@/lib/useKeyCommands';
@@ -355,6 +355,7 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
           title={editingStage?.name ?? ''}
           onTitleChange={(v) => editingStage && updateStage(editingStage.id, { name: v })}
           titlePlaceholder={editingStage ? t(keys.defaultName, { n: editingIndex + 1 }) : undefined}
+          titleMaxLength={DECK_STAGE_NAME_MAX[kind]}
           hint={t(keys.editorHint)}
           placeholder={t(keys.editorPlaceholder)}
         />

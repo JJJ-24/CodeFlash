@@ -37,6 +37,8 @@ interface Props {
   onTitleChange?: (value: string) => void;
   /** 名前が空のときに出す既定表示（「土台1」など）。`onTitleChange` 指定時のみ意味を持つ */
   titlePlaceholder?: string;
+  /** 名前の文字数の上限（`onTitleChange` 指定時のみ意味を持つ） */
+  titleMaxLength?: number;
   /** 指定すると**下書きの編集面**になる：✓＝保存（⌘S も）・✕／背景／Esc＝`onClose`（変更があれば親が確認する）。
    *  省略時（デッキ編集）は入力がそのまま親へ渡るので ✓ も閉じるだけ。 */
   onSave?: () => void;
@@ -57,7 +59,7 @@ interface Props {
  * 名前・説明欄と同じく入力は即時に親 state へ反映し（ライブ）、確定はデッキ編集画面の保存で行う。
  * モーダルは項目を広く編集するための拡大入力面という位置づけ。文言は props で差し替え可能。
  */
-export function SqlInitModal({ visible, value, onChangeText, onClose, title, hint, placeholder, onTitleChange, titlePlaceholder, onSave, saveDisabled, notice, children }: Props) {
+export function SqlInitModal({ visible, value, onChangeText, onClose, title, hint, placeholder, onTitleChange, titlePlaceholder, titleMaxLength, onSave, saveDisabled, notice, children }: Props) {
   const theme = useTheme();
   const bandAvoid = useBandAvoidingStyle();
   const { t } = useTranslation();
@@ -116,6 +118,7 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
                   style={[styles.title, styles.titleInput, { color: theme.colors.text, fontSize: theme.fontSize.lg, borderColor: theme.colors.inputBorder }]}
                   value={title ?? ''}
                   onChangeText={onTitleChange}
+                  maxLength={titleMaxLength}
                   placeholder={titlePlaceholder}
                   placeholderTextColor={theme.colors.textTertiary}
                   returnKeyType="done"

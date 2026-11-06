@@ -62,7 +62,7 @@ export function DeckStagePicker({ stages, activeStageId, kind, onPickNone, onPic
           style={{ color: '#C9C9C9', fontSize: theme.fontSize.sm, fontWeight: '600', flexShrink: 1 }}
           maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
         >
-          {t(multiple ? keys.pickerLabel : keys.toggleLabel)}
+          {t(keys.rowLabel)}
         </Text>
         {/* 説明は ⓘ で開閉（既定は閉じる）。この行はコードブロック1つごとに描画されるので、
             長文を常時出すとブロックの数だけ同じ説明が積み上がる。ラベル自体は何の設定かを

@@ -31,13 +31,13 @@ export const DECK_STAGE_KEYS = {
     deleteFirstConfirm: 'deck.stageDeleteFirstConfirm',
     /** デッキ編集の行の要約（`{{count}}` に件数） */
     countSummary: 'deck.htmlStagesSet',
-    /** ブロック側：土台が2つ以上のときのチップ選択 */
+    /** ブロック側：土台の一覧のタイトル（ブロックの外なので、何の土台かが分かる長い名前） */
     pickerLabel: 'editor.deckStagePickerLabel',
     pickerHint: 'editor.deckStagePickerHint',
     /** ブロック側：目のボタンの説明 */
     viewHint: 'editor.deckStageViewHint',
-    /** ブロック側：土台が1つのときの ON/OFF トグル */
-    toggleLabel: 'editor.useDeckHtmlInitLabel',
+    /** ブロック側：デッキ土台の行のラベル（文字サイズを大きくしても行に収まる短い名前）。行の説明はトグルと選択で別 */
+    rowLabel: 'editor.useDeckHtmlInitLabel',
     toggleHint: 'editor.useDeckHtmlInitHint',
   },
   sql: {
@@ -54,7 +54,7 @@ export const DECK_STAGE_KEYS = {
     pickerLabel: 'editor.deckSqlStagePickerLabel',
     pickerHint: 'editor.deckSqlStagePickerHint',
     viewHint: 'editor.deckSqlStageViewHint',
-    toggleLabel: 'editor.useDeckSqlInitLabel',
+    rowLabel: 'editor.useDeckSqlInitLabel',
     toggleHint: 'editor.useDeckSqlInitHint',
   },
 } as const satisfies Record<DeckStageKind, Record<string, string>>;

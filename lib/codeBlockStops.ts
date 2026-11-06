@@ -1,3 +1,4 @@
+import { mentionsRequests } from '@/lib/code-execution/pyRequestsShim';
 import { pagesFromDeckStages } from '@/lib/deckStages';
 import type { CodeBlock, DeckStage } from '@/types';
 
@@ -5,7 +6,7 @@ import type { CodeBlock, DeckStage } from '@/types';
  * 058：コードブロックの中で J/K が止まる「あったり無かったりする」項目。
  * 並びは画面の上から順（`CodeBlockItem` の描画順と同じ）。
  */
-export type CodeSubStop = 'sqlInit' | 'sqlStage' | 'htmlInit' | 'htmlStage' | 'previewInit' | 'pyPages' | PyPageStop;
+export type CodeSubStop = 'sqlInit' | 'sqlStage' | 'htmlInit' | 'htmlStage' | 'previewInit' | 'pyPages' | PyPageStop | 'pyPagesShow';
 
 /** 059：「デッキのページ」の一覧の i 番目の URL（一覧が**開いているときだけ**止まる） */
 export type PyPageStop = `pyPage:${number}`;
@@ -15,6 +16,21 @@ export function pyPageIndexOf(sub: CodeSubStop | null | undefined): number | nul
   if (!sub || !sub.startsWith('pyPage:')) return null;
   const n = Number(sub.slice('pyPage:'.length));
   return Number.isInteger(n) && n >= 0 ? n : null;
+}
+
+/**
+ * 「デッキのページ」の一覧を学習画面に出すか。明示の設定が無ければ本文に `requests` があるブロックだけ出す
+ * ＝出力を見るだけのカードに無関係な行を出さず、今あるカードも編集せずに済む。
+ * ⚠️ 判定に使うのは保存された本文（学習者の書き換えで一覧が出たり消えたりしない）。
+ * ⚠️ 表示だけの判定＝実行には使わない（判定が外れても `requests.get()` は同じに動く）。
+ */
+export function deckPagesShown(block: Pick<CodeBlock, 'content' | 'showDeckPages'>): boolean {
+  return block.showDeckPages ?? mentionsRequests(block.content);
+}
+
+/** 「学習画面に表示」の切り替え。自動と同じ向きなら設定を消す（＝スイッチを戻せば自動に戻る） */
+export function deckPagesShownPatch(block: Pick<CodeBlock, 'content'>, shown: boolean): Pick<CodeBlock, 'showDeckPages'> {
+  return { showDeckPages: shown === mentionsRequests(block.content) ? undefined : shown };
 }
 
 /** 土台（HTML/CSS）を積む web 系の言語か */
@@ -56,6 +72,7 @@ export function codeBlockSubStops(
     if (pages.length > 0) {
       stops.push('pyPages');
       if (pyPagesExpanded) pages.forEach((_, i) => stops.push(`pyPage:${i}`));
+      stops.push('pyPagesShow');
     }
   }
   return stops;

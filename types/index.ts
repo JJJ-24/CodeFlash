@@ -34,6 +34,9 @@ export interface CodeBlock {
   /** html ブロック：実行前プレビューに**本文も**描画する（土台に書き足して完成させる出題向け）。
    *  既定 false＝実行するまで本文は描画しない（「表示結果を予想させる」出題の答えを先に見せないため）。 */
   previewInit?: boolean;
+  /** python ブロック：「デッキのページ」の一覧を学習画面に出すか。**未指定＝自動**（本文に `requests` があれば出す）。
+   *  自動と違う向きに固定したいときだけ値が入る（`deckPagesShownPatch()`）。表示だけの設定で、`requests.get()` の取得は変わらない */
+  showDeckPages?: boolean;
 }
 
 export interface ImageBlock {

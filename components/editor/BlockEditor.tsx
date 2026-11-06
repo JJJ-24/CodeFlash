@@ -27,7 +27,7 @@ import { InfoContent } from "@/components/InfoContent";
 import { MultiSelectPickerModal } from "@/components/MultiSelectPickerModal";
 import { registerAlertRestoreProvider } from "@/lib/alertFocus";
 import { hasBlockContent } from "@/lib/cardPreview";
-import { activeDeckStageId, codeBlockSubStops, pyPageIndexOf, type CodeSubStop } from "@/lib/codeBlockStops";
+import { activeDeckStageId, codeBlockSubStops, deckPagesShown, deckPagesShownPatch, pyPageIndexOf, type CodeSubStop } from "@/lib/codeBlockStops";
 import { centeredScrollY } from "@/lib/scrollCenter";
 import { blocksToSpeech } from "@/lib/blocksToSpeech";
 import { scriptLangsForSide, type ScriptLangs } from "@/lib/speech";
@@ -510,7 +510,9 @@ export function BlockEditor({
       sqlStages: deckSqlStages ?? [],
       pyPagesExpanded: !!pyPagesOpenRef.current[block._key],
     });
-    return editorModeRef.current === "preview" ? stops.filter((s) => s === "pyPages" || pyPageIndexOf(s) !== null) : stops;
+    if (editorModeRef.current !== "preview") return stops;
+    // プレビューは学習画面と同じ＝隠しているブロックでは「デッキのページ」にも止まらない
+    return deckPagesShown(block as CodeBlock) ? stops.filter((s) => s === "pyPages" || pyPageIndexOf(s) !== null) : [];
   };
 
   // 058：止まり先へフォーカスが来たら画面の真ん中へ送る（末尾の項目と同じ）
@@ -1500,6 +1502,8 @@ export function BlockEditor({
           if (EXECUTABLE_LANGUAGES.includes(code.language)) updateBlock(tab, block._key, { executable: !code.executable });
         } else if (sub === "previewInit") {
           updateBlock(tab, block._key, { previewInit: !code.previewInit });
+        } else if (sub === "pyPagesShow") {
+          updateBlock(tab, block._key, deckPagesShownPatch(code, !deckPagesShown(code)));
         } else if (sub === "htmlStage" && deckHtmlStages?.length === 1) {
           // 土台1つ＝トグル。ON に戻すときは宙に浮いた選択 id も消す（DeckStagePicker の onPickDefault と同じ）
           const on = activeDeckStageId(deckHtmlStages, code.noDeckHtmlInit, code.deckStageId) !== null;

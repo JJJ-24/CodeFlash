@@ -29,6 +29,7 @@ import { useInsertPair } from "@/hooks/useInsertPair";
 import { LANG_LABELS, PRO_LANGUAGES } from "@/lib/code-execution/constants";
 import { useProStore } from "@/store/pro";
 import { mentionsRequests } from "@/lib/code-execution/pyRequestsShim";
+import { deckPagesShown } from "@/lib/codeBlockStops";
 import { pagesFromDeckStages, resolveDeckStageHtml, resolveDeckStageSql } from "@/lib/deckStages";
 import { useFlipSuppress, type PyPagesNav } from "@/lib/FlipSuppressContext";
 import { isBlurKeepingEdit, markEditHeld } from "@/lib/alertFocus";
@@ -147,6 +148,8 @@ export function CodeRunnerView({
     () => (block.language === 'python' && isPro ? pagesFromDeckStages(deckHtmlStages) : undefined),
     [block.language, deckHtmlStages, isPro],
   );
+  // 一覧に出すページ（隠しているブロックでも `pyPages` は実行に渡す＝`requests.get()` は動く）
+  const listedPyPages = pyPages && deckPagesShown(block) ? pyPages : undefined;
   // 「ソース」タブに出す土台テキスト（案a）。非空の土台だけを結合する。
   const previewSource = (htmlInits ?? []).filter((s) => s && s.trim() !== '').join('\n');
   const [isEditing, setIsEditing] = useState(false);
@@ -175,7 +178,7 @@ export function CodeRunnerView({
   if (!isSelected && pyStop !== null) setPyStop(null);
   const pyNavImplRef = useLatestRef<PyPagesNav>({
     move: (dir) => {
-      const pages = pyPages ?? [];
+      const pages = listedPyPages ?? [];
       const stops: ("header" | number)[] = pages.length > 0 ? ["header", ...(showPyPages ? pages.map((_, i) => i) : [])] : [];
       const here = pyStop === null ? -1 : stops.indexOf(pyStop);
       const nextIndex = here + dir;
@@ -195,7 +198,7 @@ export function CodeRunnerView({
       return true;
     },
   });
-  const hasPyPages = (pyPages?.length ?? 0) > 0;
+  const hasPyPages = (listedPyPages?.length ?? 0) > 0;
   useEffect(() => {
     if (!isSelected || !hasPyPages) return;
     const nav: PyPagesNav = {
@@ -689,11 +692,12 @@ export function CodeRunnerView({
       />
 
       {/* 059 Phase 3：Python ブロックの「デッキのページ」＝学習者がセレクタを書く前に HTML の構造を確かめる
-          （本物のスクレイピングでブラウザの開発者ツールを開くのと同じ）。カード編集と同じ部品。Pro のときだけ・ページがあるときだけ */}
-      {pyPages && pyPages.length > 0 && (
+          （本物のスクレイピングでブラウザの開発者ツールを開くのと同じ）。カード編集と同じ部品。Pro のときだけ・ページがあるときだけ・
+          `requests` を使うブロックか、編集画面で表示にしたブロックだけ（deckPagesShown） */}
+      {listedPyPages && listedPyPages.length > 0 && (
         <View ref={pyPagesRef} collapsable={false}>
           <PyPagesList
-            pages={pyPages}
+            pages={listedPyPages}
             expanded={showPyPages}
             onToggleExpanded={() => setShowPyPages((v) => !v)}
             deckImages={deckHtmlImages}

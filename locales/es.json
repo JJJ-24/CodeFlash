@@ -537,6 +537,8 @@
     "htmlInitHint": "Una base solo para este bloque, visible antes de ejecutar.\nPrioridad de estilos: 1. el cuerpo 2. esta base 3. la base del mazo (ante la misma regla, gana la de más arriba)\nPara sustituir la base del mazo, desactiva abajo «Base HTML/CSS del mazo» (o elige «Ninguna»).",
     "pyPagesLabel": "Páginas del mazo ({{n}})",
     "pyPagesHint": "Las bases HTML/CSS del mazo cuyo nombre es una URL. requests.get() con una de estas URL devuelve el contenido de la base sin conexión real. Toca una fila para ver la página y su código HTML.\nAñade o edita bases en «Bases HTML/CSS» al editar el mazo.",
+    "pyPagesShowLabel": "Mostrar al estudiar",
+    "pyPagesShowHint": "Activado: muestra las páginas del mazo al estudiar y en la vista previa.\nDesactivado: las oculta. requests.get() puede seguir obteniendo las páginas.\nDe forma predeterminada solo está activado en los bloques cuyo código contiene requests.",
     "htmlInitPlaceholder": "<div id=\"box\">Hello</div>\n<style>#box{ padding:20px }</style>",
     "useDeckHtmlInitLabel": "Base HTML/CSS del mazo",
     "useDeckHtmlInitHint": "Activado: añade la base común del mazo.\nDesactivado: este bloque se queda sin base (JS/TS pasa a salida por consola y no se muestra vista previa).",

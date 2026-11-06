@@ -33,7 +33,7 @@ import { PyPagesList } from '@/components/code/PyPagesList';
 import { usePickerKeys } from '@/components/settings/usePickerKeys';
 import { EXECUTABLE_LANGUAGES, LANG_LABELS, LANGUAGES, PRO_LANGUAGES } from '@/lib/code-execution/constants';
 import { DeckStagePicker } from '@/components/editor/DeckStagePicker';
-import { activeDeckStageId, isWebLanguage, pyPageIndexOf, type CodeSubStop } from '@/lib/codeBlockStops';
+import { activeDeckStageId, deckPagesShown, deckPagesShownPatch, isWebLanguage, pyPageIndexOf, type CodeSubStop } from '@/lib/codeBlockStops';
 import { mentionsRequests } from '@/lib/code-execution/pyRequestsShim';
 import { pagesFromDeckStages, resolveDeckStageHtml, resolveDeckStageSql } from '@/lib/deckStages';
 import { useInteractivePreview } from '@/lib/InteractivePreviewContext';
@@ -191,6 +191,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   const [showInitSql, setShowInitSql] = useState(!!block.sqlInit);
   // 「実行前プレビュー」の説明の開閉（既定は閉じる。理由は DeckStagePicker のコメント参照）
   const [showPreviewInitInfo, setShowPreviewInitInfo] = useState(false);
+  const [showPyPagesShowInfo, setShowPyPagesShowInfo] = useState(false);
   // ブロック固有の初期化SQL / HTML 土台の説明の開閉（既定は閉じる）
   const [showSqlInitInfo, setShowSqlInitInfo] = useState(false);
   const [showHtmlInitInfo, setShowHtmlInitInfo] = useState(false);
@@ -824,8 +825,9 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
               土台の追加・編集はデッキ編集の「HTML/CSS 土台」＝カード編集からデッキの土台は変えられない（保存の単位が違う）。
               **プレビューモードでも出す**（Phase 3）＝学習画面にも出る（学習者がセレクタを書く前に HTML を確かめる）ので、
               「プレビュー＝学習画面と同じ表示」の規約どおり。J/K の止まり先は編集モードだけ（codeBlockSubStops）。
-              ページが無いデッキでは出さない（Python の普通のカードに無関係な行を増やさない）。 */}
-          {block.language === 'python' && isPro && pyPageList.length > 0 && (
+              ページが無いデッキでは出さない（Python の普通のカードに無関係な行を増やさない）。
+              編集モードでは常に出す（学習画面で隠すブロックでも URL を確かめられるように）。プレビューは学習画面と同じ（deckPagesShown）。 */}
+          {block.language === 'python' && isPro && pyPageList.length > 0 && (!isPreview || deckPagesShown(block)) && (
             <View
               onLayout={(e) => {
                 onSubLayoutEvent('pyPages', e);
@@ -844,6 +846,39 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                 openTrigger={pyPageOpenTrigger}
               />
               {subRing('pyPages')}
+            </View>
+          )}
+          {/* 「デッキのページ」を学習画面に出すか。表示だけの設定で、requests.get() の取得は変わらない */}
+          {block.language === 'python' && isPro && pyPageList.length > 0 && !isPreview && (
+            <View style={[styles.initSqlSection, { borderTopColor: theme.colors.border }]} onLayout={(e) => onSubLayoutEvent('pyPagesShow', e)}>
+              {subRing('pyPagesShow')}
+              <View style={styles.initSqlHeader}>
+                <View style={{ width: theme.fontSize.sm }} />
+                <Text style={{ color: '#C9C9C9', fontSize: theme.fontSize.sm, fontWeight: '600', flexShrink: 1 }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
+                  {t('editor.pyPagesShowLabel')}
+                </Text>
+                <Pressable onPress={() => setShowPyPagesShowInfo((v) => !v)} hitSlop={8}>
+                  <Ionicons
+                    name={showPyPagesShowInfo ? 'information-circle' : 'information-circle-outline'}
+                    size={Math.max(theme.fontSize.sm, 18)}
+                    color="#9CA3AF"
+                  />
+                </Pressable>
+                <View style={{ flex: 1 }} />
+                <AppSwitch
+                  value={deckPagesShown(block)}
+                  onValueChange={(v) => onChange(deckPagesShownPatch(block, v))}
+                  thumbColor="#FFF"
+                  style={styles.execSwitch}
+                />
+              </View>
+              {showPyPagesShowInfo && (
+                <View style={styles.blockInfoBox}>
+                  <Text style={{ color: '#9CA3AF', fontSize: theme.fontSize.xs, lineHeight: 16 }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+                    {t('editor.pyPagesShowHint')}
+                  </Text>
+                </View>
+              )}
             </View>
           )}
           {/* html ブロック：実行前プレビューに本文も描画するか（土台に書き足して完成させる出題向け）。

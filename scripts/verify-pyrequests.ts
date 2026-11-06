@@ -15,7 +15,7 @@ import { installModuleStubs } from './db-harness';
 installModuleStubs(); // `@/` の解決（codeBlockStops が使う）
 
 /* eslint-disable @typescript-eslint/no-require-imports */
-const { codeBlockSubStops } = require('../lib/codeBlockStops');
+const { codeBlockSubStops, deckPagesShown, deckPagesShownPatch } = require('../lib/codeBlockStops');
 const { PY_REQUESTS_SHIM_SOURCE, mentionsRequests, isJsonPage } = require('../lib/code-execution/pyRequestsShim');
 const { pagesFromDeckStages } = require('../lib/deckStages');
 const { buildSandboxHtml } = require('../lib/code-execution/sandbox');
@@ -48,11 +48,19 @@ check('T2 単語の一部は数えない', !mentionsRequests('my_requests_count 
 
 // 059 Phase 2：カード編集の J/K の止まり先（「デッキのページ」はページがあるときだけ・Pro だけ）
 const pyBlock = { type: 'code', language: 'python', content: '', executable: true };
-check('T2b ページありの Python は pyPages に止まる', JSON.stringify(codeBlockSubStops(pyBlock, { isPro: true, htmlStages: stages, sqlStages: [] })) === '["pyPages"]');
+check('T2b ページありの Python は pyPages に止まる', JSON.stringify(codeBlockSubStops(pyBlock, { isPro: true, htmlStages: stages, sqlStages: [] })) === '["pyPages","pyPagesShow"]');
 check('T2b ページなしの Python は止まらない', codeBlockSubStops(pyBlock, { isPro: true, htmlStages: [stages[2]], sqlStages: [] }).length === 0);
 check('T2b 非 Pro は止まらない', codeBlockSubStops(pyBlock, { isPro: false, htmlStages: stages, sqlStages: [] }).length === 0);
 check('T2b js には pyPages を足さない', !codeBlockSubStops({ ...pyBlock, language: 'javascript' }, { isPro: true, htmlStages: stages, sqlStages: [] }).includes('pyPages'));
-check('T2b 一覧が開いていれば URL にも止まる', JSON.stringify(codeBlockSubStops(pyBlock, { isPro: true, htmlStages: stages, sqlStages: [], pyPagesExpanded: true })) === '["pyPages","pyPage:0","pyPage:1"]');
+check('T2b 一覧が開いていれば URL にも止まる', JSON.stringify(codeBlockSubStops(pyBlock, { isPro: true, htmlStages: stages, sqlStages: [], pyPagesExpanded: true })) === '["pyPages","pyPage:0","pyPage:1","pyPagesShow"]');
+// 学習画面に出すか：未設定は本文の `requests` で決まり、設定があればそれが勝つ。自動と同じ向きへ戻すと設定は消える
+const withRequests = { ...pyBlock, content: 'import requests' };
+check('T2c 未設定＋requests なし＝隠す', deckPagesShown(pyBlock) === false);
+check('T2c 未設定＋requests あり＝出す', deckPagesShown(withRequests) === true);
+check('T2c 明示の表示が勝つ', deckPagesShown({ ...pyBlock, showDeckPages: true }) === true);
+check('T2c 明示の非表示が勝つ', deckPagesShown({ ...withRequests, showDeckPages: false }) === false);
+check('T2c 自動と違う向きは保存する', deckPagesShownPatch(pyBlock, true).showDeckPages === true && deckPagesShownPatch(withRequests, false).showDeckPages === false);
+check('T2c 自動と同じ向きは設定を消す', deckPagesShownPatch(pyBlock, false).showDeckPages === undefined && deckPagesShownPatch(withRequests, true).showDeckPages === undefined);
 const { pyPageIndexOf } = require('../lib/codeBlockStops');
 check('T2b pyPageIndexOf', pyPageIndexOf('pyPage:1') === 1 && pyPageIndexOf('pyPages') === null && pyPageIndexOf(null) === null && pyPageIndexOf('pyPage:x') === null);
 

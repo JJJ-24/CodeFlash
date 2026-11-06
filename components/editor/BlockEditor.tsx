@@ -27,7 +27,7 @@ import { InfoContent } from "@/components/InfoContent";
 import { MultiSelectPickerModal } from "@/components/MultiSelectPickerModal";
 import { registerAlertRestoreProvider } from "@/lib/alertFocus";
 import { hasBlockContent } from "@/lib/cardPreview";
-import { activeDeckStageId, codeBlockSubStops, deckPagesShown, deckPagesShownPatch, pyPageIndexOf, type CodeSubStop } from "@/lib/codeBlockStops";
+import { activeDeckStageId, codeBlockSubStops, deckPagesShown, deckPagesShownPatch, pyPageIndexOf, sqlViewInits, type CodeSubStop } from "@/lib/codeBlockStops";
 import { centeredScrollY } from "@/lib/scrollCenter";
 import { blocksToSpeech } from "@/lib/blocksToSpeech";
 import { scriptLangsForSide, type ScriptLangs } from "@/lib/speech";
@@ -340,6 +340,8 @@ export function BlockEditor({
   const pyPagesOpenRef = useRef(pyPagesOpenMap); // 最新値は下の useLayoutEffect で写す
   // 059：止まっている URL のページを見る画面を開く（Return／V）
   const [pyPageOpenTriggerMap, setPyPageOpenTriggerMap] = useState<Record<string, { index: number; n: number }>>({});
+  // 土台の確認画面を開く（デッキ土台の行で V／プレビューの「データベース」の行で Return・V）
+  const [stageViewTriggerMap, setStageViewTriggerMap] = useState<Record<string, number>>({});
   // 058：止まり先の位置（ブロックの上端から見た y・高さ）。キーは `${ブロック}:${止まり先}`
   const subLayoutsRef = useRef<Record<string, { y: number; h: number }>>({});
   const [footerFocus, setFooterFocus] = useState<FooterFocus | null>(null);
@@ -514,7 +516,8 @@ export function BlockEditor({
       pyPagesExpanded: !!pyPagesOpenRef.current[block._key],
     });
     if (editorModeRef.current !== "preview") return stops;
-    // プレビューは学習画面と同じ＝隠しているブロックでは「デッキのページ」にも止まらない
+    // プレビューは学習画面と同じ＝SQL は「データベース」の行、隠しているブロックでは「デッキのページ」にも止まらない
+    if (isPro && sqlViewInits(block as CodeBlock, deckSqlStages).length > 0) return ["sqlView"];
     return deckPagesShown(block as CodeBlock) ? stops.filter((s) => s === "pyPages" || pyPageIndexOf(s) !== null) : [];
   };
 
@@ -920,6 +923,9 @@ export function BlockEditor({
       } else {
         setFocusedBlockIndex(null);
       }
+    } else if (key === "v" && idx !== null && (sub === "htmlStage" || sub === "sqlStage" || sub === "sqlView")) {
+      const blockKey = blocks[idx]._key;
+      setStageViewTriggerMap((prev) => ({ ...prev, [blockKey]: (prev[blockKey] ?? 0) + 1 }));
     } else if (key === "v" && idx !== null && pyPageIndexOf(sub) !== null) {
       // 059：「デッキのページ」の URL に止まっているときの V＝ページを見る（ブロック本体の V＝[プレビュー｜ソース] とは対象が違う）
       openPyPage(blocks[idx]._key, pyPageIndexOf(sub) as number);
@@ -1471,6 +1477,8 @@ export function BlockEditor({
           } else if (pageIndex !== null) {
             // 059：URL＝ページを見る画面を開く（この一覧には「編集」の役目が無いので Return でも開く。V と同じ）
             openPyPage(block._key, pageIndex);
+          } else if (sub === "sqlView") {
+            setStageViewTriggerMap((prev) => ({ ...prev, [block._key]: (prev[block._key] ?? 0) + 1 }));
           } else if (sub === "sqlInit" || sub === "htmlInit") {
             setInitEditTriggerMap((prev) => ({ ...prev, [block._key]: { sub, n: (prev[block._key]?.n ?? 0) + 1 } }));
           } else if (sub === "htmlStage" && (deckHtmlStages?.length ?? 0) > 1) {
@@ -1765,6 +1773,7 @@ export function BlockEditor({
                   isPreview={isPreview}
                   deckSqlStages={deckSqlStages}
                   deckId={deckId}
+                  stageViewTrigger={stageViewTriggerMap[block._key] ?? 0}
                   deckHtmlStages={deckHtmlStages}
                   deckHtmlImages={deckHtmlImages}
                   onChange={(patch) =>

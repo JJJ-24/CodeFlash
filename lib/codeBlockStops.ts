@@ -1,12 +1,12 @@
 import { mentionsRequests } from '@/lib/code-execution/pyRequestsShim';
-import { pagesFromDeckStages } from '@/lib/deckStages';
+import { pagesFromDeckStages, resolveDeckStageSql } from '@/lib/deckStages';
 import type { CodeBlock, DeckStage } from '@/types';
 
 /**
  * 058：コードブロックの中で J/K が止まる「あったり無かったりする」項目。
  * 並びは画面の上から順（`CodeBlockItem` の描画順と同じ）。
  */
-export type CodeSubStop = 'sqlInit' | 'sqlStage' | 'htmlInit' | 'htmlStage' | 'previewInit' | 'pyPages' | PyPageStop | 'pyPagesShow';
+export type CodeSubStop = 'sqlInit' | 'sqlStage' | 'htmlInit' | 'htmlStage' | 'previewInit' | 'pyPages' | PyPageStop | 'pyPagesShow' | 'sqlView';
 
 /** 059：「デッキのページ」の一覧の i 番目の URL（一覧が**開いているときだけ**止まる） */
 export type PyPageStop = `pyPage:${number}`;
@@ -31,6 +31,14 @@ export function deckPagesShown(block: Pick<CodeBlock, 'content' | 'showDeckPages
 /** 「学習画面に表示」の切り替え。自動と同じ向きなら設定を消す（＝スイッチを戻せば自動に戻る） */
 export function deckPagesShownPatch(block: Pick<CodeBlock, 'content'>, shown: boolean): Pick<CodeBlock, 'showDeckPages'> {
   return { showDeckPages: shown === mentionsRequests(block.content) ? undefined : shown };
+}
+
+/**
+ * SQL ブロックの実行前に流れる初期化SQL（デッキ → ブロックの順・空は除く）。学習者向けの「データベース」の行はこれがあるときだけ出す。
+ */
+export function sqlViewInits(block: CodeBlock, sqlStages: DeckStage[] | null | undefined): string[] {
+  if (block.language !== 'sql') return [];
+  return [resolveDeckStageSql(sqlStages, block), block.sqlInit ?? ''].filter((s) => s.trim() !== '');
 }
 
 /** 土台（HTML/CSS）を積む web 系の言語か */

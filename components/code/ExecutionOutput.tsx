@@ -45,7 +45,7 @@ function buildCopyText(result: ExecResult, timeoutMessage: string): string {
   return lines.join('\n');
 }
 
-function SqlTable({ table }: { table: SqlTableResult }) {
+export function SqlTable({ table }: { table: SqlTableResult }) {
   const theme = useTheme();
   const minColWidth = Math.max(60, Math.floor(240 / Math.max(table.columns.length, 1)));
   return (

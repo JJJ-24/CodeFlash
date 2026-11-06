@@ -29,12 +29,14 @@ import { useInsertPair } from "@/hooks/useInsertPair";
 import { LANG_LABELS, PRO_LANGUAGES } from "@/lib/code-execution/constants";
 import { useProStore } from "@/store/pro";
 import { mentionsRequests } from "@/lib/code-execution/pyRequestsShim";
-import { deckPagesShown } from "@/lib/codeBlockStops";
+import { deckPagesShown, sqlViewInits } from "@/lib/codeBlockStops";
 import { pagesFromDeckStages, resolveDeckStageHtml, resolveDeckStageSql } from "@/lib/deckStages";
 import { useFlipSuppress, type PyPagesNav } from "@/lib/FlipSuppressContext";
 import { isBlurKeepingEdit, markEditHeld } from "@/lib/alertFocus";
 import { useInteractivePreview } from "@/lib/InteractivePreviewContext";
+import { PageViewerModal } from "@/components/code/PageViewerModal";
 import { PyPagesList } from "@/components/code/PyPagesList";
+import { SqlDatabaseRow } from "@/components/code/SqlDatabaseRow";
 import { useLatestRef } from "@/hooks/useLatestRef";
 import { useTheme, MAX_FONT_MULTIPLIER, CODE_STATE_HEADERS, COPY_DONE_COLOR, COPY_DONE_BG } from "@/lib/theme";
 import type { CodeBlock, DeckImage, DeckStage } from "@/types";
@@ -150,6 +152,8 @@ export function CodeRunnerView({
   );
   // 一覧に出すページ（隠しているブロックでも `pyPages` は実行に渡す＝`requests.get()` は動く）
   const listedPyPages = pyPages && deckPagesShown(block) ? pyPages : undefined;
+  // SQL：学習者もクエリを書く前に表の中身を確かめられる（読むだけ）。流れる初期化SQLがあるブロックだけ。SQL は言語自体が Pro 限定
+  const sqlViewText = isPro ? sqlViewInits(block, deckSqlStages).join("\n\n") : "";
   // 「ソース」タブに出す土台テキスト（案a）。非空の土台だけを結合する。
   const previewSource = (htmlInits ?? []).filter((s) => s && s.trim() !== '').join('\n');
   const [isEditing, setIsEditing] = useState(false);
@@ -175,11 +179,14 @@ export function CodeRunnerView({
   const [pyStop, setPyStop] = useState<"header" | number | null>(null);
   const [pyOpenTrigger, setPyOpenTrigger] = useState<{ index: number; n: number } | undefined>(undefined);
   const pyPagesRef = useRef<ViewInstance>(null);
+  const [sqlViewOpen, setSqlViewOpen] = useState(false);
+  const openSqlView = () => { setSqlViewOpen(true); setPreviewOpen(true); };
   if (!isSelected && pyStop !== null) setPyStop(null);
   const pyNavImplRef = useLatestRef<PyPagesNav>({
     move: (dir) => {
       const pages = listedPyPages ?? [];
-      const stops: ("header" | number)[] = pages.length > 0 ? ["header", ...(showPyPages ? pages.map((_, i) => i) : [])] : [];
+      // SQL の「データベース」の行は見出しと同じ1か所だけ止まる
+      const stops: ("header" | number)[] = sqlViewText ? ["header"] : pages.length > 0 ? ["header", ...(showPyPages ? pages.map((_, i) => i) : [])] : [];
       const here = pyStop === null ? -1 : stops.indexOf(pyStop);
       const nextIndex = here + dir;
       if (dir > 0 ? nextIndex >= stops.length : here === -1) return false;
@@ -188,17 +195,19 @@ export function CodeRunnerView({
     },
     enter: () => {
       if (pyStop === null) return false;
-      if (pyStop === "header") setShowPyPages((v) => !v);
+      if (sqlViewText) openSqlView();
+      else if (pyStop === "header") setShowPyPages((v) => !v);
       else setPyOpenTrigger((p) => ({ index: pyStop, n: (p?.n ?? 0) + 1 }));
       return true;
     },
     view: () => {
+      if (sqlViewText && pyStop !== null) { openSqlView(); return true; }
       if (typeof pyStop !== "number") return false;
       setPyOpenTrigger((p) => ({ index: pyStop, n: (p?.n ?? 0) + 1 }));
       return true;
     },
   });
-  const hasPyPages = (listedPyPages?.length ?? 0) > 0;
+  const hasPyPages = (listedPyPages?.length ?? 0) > 0 || !!sqlViewText;
   useEffect(() => {
     if (!isSelected || !hasPyPages) return;
     const nav: PyPagesNav = {
@@ -708,6 +717,19 @@ export function CodeRunnerView({
             openTrigger={pyOpenTrigger}
           />
         </View>
+      )}
+
+      {!!sqlViewText && (
+        <View ref={pyPagesRef} collapsable={false}>
+          <SqlDatabaseRow onPress={openSqlView} onInteract={suppress} focused={pyStop === "header"} />
+        </View>
+      )}
+      {block.language === "sql" && isPro && (
+        <PageViewerModal
+          page={sqlViewOpen ? { url: t("editor.sqlDbLabel"), content: sqlViewText } : null}
+          kind="sql"
+          onClose={() => { setSqlViewOpen(false); setPreviewOpen(false); }}
+        />
       )}
 
       {/* 058：実行結果の先頭の位置を測る目印（高さ 0＝レイアウトを変えない） */}

@@ -1170,6 +1170,13 @@ async function main() {
   eq('先頭の土台を直すと旧列のミラーも変わる', (await updateDeckStageContent(db27, after27, after27.htmlStages[0].id, '<p>先頭</p>')).htmlInit, '<p>先頭</p>');
   eq('DB の旧列も同じ', (await getDeckById(db27, deck27.id)).htmlInit, '<p>先頭</p>');
   eq('消えた土台は書かず null', await updateDeckStageContent(db27, after27, 'missing', 'x'), null);
+  await updateDeck(db27, deck27.id, { name: 'P', description: '説明', language: 'ja', iconName: 'code', colorHex: '#123456', sqlStages: STAGES });
+  const beforeSql27 = await getDeckById(db27, deck27.id);
+  const returnedSql27 = await updateDeckStageContent(db27, beforeSql27, beforeSql27.sqlStages[0].id, 'CREATE TABLE x(a);', 'sql');
+  const afterSql27 = await getDeckById(db27, deck27.id);
+  eq('初期化SQLも直せる', afterSql27.sqlStages[0].content, 'CREATE TABLE x(a);');
+  eq('初期化SQLの旧列のミラーも変わる', [afterSql27.sqlInit, returnedSql27.sqlInit], ['CREATE TABLE x(a);', 'CREATE TABLE x(a);']);
+  eq('HTML/CSS 土台は変わらない', afterSql27.htmlStages, beforeSql27.htmlStages);
 
   report();
 }

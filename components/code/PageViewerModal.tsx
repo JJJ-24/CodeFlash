@@ -7,6 +7,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import * as KeyCommand from 'react-native-key-command';
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
 
+import { SqlDatabaseView } from '@/components/code/SqlDatabaseView';
 import { DiscardConfirmModal } from '@/components/DiscardConfirmModal';
 import { SqlInitModal } from '@/components/SqlInitModal';
 import { SyntaxHighlightedCode } from '@/components/study/SyntaxHighlightedCode';
@@ -39,8 +40,12 @@ const LINK_NOTICE_MS = 2500;
 interface Props {
   /** 表示するページ（null＝閉じている）。`url` は土台の名前・`content` は土台の中身 */
   page: PyPage | null;
-  /** リンクで移れるページ（`pagesFromDeckStages()` の結果＝`requests.get()` で取得できるものと同じ） */
-  pages: PyPage[];
+  /** 何を見ているか。`page`＝Python の「デッキのページ」／`html`＝デッキの HTML/CSS 土台／`sql`＝デッキの初期化SQL */
+  kind?: 'page' | 'html' | 'sql';
+  /** リンクで移れるページ（`pagesFromDeckStages()` の結果＝`requests.get()` で取得できるものと同じ）。`page` のときだけ */
+  pages?: PyPage[];
+  /** `sql`：データベースタブで、土台の後に流すブロックの初期化SQL（実行時と同じ状態を見せるため） */
+  sqlBlockInit?: string;
   onClose: () => void;
   /** デッキの HTML 画像ライブラリ（043）。ページの `img://name` を data URI へ解決するのに使う */
   deckImages?: DeckImage[];
@@ -56,6 +61,8 @@ interface Props {
  *   `requests.get()` で取得できるページを一致させる。⚠️ **本物のサイトへは絶対に飛ばさない**（ここは架空のサイトで、
  *   実サイトが見えると取得できると誤解させる。041 の全画面が実サイトへ飛べるのは、そちらが本物のブラウザの役だから）。
  *   登録の無い URL は移らず、下に短く知らせる。URL の照合は代役と同じ規則（`normalizePageUrl`）。`<form>` の送信は止める。
+ * - **土台の確認**（`kind`）：コードブロックのデッキ土台の行の目のボタンから同じ画面で開く。HTML/CSS 土台はプレビュー／ソース、
+ *   初期化SQLは データベース／ソース。上部には URL の代わりに土台の名前が出る。リンクでは移らない。
  * - **ソース**＝中身を**そのまま**（`requests` の `res.text` と同じ文字列）色付けして出す。整形しない
  *   ＝学習者がセレクタを考えるときに見る HTML が `res.text` とずれないように（040 の `formatBodyHtml()` とは目的が違う）。
  * - **中身が JSON のページ**はソースだけ（整形して出す）。API の練習用ページを描画しても意味がない。
@@ -64,7 +71,7 @@ interface Props {
  * （041 の `InteractivePreviewModal` と同じ）。⚠️ 別の RN `Modal` の上から開くときは、その Modal の children の中に置く
  * （兄弟にすると2枚目の提示が黙って失敗する＝CLAUDE.md「RN Modal を2枚重ねるときは入れ子」）。
  */
-export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }: Props) {
+export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, onClose, deckImages, editDeckId }: Props) {
   const { t } = useTranslation();
   const db = useSQLiteContext();
   const theme = useTheme();
@@ -93,7 +100,8 @@ export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }
   const afterConfirmRef = useRef<(() => void) | null>(null);
   useEffect(() => () => { if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current); }, []);
   const content = shown?.content ?? '';
-  const isJson = useMemo(() => isJsonPage(content), [content]);
+  const isSql = kind === 'sql';
+  const isJson = useMemo(() => kind === 'page' && isJsonPage(content), [kind, content]);
   const [tab, setTab] = useState<'preview' | 'source'>('preview');
   const [copied, setCopied] = useState(false);
 
@@ -123,7 +131,7 @@ export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }
 
   // 043：`img://name` があれば data URI へ解決してから WebView に渡す。解決待ちの間は WebView を出さない
   // （041 と同じ。未解決の HTML を一瞬描画して差し替えるとページのスクリプトが2回走る）。
-  const baseHtml = useMemo(() => (isJson ? '' : buildStaticPreviewHtml([NO_CALLOUT_STYLE + LINK_SCRIPT, content])), [content, isJson]);
+  const baseHtml = useMemo(() => (isJson || isSql ? '' : buildStaticPreviewHtml([NO_CALLOUT_STYLE + LINK_SCRIPT, content])), [content, isJson, isSql]);
   const needsImages = hasImageRefs(baseHtml);
   const [resolvedHtml, setResolvedHtml] = useState<string | null>(null);
   // 参照が無くなったら解決済みを捨てる（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
@@ -168,7 +176,7 @@ export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }
     } catch {
       return;
     }
-    if (message?.type !== 'pageLink' || typeof message.href !== 'string' || !shown) return;
+    if (message?.type !== 'pageLink' || typeof message.href !== 'string' || !shown || !pages) return;
     const { url, page: target } = findLinkedPage(message.href, shown.url, pages);
     if (normalizePageUrl(url) === normalizePageUrl(shown.url)) return; // 今のページへのリンク
     if (target) {
@@ -181,6 +189,7 @@ export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }
     noticeTimerRef.current = setTimeout(() => setLinkNotice(null), LINK_NOTICE_MS);
   }
 
+  const sqlInits = useMemo(() => [content, sqlBlockInit ?? ''], [content, sqlBlockInit]);
   const stageId = shown?.id;
   const canEdit = !!editDeckId && !!stageId;
 
@@ -202,7 +211,7 @@ export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }
     try {
       // ストアの最新のデッキから作る（開いた後に別のページを直していても消さない）
       const deck = useDeckStore.getState().decks.find((d) => d.id === editDeckId);
-      const updated = deck ? await updateDeckStageContent(db, deck, stageId, draft) : null;
+      const updated = deck ? await updateDeckStageContent(db, deck, stageId, draft, isSql ? 'sql' : 'html') : null;
       if (!updated) { setSaveFailed(true); return; }
       useDeckStore.getState().updateDeck(updated);
       setResolvedHtml(null);
@@ -249,7 +258,11 @@ export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }
           </Pressable>
           {/* アドレスバーの役。長い URL は中ほどを省略（ホストとパスの末尾が残る） */}
           <View style={styles.addressBar}>
-            <Ionicons name="globe-outline" size={theme.fontSize.sm} color="#8B949E" />
+            <Ionicons
+              name={kind === 'sql' ? 'server-outline' : kind === 'html' ? 'layers-outline' : 'globe-outline'}
+              size={theme.fontSize.sm}
+              color="#8B949E"
+            />
             <Text
               style={[styles.addressText, { fontSize: theme.fontSize.sm }]}
               numberOfLines={1}
@@ -269,7 +282,7 @@ export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }
                   style={[styles.tabText, { fontSize: theme.fontSize.sm }, activeTab === key && styles.tabTextActive]}
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
                 >
-                  {t(key === 'preview' ? 'code.preview' : 'code.source')}
+                  {t(key === 'source' ? 'code.source' : isSql ? 'editor.sqlDbLabel' : 'code.preview')}
                 </Text>
               </Pressable>
             ))}
@@ -283,7 +296,13 @@ export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }
         </View>
 
         {/* プレビューの WebView はソース表示中も残す（切り替えるたびにページのスクリプトを走らせ直さない） */}
-        {!isJson && (
+        {/* データベースも切り替えるたびに流し直さない。中身を保存したら key で作り直す */}
+        {isSql && visible && (
+          <View style={[styles.source, activeTab !== 'preview' && styles.hidden]}>
+            <SqlDatabaseView key={sqlInits.join('\u0000')} sqlInits={sqlInits} />
+          </View>
+        )}
+        {!isJson && !isSql && (
           <View style={[styles.webviewWrap, activeTab !== 'preview' && styles.hidden]}>
             {visible && html !== null && (
               <WebView
@@ -317,7 +336,7 @@ export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }
           <View style={styles.source}>
             <ScrollView style={styles.source} contentContainerStyle={styles.sourceContent}>
               <ScrollView horizontal showsHorizontalScrollIndicator indicatorStyle="white" alwaysBounceHorizontal={false}>
-                <SyntaxHighlightedCode code={sourceText} language={isJson ? 'javascript' : 'html'} wrap={false} />
+                <SyntaxHighlightedCode code={sourceText} language={isSql ? 'sql' : isJson ? 'javascript' : 'html'} wrap={false} />
               </ScrollView>
             </ScrollView>
             {/* 本文のコピーは本文の右上（コードブロックと同じ位置） */}
@@ -337,9 +356,9 @@ export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }
           onClose={cancelEdit}
           onSave={() => void saveEdit()}
           saveDisabled={!draft?.trim()}
-          title={t('editor.pyPageEditTitle')}
+          title={t(isSql ? 'editor.sqlStageEditTitle' : 'editor.pyPageEditTitle')}
           notice={t(saveFailed ? 'editor.pyPageEditFailed' : 'editor.pyPageEditNotice')}
-          placeholder={t('deck.htmlInitPlaceholder')}
+          placeholder={t(isSql ? 'deck.sqlInitPlaceholder' : 'deck.htmlInitPlaceholder')}
         >
           <DiscardConfirmModal
             visible={confirmDiscard}

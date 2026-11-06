@@ -1,7 +1,7 @@
 import { transform } from 'sucrase';
 import { useEffect, useRef, useState } from 'react';
 
-import { buildSandboxHtml, EXEC_TIMEOUT_BASE_MS, EXEC_TIMEOUT_MAX_MS } from '@/lib/code-execution/sandbox';
+import { buildSandboxHtml, EXEC_TIMEOUT_BASE_MS, EXEC_TIMEOUT_MAX_MS, SQL_SANDBOX_BASE_URL } from '@/lib/code-execution/sandbox';
 import type { PyPage } from '@/lib/code-execution/pyRequestsShim';
 import type { ExecResult, ExecStatus, LogEntry, SqlTableResult } from '@/lib/code-execution/types';
 import { hasImageRefs, resolveHtmlImageRefs } from '@/lib/htmlImages';
@@ -306,7 +306,7 @@ export function useCodeExecution(onResult?: () => void) {
 
     setBaseUrl(
       language === 'python' ? 'https://cdn.jsdelivr.net' :
-      language === 'sql' ? 'https://cdnjs.cloudflare.com' : undefined
+      language === 'sql' ? SQL_SANDBOX_BASE_URL : undefined
     );
     const pyRequests = language === 'python' && pyPages && pyPages.length > 0
       ? { pages: pyPages, messages: { connection: i18n.t('code.pyPagesConnectionError') } }

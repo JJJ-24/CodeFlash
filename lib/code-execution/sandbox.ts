@@ -948,6 +948,59 @@ ${stages}
 }
 
 const SQL_JS_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/';
+/** SQL の実行文書のオリジン（sql.js の wasm を CDN から読むため about:blank では動かない） */
+export const SQL_SANDBOX_BASE_URL = 'https://cdnjs.cloudflare.com';
+/** データベースの確認画面に出す1テーブルの行数の上限 */
+export const SQL_DB_ROW_LIMIT = 100;
+
+/**
+ * 初期化SQLを流した直後のデータベースの中身を返す文書（確認画面の「データベース」タブ）。
+ * 実行と同じ sql.js を使う。結果は `{type:'sqlDb', tables}`、失敗は `{type:'sqlDbError', reason:'load'|'init', message}`。
+ * 列名は `stmt.getColumnNames()` で取る＝`db.exec` は0行のテーブルに列名を返さない。
+ */
+export function buildSqlDatabaseViewHtml(sqlInits: string[]): string {
+  const inits = scriptJson(sqlInits.filter((s) => s && s.trim() !== ''));
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="${SQL_JS_CDN}sql-wasm.js"><\/script>
+</head>
+<body><script>
+(async function() {
+  function post(payload) { window.ReactNativeWebView.postMessage(JSON.stringify(payload)); }
+  function cell(v) { return v instanceof Uint8Array ? '[BLOB]' : v; }
+  var SQL;
+  try {
+    if (typeof initSqlJs === 'undefined') throw new Error('load');
+    SQL = await initSqlJs({ locateFile: function(filename) { return '${SQL_JS_CDN}' + filename; } });
+  } catch (e) {
+    post({ type: 'sqlDbError', reason: 'load' });
+    return;
+  }
+  try {
+    var db = new SQL.Database();
+    var inits = ${inits};
+    for (var n = 0; n < inits.length; n++) db.run(inits[n]);
+    var master = db.exec("SELECT name FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%' ORDER BY rowid");
+    var names = master.length > 0 ? master[0].values.map(function(r) { return r[0]; }) : [];
+    var tables = names.map(function(name) {
+      var quoted = '"' + String(name).replace(/"/g, '""') + '"';
+      var stmt = db.prepare('SELECT * FROM ' + quoted + ' LIMIT ${SQL_DB_ROW_LIMIT}');
+      var columns = stmt.getColumnNames();
+      var rows = [];
+      while (stmt.step()) rows.push(stmt.get().map(cell));
+      stmt.free();
+      return { name: name, columns: columns, rows: rows, total: db.exec('SELECT COUNT(*) FROM ' + quoted)[0].values[0][0] };
+    });
+    db.close();
+    post({ type: 'sqlDb', tables: tables });
+  } catch (e) {
+    post({ type: 'sqlDbError', reason: 'init', message: (e && e.message) ? e.message : String(e) });
+  }
+})();
+<\/script></body></html>`;
+}
 
 /**
  * sql.js (SQLite WASM) を CDN から動的ロードして SQL を実行する。

@@ -22,6 +22,8 @@ interface Props {
   /** 既定（＝先頭の土台）に戻す。土台1つのトグルを ON にしたときに使う。
    *  **選択 id もクリアする**のが呼び出し側の責務（死んだ参照を残さないため） */
   onPickDefault: () => void;
+  /** 渡すと目のボタンが出る（選んでいる土台の確認画面を開く）。土台を積まないブロックでは渡さない */
+  onView?: () => void;
 }
 
 /**
@@ -35,7 +37,7 @@ interface Props {
  * 土台2つ→片方を削除、の後に残る「死んだ参照」のブロックは実態が土台なしなので、ここで ON と
  * 表示すると「ONなのにプレビューが出ない」食い違いになる（044 Phase 3 で実際に踏んだ）。
  */
-export function DeckStagePicker({ stages, activeStageId, kind, onPickNone, onPickStage, onPickDefault }: Props) {
+export function DeckStagePicker({ stages, activeStageId, kind, onPickNone, onPickStage, onPickDefault, onView }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
   const keys = DECK_STAGE_KEYS[kind];
@@ -66,6 +68,11 @@ export function DeckStagePicker({ stages, activeStageId, kind, onPickNone, onPic
           />
         </Pressable>
         <View style={{ flex: 1 }} />
+        {onView && (
+          <Pressable onPress={onView} hitSlop={8}>
+            <Ionicons name="eye-outline" size={Math.round(theme.fontSize.md)} color="#C9C9C9" />
+          </Pressable>
+        )}
         {!multiple && (
           <AppSwitch
             value={activeStageId !== null}

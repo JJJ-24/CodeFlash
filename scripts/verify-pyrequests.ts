@@ -15,10 +15,10 @@ import { installModuleStubs } from './db-harness';
 installModuleStubs(); // `@/` の解決（codeBlockStops が使う）
 
 /* eslint-disable @typescript-eslint/no-require-imports */
-const { codeBlockSubStops, deckPagesShown, deckPagesShownPatch } = require('../lib/codeBlockStops');
+const { codeBlockSubStops, deckPagesShown, deckPagesShownPatch, sqlViewInits } = require('../lib/codeBlockStops');
 const { PY_REQUESTS_SHIM_SOURCE, mentionsRequests, isJsonPage, normalizePageUrl, resolvePageHref, findLinkedPage } = require('../lib/code-execution/pyRequestsShim');
 const { pagesFromDeckStages } = require('../lib/deckStages');
-const { buildSandboxHtml } = require('../lib/code-execution/sandbox');
+const { buildSandboxHtml, buildSqlDatabaseViewHtml } = require('../lib/code-execution/sandbox');
 
 let failures = 0;
 let passes = 0;
@@ -223,6 +223,20 @@ if (py.status !== 0) {
 } else {
   const results = JSON.parse(py.stdout.trim().split('\n').pop() ?? '[]') as [string, boolean, string][];
   for (const [name, ok, detail] of results) check(name, ok, detail);
+}
+
+// データベースの確認画面：初期化SQLの解決と、生成する文書の構文（本文に </script> や ` があっても壊れない）
+const sqlBlock = { type: 'code', language: 'sql', content: 'SELECT 1', executable: true };
+const sqlStages = [{ id: 'a', name: 'A', content: 'CREATE TABLE a(x);' }, { id: 'b', name: 'B', content: 'CREATE TABLE b(x);' }];
+check('T7 デッキ → ブロックの順', JSON.stringify(sqlViewInits({ ...sqlBlock, deckSqlStageId: 'b', sqlInit: 'INSERT INTO b VALUES (1);' }, sqlStages)) === JSON.stringify(['CREATE TABLE b(x);', 'INSERT INTO b VALUES (1);']));
+check('T7 使わないブロックはブロックの分だけ', JSON.stringify(sqlViewInits({ ...sqlBlock, noDeckSqlInit: true, sqlInit: 'SELECT 2;' }, sqlStages)) === JSON.stringify(['SELECT 2;']));
+check('T7 何も流れないなら空', sqlViewInits({ ...sqlBlock, noDeckSqlInit: true }, sqlStages).length === 0);
+check('T7 SQL 以外は空', sqlViewInits({ ...sqlBlock, language: 'python' }, sqlStages).length === 0);
+const dbViewHtml = buildSqlDatabaseViewHtml(["INSERT INTO t VALUES ('</script>`${x}\\');"]);
+for (const body of scriptBodies(dbViewHtml)) {
+  let ok = true;
+  try { new Function(`return async function(){${body}}`); } catch { ok = false; }
+  check('T7 データベースの文書の <script> が読める', ok, body.slice(0, 200));
 }
 
 // ---- 4. ページの中のリンク（ページを見る画面）--------------------------------------

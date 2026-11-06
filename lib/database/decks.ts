@@ -169,22 +169,21 @@ export async function updateDeck(
 }
 
 /**
- * HTML/CSS 土台を1つだけ中身を差し替えて保存する（カード編集のページ画面から直すとき）。
+ * デッキの土台を1つだけ中身を差し替えて保存する（カード編集の確認画面から直すとき）。`kind` は HTML/CSS 土台か初期化SQLか。
  * デッキ編集の保存と同じ `updateDeck` を通す＝旧列のミラーも同じ規則で更新し、土台以外の列は書かない。
  * 土台が見つからなければ（同期で消えたなど）何も書かず null。戻り値はストアへ入れるデッキ。
  */
-export async function updateDeckStageContent(db: SQLiteDatabase, deck: Deck, stageId: string, content: string): Promise<Deck | null> {
-  if (!deck.htmlStages.some((s) => s.id === stageId)) return null;
-  const htmlStages = deck.htmlStages.map((s) => (s.id === stageId ? { ...s, content } : s));
-  await updateDeck(db, deck.id, {
-    name: deck.name,
-    description: deck.description,
-    language: deck.language,
-    iconName: deck.iconName,
-    colorHex: deck.colorHex,
-    htmlStages,
-  });
-  return { ...deck, htmlStages, htmlInit: legacyInitMirror(htmlStages) };
+export async function updateDeckStageContent(db: SQLiteDatabase, deck: Deck, stageId: string, content: string, kind: 'html' | 'sql' = 'html'): Promise<Deck | null> {
+  const current = kind === 'html' ? deck.htmlStages : deck.sqlStages;
+  if (!current.some((s) => s.id === stageId)) return null;
+  const stages = current.map((s) => (s.id === stageId ? { ...s, content } : s));
+  const base = { name: deck.name, description: deck.description, language: deck.language, iconName: deck.iconName, colorHex: deck.colorHex };
+  if (kind === 'html') {
+    await updateDeck(db, deck.id, { ...base, htmlStages: stages });
+    return { ...deck, htmlStages: stages, htmlInit: legacyInitMirror(stages) };
+  }
+  await updateDeck(db, deck.id, { ...base, sqlStages: stages });
+  return { ...deck, sqlStages: stages, sqlInit: legacyInitMirror(stages) };
 }
 
 export async function updateDeckSortOrders(db: SQLiteDatabase, orderedIds: string[]): Promise<void> {

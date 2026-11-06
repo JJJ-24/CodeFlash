@@ -525,6 +525,8 @@
     "useDeckHtmlInitHint": "開：疊加牌組共用的預置。\n關：僅此程式碼區塊不使用預置（JS/TS 會在控制檯執行，不顯示預覽）。",
     "deckStagePickerLabel": "牌組 HTML/CSS 預置",
     "deckStagePickerHint": "此程式碼區塊要疊加的牌組預置。\n不使用：僅此程式碼區塊不使用預置（JS/TS 會在控制檯執行，不顯示預覽）。",
+    "deckStageViewHint": "{{eyeOutline}} 檢查預置：檢視頁面和 HTML，並用 {{editPencil}} 修改預置。\n{{expand}} 實際執行：全螢幕執行，試試點按按鈕和輸入文字。",
+    "deckSqlStageViewHint": "{{eyeOutline}} 檢查初始化 SQL：檢視資料表內容和 SQL，並用 {{editPencil}} 修改初始化 SQL。",
     "deckStageNone": "不使用",
     "useDeckSqlInitLabel": "牌組初始化 SQL",
     "useDeckSqlInitHint": "開：執行牌組共用的初始化 SQL。\n關：僅此程式碼區塊不初始化。適合想展示空白資料庫的卡片。",

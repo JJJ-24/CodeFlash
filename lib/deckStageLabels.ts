@@ -34,6 +34,8 @@ export const DECK_STAGE_KEYS = {
     /** ブロック側：土台が2つ以上のときのチップ選択 */
     pickerLabel: 'editor.deckStagePickerLabel',
     pickerHint: 'editor.deckStagePickerHint',
+    /** ブロック側：目のボタンの説明 */
+    viewHint: 'editor.deckStageViewHint',
     /** ブロック側：土台が1つのときの ON/OFF トグル */
     toggleLabel: 'editor.useDeckHtmlInitLabel',
     toggleHint: 'editor.useDeckHtmlInitHint',
@@ -51,6 +53,7 @@ export const DECK_STAGE_KEYS = {
     countSummary: 'deck.sqlStagesSet',
     pickerLabel: 'editor.deckSqlStagePickerLabel',
     pickerHint: 'editor.deckSqlStagePickerHint',
+    viewHint: 'editor.deckSqlStageViewHint',
     toggleLabel: 'editor.useDeckSqlInitLabel',
     toggleHint: 'editor.useDeckSqlInitHint',
   },

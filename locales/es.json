@@ -554,6 +554,8 @@
     "useDeckHtmlInitHint": "Activado: añade la base común del mazo.\nDesactivado: este bloque se queda sin base (JS/TS pasa a salida por consola y no se muestra vista previa).",
     "deckStagePickerLabel": "Base HTML/CSS del mazo",
     "deckStagePickerHint": "La base del mazo que añade este bloque.\nNinguna: este bloque se queda sin base (JS/TS pasa a salida por consola y no se muestra vista previa).",
+    "deckStageViewHint": "{{eyeOutline}} Revisar la base: ve la página y su HTML, y edita la base con {{editPencil}}.\n{{expand}} Probarla: ejecútala a pantalla completa para probar toques en botones y la escritura de texto.",
+    "deckSqlStageViewHint": "{{eyeOutline}} Revisar el SQL inicial: ve las tablas y el SQL, y edítalo con {{editPencil}}.",
     "deckStageNone": "Ninguna",
     "useDeckSqlInitLabel": "SQL de inicialización del mazo",
     "useDeckSqlInitHint": "Activado: ejecuta el SQL de inicialización común del mazo.\nDesactivado: este bloque se queda sin inicialización. Útil para mostrar la base de datos vacía.",

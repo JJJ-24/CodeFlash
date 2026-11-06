@@ -552,6 +552,8 @@
     "useDeckHtmlInitHint": "On: stacks the deck's shared stage.\nOff: no stage for this block only (JS/TS falls back to console output, with no preview).",
     "deckStagePickerLabel": "HTML/CSS deck stage",
     "deckStagePickerHint": "Which deck stage this block stacks.\nNone: no stage for this block only (JS/TS falls back to console output, with no preview).",
+    "deckStageViewHint": "{{eyeOutline}} Check the stage: view the page and its HTML, and edit the stage with {{editPencil}}.\n{{expand}} Try it out: run it full screen to test button taps and text input.",
+    "deckSqlStageViewHint": "{{eyeOutline}} Check the init SQL: view the tables and the SQL, and edit it with {{editPencil}}.",
     "deckStageNone": "None",
     "useDeckSqlInitLabel": "Deck setup SQL",
     "useDeckSqlInitHint": "On: runs the deck's shared setup SQL.\nOff: no setup for this block only — for showing a bare database.",

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppSwitch } from '@/components/AppSwitch';
+import { InlineIconText } from '@/components/InfoContent';
 import { DECK_STAGE_KEYS, type DeckStageKind } from '@/lib/deckStageLabels';
 import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import type { DeckStage } from '@/types';
@@ -140,6 +141,12 @@ export function DeckStagePicker({ stages, activeStageId, kind, onPickNone, onPic
           >
             {t(multiple ? keys.pickerHint : keys.toggleHint)}
           </Text>
+          {/* 目のボタンが出ているときだけ。開く画面が全画面と似ているので、それぞれ何のためのボタンかを書く */}
+          {onView && (
+            <View style={styles.viewHint}>
+              <InlineIconText text={t(keys.viewHint)} color="#9CA3AF" iconColor="#C9C9C9" fontSize={theme.fontSize.xs} lineHeight={18} />
+            </View>
+          )}
         </View>
       )}
     </View>
@@ -147,6 +154,7 @@ export function DeckStagePicker({ stages, activeStageId, kind, onPickNone, onPic
 }
 
 const styles = StyleSheet.create({
+  viewHint: { marginTop: 6 },
   // CodeBlockItem の initSqlSection / initSqlHeader と同じ寸法（並べたときに段差が出ないように）
   section: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 10, borderTopWidth: StyleSheet.hairlineWidth },
   header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6 },

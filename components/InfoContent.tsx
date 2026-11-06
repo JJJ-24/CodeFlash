@@ -45,6 +45,10 @@ const ICON_TOKENS: Record<string, React.ComponentProps<typeof Ionicons>['name']>
   // 統計「学習履歴」の表示モード切替ボタン（学習量／目標達成）。実物と同じアイコン。
   barChart: 'bar-chart-outline',
   flag: 'flag-outline',
+  // コードブロックのデッキ土台の説明（目のボタン・全画面のボタン・確認画面の鉛筆）。実物と同じアイコン。
+  eyeOutline: 'eye-outline',
+  expand: 'expand',
+  editPencil: 'pencil',
 };
 
 // 色見本トークン（■ を1つ）。統計「学習履歴」の目標達成表示の3状態＝ {{heatscale}} と同じ描き方で
@@ -133,6 +137,15 @@ function renderInline(text: string, iconColor: string, iconSize: number, keyBase
     }
     return part;
   });
+}
+
+/** 行の記法は無く、`{{token}}` のアイコンだけを文中に描く（コードブロックの中の説明のように、地の色が暗い箱で使う）。 */
+export function InlineIconText({ text, color, iconColor, fontSize, lineHeight }: { text: string; color: string; iconColor: string; fontSize: number; lineHeight: number }) {
+  return (
+    <Text style={{ color, fontSize, lineHeight }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+      {renderInline(text, iconColor, fontSize, 'inline', color, color)}
+    </Text>
+  );
 }
 
 interface Props {

@@ -113,8 +113,8 @@ export function legacyInitMirror(stages: DeckStage[] | null | undefined): string
  *  ブロック側の選択（`deckStageId`/`noDeckHtmlInit`）は見ない＝URL の土台は**全部**取得できる
  *  （1ページしか選べないと「一覧 → 詳細へリンクをたどる」練習ができないため）。
  *  Pro ゲートは呼び出し側の責任（非 Pro では渡さない＝`resolveDeckStageHtml` と同じ）。 */
-export function pagesFromDeckStages(stages: DeckStage[] | null | undefined): { url: string; content: string }[] {
+export function pagesFromDeckStages(stages: DeckStage[] | null | undefined): { id: string; url: string; content: string }[] {
   return (stages ?? [])
     .filter((s) => /^https?:\/\/\S/i.test(s.name.trim()))
-    .map((s) => ({ url: s.name.trim(), content: s.content }));
+    .map((s) => ({ id: s.id, url: s.name.trim(), content: s.content }));
 }

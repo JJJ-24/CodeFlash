@@ -28,6 +28,8 @@ interface Props {
   onRowLayout?: (index: number, y: number, h: number) => void;
   /** Return／V でページを見る画面を開く（`n` が変わるたびに1回） */
   openTrigger?: { index: number; n: number };
+  /** 渡すとページを見る画面で土台の中身を直せる（カード編集の編集モードだけ） */
+  editDeckId?: string;
 }
 
 /**
@@ -40,7 +42,7 @@ interface Props {
  * - コピーは別のボタン（コードに書く URL を写すため。行のタップより優先される）。
  * - 既定は閉じる。外枠（上の区切り線）はこの部品が持つ。
  */
-export function PyPagesList({ pages, expanded, onToggleExpanded, deckImages, onInteract, onViewerOpenChange, focusedIndex, headerFocused, onRowLayout, openTrigger }: Props) {
+export function PyPagesList({ pages, expanded, onToggleExpanded, deckImages, onInteract, onViewerOpenChange, focusedIndex, headerFocused, onRowLayout, openTrigger, editDeckId }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [showInfo, setShowInfo] = useState(false);
@@ -126,7 +128,7 @@ export function PyPagesList({ pages, expanded, onToggleExpanded, deckImages, onI
           <Ionicons name="eye-outline" size={Math.round(theme.fontSize.md)} color="#C9C9C9" />
         </Pressable>
       ))}
-      <PageViewerModal page={viewing} pages={pages} onClose={close} deckImages={deckImages} />
+      <PageViewerModal page={viewing} pages={pages} onClose={close} deckImages={deckImages} editDeckId={editDeckId} />
     </View>
   );
 }

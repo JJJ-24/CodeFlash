@@ -11,6 +11,8 @@ interface Props {
   /** 「破棄」選択時。モーダルを閉じて画面を離れる処理も含めた閉包を渡す。 */
   onDiscard: () => void;
   onClose: () => void;
+  /** 閉じ切った後に呼ぶ（親の Modal を続けて閉じるとき。`ConfirmModal` と同じ） */
+  onDismissed?: () => void;
 }
 
 /**
@@ -18,7 +20,7 @@ interface Props {
  * キー操作は `ConfirmModal` のまま（054）＝J/K で保存/破棄を選んでから Return・Esc で閉じる。開いた時点では未選択なので
  * Return の連打でうっかり破棄しない。
  */
-export function DiscardConfirmModal({ visible, canSave, onSave, onDiscard, onClose }: Props) {
+export function DiscardConfirmModal({ visible, canSave, onSave, onDiscard, onClose, onDismissed }: Props) {
   const { t } = useTranslation();
   return (
     <ConfirmModal
@@ -34,6 +36,7 @@ export function DiscardConfirmModal({ visible, canSave, onSave, onDiscard, onClo
           ]
       }
       onClose={onClose}
+      onDismissed={onDismissed}
     />
   );
 }

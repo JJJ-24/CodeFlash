@@ -236,6 +236,7 @@ export default function EditCardScreen() {
           deckIconName={decks.find((d) => d.id === id)?.iconName}
           deckColorHex={decks.find((d) => d.id === id)?.colorHex}
           deckSqlStages={decks.find((d) => d.id === id)?.sqlStages}
+          deckId={id}
           deckHtmlStages={decks.find((d) => d.id === id)?.htmlStages}
           deckHtmlImages={decks.find((d) => d.id === id)?.htmlImages}
           deckSpeechLangs={decks.find((d) => d.id === id)?.speechLangs}

@@ -168,6 +168,25 @@ export async function updateDeck(
   );
 }
 
+/**
+ * HTML/CSS 土台を1つだけ中身を差し替えて保存する（カード編集のページ画面から直すとき）。
+ * デッキ編集の保存と同じ `updateDeck` を通す＝旧列のミラーも同じ規則で更新し、土台以外の列は書かない。
+ * 土台が見つからなければ（同期で消えたなど）何も書かず null。戻り値はストアへ入れるデッキ。
+ */
+export async function updateDeckStageContent(db: SQLiteDatabase, deck: Deck, stageId: string, content: string): Promise<Deck | null> {
+  if (!deck.htmlStages.some((s) => s.id === stageId)) return null;
+  const htmlStages = deck.htmlStages.map((s) => (s.id === stageId ? { ...s, content } : s));
+  await updateDeck(db, deck.id, {
+    name: deck.name,
+    description: deck.description,
+    language: deck.language,
+    iconName: deck.iconName,
+    colorHex: deck.colorHex,
+    htmlStages,
+  });
+  return { ...deck, htmlStages, htmlInit: legacyInitMirror(htmlStages) };
+}
+
 export async function updateDeckSortOrders(db: SQLiteDatabase, orderedIds: string[]): Promise<void> {
   if (orderedIds.length === 0) return;
   // 並びが変わっていないなら書かない（同じ位置に落としたドラッグで無意味な同期を起こさない）

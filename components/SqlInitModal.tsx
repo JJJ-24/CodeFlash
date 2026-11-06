@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { constants as KeyCommand } from 'react-native-key-command';
 import { useTranslation } from 'react-i18next';
 import {
@@ -37,6 +37,14 @@ interface Props {
   onTitleChange?: (value: string) => void;
   /** 名前が空のときに出す既定表示（「土台1」など）。`onTitleChange` 指定時のみ意味を持つ */
   titlePlaceholder?: string;
+  /** 指定すると**下書きの編集面**になる：✓＝保存（⌘S も）・✕／背景／Esc＝`onClose`（変更があれば親が確認する）。
+   *  省略時（デッキ編集）は入力がそのまま親へ渡るので ✓ も閉じるだけ。 */
+  onSave?: () => void;
+  saveDisabled?: boolean;
+  /** 常に見せる注意（下書きの編集面で、保存の影響を示す）。指定すると ⓘ は出さない */
+  notice?: string;
+  /** Modal の中に描くもの（確認ダイアログなど＝RN Modal を重ねるときは入れ子にする） */
+  children?: ReactNode;
   // ⚠️ かつて「入力欄の下に差し込む追加UI」の `footer` prop があり、043 の画像ライブラリを
   // ここへ差していたが 2026-08-13 に撤去した。この面は**土台1件のテキスト編集に専念させる**。
   // 理由は2つ：①画像ライブラリはデッキ単位のデータで、粒度の合う置き場所は土台一覧のほう
@@ -49,7 +57,7 @@ interface Props {
  * 名前・説明欄と同じく入力は即時に親 state へ反映し（ライブ）、確定はデッキ編集画面の保存で行う。
  * モーダルは項目を広く編集するための拡大入力面という位置づけ。文言は props で差し替え可能。
  */
-export function SqlInitModal({ visible, value, onChangeText, onClose, title, hint, placeholder, onTitleChange, titlePlaceholder }: Props) {
+export function SqlInitModal({ visible, value, onChangeText, onClose, title, hint, placeholder, onTitleChange, titlePlaceholder, onSave, saveDisabled, notice, children }: Props) {
   const theme = useTheme();
   const bandAvoid = useBandAvoidingStyle();
   const { t } = useTranslation();
@@ -86,6 +94,7 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
   // 非表示中は親画面の Esc に委ねるため visible でガードする。
   useKeyCommands([
     { input: KeyCommand.keyInputEscape, handler: () => { if (visible) onClose(); } },
+    ...(onSave ? [{ input: 's', modifierFlags: KeyCommand.keyModifierCommand, handler: () => { if (visible && !saveDisabled) onSave(); } }] : []),
   ]);
 
   return (
@@ -117,24 +126,44 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
               <View style={styles.headerRight}>
                 {/* 説明は ⓘ で開閉（既定は閉じる）。タイトル位置は土台の名前入力なので、
                     見出し行を増やさずヘッダーのボタン群に並べる（キーボード時は縦が特に貴重）。 */}
-                <Pressable onPress={() => setShowInfo((v) => !v)} hitSlop={8} style={styles.copyBtn}>
-                  <Ionicons
-                    name={showInfo ? 'information-circle' : 'information-circle-outline'}
-                    size={22}
-                    color={theme.colors.textTertiary}
-                  />
-                </Pressable>
+                {!notice && (
+                  <Pressable onPress={() => setShowInfo((v) => !v)} hitSlop={8} style={styles.copyBtn}>
+                    <Ionicons
+                      name={showInfo ? 'information-circle' : 'information-circle-outline'}
+                      size={22}
+                      color={theme.colors.textTertiary}
+                    />
+                  </Pressable>
+                )}
                 {!!value.trim() && (
                   <Pressable onPress={handleCopy} hitSlop={8} style={styles.copyBtn}>
                     <Ionicons name={copied ? 'checkmark-sharp' : 'copy-outline'} size={22} color={theme.colors.textSecondary} />
                   </Pressable>
                 )}
-                <Pressable onPress={onClose} hitSlop={8} style={styles.doneBtn}>
+                {onSave && (
+                  <Pressable onPress={onClose} hitSlop={8} style={styles.copyBtn}>
+                    <Ionicons name="close" size={24} color={theme.colors.textSecondary} />
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={onSave ?? onClose}
+                  disabled={!!onSave && saveDisabled}
+                  hitSlop={8}
+                  style={[styles.doneBtn, !!onSave && saveDisabled && { opacity: 0.4 }]}
+                >
                   <Ionicons name="checkmark-sharp" size={26} color={theme.colors.primary} />
                 </Pressable>
               </View>
             </View>
-            {showInfo && (
+            {!!notice && (
+              <Text
+                style={[styles.notice, { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }]}
+                maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
+              >
+                {notice}
+              </Text>
+            )}
+            {showInfo && !notice && (
               <View style={[styles.infoBox, { backgroundColor: theme.colors.background }]}>
                 <Text
                   style={[styles.hint, { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }]}
@@ -171,6 +200,7 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
             塗っても見えない（閉じると保存ボタンをちょうど隠す高さに戻る）。 */}
         <View style={{ height: sheetLift, backgroundColor: theme.colors.surface }} />
       </View>
+      {children}
     </Modal>
   );
 }
@@ -214,6 +244,7 @@ const styles = StyleSheet.create({
   // 土台の行と同じ色で、カードテーマにも追従する）。
   infoBox: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12 },
   hint: { lineHeight: 20 },
+  notice: { lineHeight: 20, marginBottom: 10 },
   input: {
     flex: 1,
     borderWidth: 1,

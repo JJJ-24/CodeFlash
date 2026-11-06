@@ -23,7 +23,7 @@ installModuleStubs({
 });
 
 const { migrateDbIfNeeded } = require('@/lib/database/schema');
-const { createDeck, updateDeck, getAllDecks, getDeckById } = require('@/lib/database/decks');
+const { createDeck, updateDeck, updateDeckStageContent, getAllDecks, getDeckById } = require('@/lib/database/decks');
 const { LEGACY_STAGE_ID, resolveDeckStageHtml, resolveDeckStageSql, legacyInitMirror, normalizeDeckStages, parseDeckStages } =
   require('@/lib/deckStages');
 const { exportDatabase } = require('@/lib/export');
@@ -1151,6 +1151,25 @@ async function main() {
   eq('上げていない変更がある＝出す', lost26({ localChangedSinceSync: true }), true);
   eq('印の無い版＝出す（余分に出す側）', lost26({ remoteBaseUpdatedAt: undefined }), true);
   eq('この端末で何もしていない＝出さない', lost26({ localChangedSinceDownload: false, remoteBaseUpdatedAt: 90 }), false);
+
+  console.log('\n[T27] ページ画面から土台の中身だけ直す');
+  const db27 = await makeDb();
+  await migrateDbIfNeeded(db27);
+  const deck27 = await createDeck(db27, { name: 'P', description: '説明', language: 'ja', iconName: 'code', colorHex: '#123456' });
+  await updateDeck(db27, deck27.id, {
+    name: 'P', description: '説明', language: 'ja', iconName: 'code', colorHex: '#123456',
+    htmlStages: STAGES, htmlImages: [{ name: 'a', uri: 'local://images/a.png' }], speechDisabled: true,
+  });
+  const before27 = await getDeckById(db27, deck27.id);
+  const target27 = before27.htmlStages[1];
+  const returned27 = await updateDeckStageContent(db27, before27, target27.id, '<p>直した</p>');
+  const after27 = await getDeckById(db27, deck27.id);
+  eq('対象の土台だけ変わる', after27.htmlStages.map((s: { content: string }) => s.content), [before27.htmlStages[0].content, '<p>直した</p>', ...before27.htmlStages.slice(2).map((s: { content: string }) => s.content)]);
+  eq('ストアへ入れる値と DB が同じ', returned27.htmlStages, after27.htmlStages);
+  eq('土台以外の列は変わらない', [after27.name, after27.description, after27.iconName, after27.colorHex, after27.speechDisabled, after27.htmlImages.length], ['P', '説明', 'code', '#123456', true, 1]);
+  eq('先頭の土台を直すと旧列のミラーも変わる', (await updateDeckStageContent(db27, after27, after27.htmlStages[0].id, '<p>先頭</p>')).htmlInit, '<p>先頭</p>');
+  eq('DB の旧列も同じ', (await getDeckById(db27, deck27.id)).htmlInit, '<p>先頭</p>');
+  eq('消えた土台は書かず null', await updateDeckStageContent(db27, after27, 'missing', 'x'), null);
 
   report();
 }

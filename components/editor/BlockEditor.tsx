@@ -128,6 +128,8 @@ interface Props {
   /** デッキ共通の SQL 初期化（SQL コードブロックのプレビュー実行時に本体の前へ流す） */
   deckSqlStages?: DeckStage[];
   /** デッキ共通の HTML/CSS 土台（web 系コードブロックのプレビュー土台） */
+  /** 059：デッキのページの土台をページ画面から直すためのデッキ id */
+  deckId?: string;
   deckHtmlStages?: DeckStage[];
   /** デッキの HTML 画像ライブラリ（043）。CodeBlockItem へ素通しする */
   deckHtmlImages?: DeckImage[];
@@ -165,6 +167,7 @@ export function BlockEditor({
   deckIconName,
   deckColorHex,
   deckSqlStages,
+  deckId,
   deckHtmlStages,
   deckHtmlImages,
   deckSpeechLangs,
@@ -1761,6 +1764,7 @@ export function BlockEditor({
                   block={block as CodeBlock}
                   isPreview={isPreview}
                   deckSqlStages={deckSqlStages}
+                  deckId={deckId}
                   deckHtmlStages={deckHtmlStages}
                   deckHtmlImages={deckHtmlImages}
                   onChange={(patch) =>

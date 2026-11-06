@@ -31,6 +31,8 @@ interface Props {
   message: string;
   actions: ModalAction[];
   onClose: () => void;
+  /** 閉じ切った後に呼ぶ（iOS の Modal の onDismiss）。親の Modal を続けて閉じるときに使う */
+  onDismissed?: () => void;
 }
 
 /**
@@ -41,7 +43,7 @@ interface Props {
  * - **独占登録**（`useExclusiveKeyCommands`）＝表示中は裏の画面のキーが反応しない（画面側の止め忘れがあっても二重にならない）。
  * - 連続するダイアログ（「バックアップを選ぶ → 確認」）は、中身（タイトル・本文・ボタンの文言）が変わったら未選択に戻す。
  */
-export function ConfirmModal({ visible, title, message, actions, onClose }: Props) {
+export function ConfirmModal({ visible, title, message, actions, onClose, onDismissed }: Props) {
   const theme = useTheme();
   const bandAvoid = useBandAvoidingStyle();
   const insets = useSafeAreaInsets();
@@ -103,7 +105,7 @@ export function ConfirmModal({ visible, title, message, actions, onClose }: Prop
   ], visible);
 
   return (
-    <Modal visible={shown} transparent animationType="none" onRequestClose={cancel}>
+    <Modal visible={shown} transparent animationType="none" onRequestClose={cancel} onDismiss={onDismissed}>
       <Animated.View style={[styles.overlay, bandAvoid, { opacity: fade }]}>
         {/* ⚠️ **背景（タップで閉じる）を ScrollView の祖先にしない**＝兄弟として背面に敷く。
             Fabric の `_shouldDisableScrollInteraction` は「スクロールビューの祖先に JS レスポンダ

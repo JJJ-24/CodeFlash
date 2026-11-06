@@ -1,18 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as KeyCommand from 'react-native-key-command';
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
 
+import { DiscardConfirmModal } from '@/components/DiscardConfirmModal';
+import { SqlInitModal } from '@/components/SqlInitModal';
 import { SyntaxHighlightedCode } from '@/components/study/SyntaxHighlightedCode';
 import { findLinkedPage, isJsonPage, normalizePageUrl, type PyPage } from '@/lib/code-execution/pyRequestsShim';
 import { buildStaticPreviewHtml } from '@/lib/code-execution/sandbox';
+import { updateDeckStageContent } from '@/lib/database/decks';
 import { hasImageRefs, resolveHtmlImageRefs } from '@/lib/htmlImages';
 import { COPY_DONE_BG, COPY_DONE_COLOR, MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import { useKeyCommands } from '@/lib/useKeyCommands';
 import { useDuoHeaderRowHeight, useHeaderSides, useHorizontalInsets, useWindowControlsTopInset } from '@/lib/useLockedTopInset';
+import { useDeckStore } from '@/store/decks';
 import type { DeckImage } from '@/types';
 
 const KEY_ESCAPE = (KeyCommand.constants?.keyInputEscape as string) ?? '';
@@ -39,6 +44,8 @@ interface Props {
   onClose: () => void;
   /** デッキの HTML 画像ライブラリ（043）。ページの `img://name` を data URI へ解決するのに使う */
   deckImages?: DeckImage[];
+  /** 渡すとヘッダーに鉛筆が出て、ページの土台の中身をその場で直せる（カード編集の編集モードだけ） */
+  editDeckId?: string;
 }
 
 /**
@@ -57,8 +64,9 @@ interface Props {
  * （041 の `InteractivePreviewModal` と同じ）。⚠️ 別の RN `Modal` の上から開くときは、その Modal の children の中に置く
  * （兄弟にすると2枚目の提示が黙って失敗する＝CLAUDE.md「RN Modal を2枚重ねるときは入れ子」）。
  */
-export function PageViewerModal({ page, pages, onClose, deckImages }: Props) {
+export function PageViewerModal({ page, pages, onClose, deckImages, editDeckId }: Props) {
   const { t } = useTranslation();
+  const db = useSQLiteContext();
   const theme = useTheme();
   // iPad のウィンドウ表示では ✕ が赤黄青のウィンドウ操作ボタンに重ならないよう下げる
   const topInset = useWindowControlsTopInset();
@@ -74,6 +82,15 @@ export function PageViewerModal({ page, pages, onClose, deckImages }: Props) {
   const [history, setHistory] = useState<PyPage[]>([]);
   const [linkNotice, setLinkNotice] = useState<string | null>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** 土台の中身の下書き（null＝編集していない）。⚠️ カードとは保存の単位が別＝保存した時点で DB に入り、カードのキャンセルでは戻らない
+   *  （デッキ編集の「入力がそのまま親へ」と違い、ここだけ下書きを持つ＝保存／キャンセルがはっきり分かれるように） */
+  const [draft, setDraft] = useState<string | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const savingRef = useRef(false);
+  /** 確認が閉じ切った後にすること。⚠️ 確認とその親（編集シート）を同時に閉じない＝入れ子の Modal を一緒に閉じると
+   *  iOS の提示状態が固着し、シートは消えるのに画面がタッチを受けなくなる（実機で確認） */
+  const afterConfirmRef = useRef<(() => void) | null>(null);
   useEffect(() => () => { if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current); }, []);
   const content = shown?.content ?? '';
   const isJson = useMemo(() => isJsonPage(content), [content]);
@@ -90,6 +107,7 @@ export function PageViewerModal({ page, pages, onClose, deckImages }: Props) {
       setShown(page);
       setHistory([]);
       setLinkNotice(null);
+      setDraft(null);
     }
   }
   const activeTab = isJson ? 'source' : tab;
@@ -163,18 +181,55 @@ export function PageViewerModal({ page, pages, onClose, deckImages }: Props) {
     noticeTimerRef.current = setTimeout(() => setLinkNotice(null), LINK_NOTICE_MS);
   }
 
+  const stageId = shown?.id;
+  const canEdit = !!editDeckId && !!stageId;
+
+  function startEdit() {
+    if (!canEdit) return;
+    setSaveFailed(false);
+    setDraft(content);
+  }
+
+  function cancelEdit() {
+    if (draft !== null && draft !== content) setConfirmDiscard(true);
+    else setDraft(null);
+  }
+
+  async function saveEdit() {
+    if (draft === null || !draft.trim() || !stageId || !shown || savingRef.current) return;
+    if (draft === content) { setDraft(null); return; }
+    savingRef.current = true;
+    try {
+      // ストアの最新のデッキから作る（開いた後に別のページを直していても消さない）
+      const deck = useDeckStore.getState().decks.find((d) => d.id === editDeckId);
+      const updated = deck ? await updateDeckStageContent(db, deck, stageId, draft) : null;
+      if (!updated) { setSaveFailed(true); return; }
+      useDeckStore.getState().updateDeck(updated);
+      setResolvedHtml(null);
+      setShown({ ...shown, content: draft });
+      setHistory((prev) => prev.map((p) => (p.id === stageId ? { ...p, content: draft } : p)));
+      setDraft(null);
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      savingRef.current = false;
+    }
+  }
+
   const copySource = useCallback(async () => {
     await Clipboard.setStringAsync(sourceText);
     setCopied(true);
     setTimeout(() => setCopied(false), 1000);
   }, [sourceText]);
 
-  // V＝[プレビュー｜ソース] 切替（058 のプレビュー枠の V と同じ）・B＝前のページへ・Esc＝閉じる
+  // V＝[プレビュー｜ソース] 切替（058 のプレビュー枠の V と同じ）・B＝前のページへ・P＝土台を直す・Esc＝閉じる
+  // 土台を直している間は編集面が Esc・⌘S を受け持つ
   useKeyCommands([
     ...(KEY_ESCAPE ? [{ input: KEY_ESCAPE, handler: onClose }] : []),
     { input: 'v', handler: () => { if (!isJson) setTab((v) => (v === 'preview' ? 'source' : 'preview')); } },
     { input: 'b', handler: goBack },
-  ], visible);
+    { input: 'p', handler: startEdit },
+  ], visible && draft === null);
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
@@ -204,6 +259,11 @@ export function PageViewerModal({ page, pages, onClose, deckImages }: Props) {
               {shown?.url ?? ''}
             </Text>
           </View>
+          {canEdit && (
+            <Pressable onPress={startEdit} hitSlop={10} style={styles.headerBtn}>
+              <Ionicons name="pencil" size={Math.round(theme.fontSize.xl)} color="#E5E7EB" />
+            </Pressable>
+          )}
         </View>
 
         <View style={styles.tabs}>
@@ -265,6 +325,30 @@ export function PageViewerModal({ page, pages, onClose, deckImages }: Props) {
           </ScrollView>
         )}
       </View>
+      {/* 開いている間だけ置く（SqlInitModal は visible に関係なくキーを登録する＝Python ブロックの数だけ増やさない）。
+          ⚠️ この Modal の中に置く（兄弟にすると2枚目の提示が黙って失敗する） */}
+      {visible && canEdit && (
+        <SqlInitModal
+          visible={draft !== null}
+          value={draft ?? ''}
+          onChangeText={setDraft}
+          onClose={cancelEdit}
+          onSave={() => void saveEdit()}
+          saveDisabled={!draft?.trim()}
+          title={t('editor.pyPageEditTitle')}
+          notice={t(saveFailed ? 'editor.pyPageEditFailed' : 'editor.pyPageEditNotice')}
+          placeholder={t('deck.htmlInitPlaceholder')}
+        >
+          <DiscardConfirmModal
+            visible={confirmDiscard}
+            canSave={!!draft?.trim()}
+            onSave={() => { afterConfirmRef.current = () => void saveEdit(); setConfirmDiscard(false); }}
+            onDiscard={() => { afterConfirmRef.current = () => setDraft(null); setConfirmDiscard(false); }}
+            onClose={() => setConfirmDiscard(false)}
+            onDismissed={() => { const next = afterConfirmRef.current; afterConfirmRef.current = null; next?.(); }}
+          />
+        </SqlInitModal>
+      )}
     </Modal>
   );
 }

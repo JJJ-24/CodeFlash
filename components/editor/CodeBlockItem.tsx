@@ -86,6 +86,8 @@ interface Props {
   initEditTrigger?: { sub: 'sqlInit' | 'htmlInit'; n: number };
   /** 059：「デッキのページ」の一覧の開閉。J/K の止まり先（開いているときだけ URL に止まる）が開閉に依存するので BlockEditor が持つ */
   pyPagesExpanded?: boolean;
+  /** 059：ページを見る画面から土台の中身を直すためのデッキ id */
+  deckId?: string;
   onPyPagesExpandedChange?: (expanded: boolean) => void;
   /** 059：Return／V で、止まっている URL のページを見る画面を開く */
   pyPageOpenTrigger?: { index: number; n: number };
@@ -107,7 +109,7 @@ interface Props {
   onCaretMove?: (top: number, bottom: number) => void;
 }
 
-export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart, onMoveUp, onMoveDown, collapsed, flashTrigger = 0, onFocusInput, autoFocus, isFocused, editTrigger, restoreTrigger, blurTrigger, onEditBlur, onRunButtonPress, runTrigger, onAutoFocused, deckSqlStages, deckHtmlStages, deckHtmlImages, focusedSub, onSubLayout, initEditTrigger, pyPagesExpanded = false, onPyPagesExpandedChange, pyPageOpenTrigger, langPickerTrigger, onOverlayChange, outputKeyTrigger, onCodeAreaLayout, onOutputLayout, onCaretMove }: Props) {
+export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart, onMoveUp, onMoveDown, collapsed, flashTrigger = 0, onFocusInput, autoFocus, isFocused, editTrigger, restoreTrigger, blurTrigger, onEditBlur, onRunButtonPress, runTrigger, onAutoFocused, deckSqlStages, deckHtmlStages, deckHtmlImages, focusedSub, onSubLayout, initEditTrigger, pyPagesExpanded = false, deckId, onPyPagesExpandedChange, pyPageOpenTrigger, langPickerTrigger, onOverlayChange, outputKeyTrigger, onCodeAreaLayout, onOutputLayout, onCaretMove }: Props) {
   const { t } = useTranslation();
   const [langModalVisible, setLangModalVisible] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -844,6 +846,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                 focusedIndex={pyPageIndexOf(focusedSub)}
                 onRowLayout={(i, y, h) => { pyPageRowsRef.current[i] = { y, h }; reportPyPageRow(i); }}
                 openTrigger={pyPageOpenTrigger}
+                editDeckId={isPreview ? undefined : deckId}
               />
               {subRing('pyPages')}
             </View>

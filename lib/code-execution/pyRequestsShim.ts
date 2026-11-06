@@ -11,7 +11,12 @@
  */
 
 /** 実行に渡すページ。`url` は土台の名前（`http(s)://` で始まるもの）・`content` は土台の中身 */
-export type PyPage = { url: string; content: string };
+export type PyPage = {
+  url: string;
+  content: string;
+  /** 元の土台の id（カード編集のページ画面から中身を直すときに使う。実行では見ない） */
+  id?: string;
+};
 
 /** 利用者に見せる文言（i18n 済みの文字列をホストが渡す。`{url}`・`{pages}` を差し込む） */
 export type PyRequestsMessages = {

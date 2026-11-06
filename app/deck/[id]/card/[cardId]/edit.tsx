@@ -23,6 +23,7 @@ import { getCardPreview } from '@/lib/cardPreview';
 import { useDismissKeyboardOnLeave } from '@/hooks/useDismissKeyboardOnLeave';
 import { CARD_EDITOR_SECTIONS_EDIT, CARD_EDITOR_SECTIONS_SORT, CARD_EDITOR_SECTIONS_PREVIEW } from '@/lib/cardEditorShortcuts';
 import { useCardStore } from '@/store/cards';
+import { isSameCardContent } from '@/lib/cardContentCompare';
 import { useDeckStore } from '@/store/decks';
 import { useSettingsStore } from '@/store/settings';
 import type { Card } from '@/types';
@@ -167,7 +168,9 @@ export default function EditCardScreen() {
     const archivedChanged = !!card && archived !== card.archived;
     // 複製直後は変更が無くても必ず確認する。そのまま閉じると、やめたつもりでも
     // 複製カードが残る（画面を開いた時点で DB に作成済みのため）。
-    if (!isCopy && !archivedChanged && (!current || !snapshot || JSON.stringify(current) === snapshot)) {
+    const deck = decks.find((d) => d.id === id);
+    const unchanged = !current || !snapshot || isSameCardContent(JSON.parse(snapshot), current, deck?.htmlStages ?? [], deck?.sqlStages ?? []);
+    if (!isCopy && !archivedChanged && unchanged) {
       editorRef.current?.prepareForNavigation();
       router.back();
       return;

@@ -18,6 +18,7 @@ installModuleStubs(); // `@/` の解決（codeBlockStops が使う）
 const { codeBlockSubStops, deckPagesShown, deckPagesShownPatch, sqlViewInits } = require('../lib/codeBlockStops');
 const { PY_REQUESTS_SHIM_SOURCE, mentionsRequests, isJsonPage, normalizePageUrl, resolvePageHref, findLinkedPage } = require('../lib/code-execution/pyRequestsShim');
 const { pagesFromDeckStages } = require('../lib/deckStages');
+const { isSameCardContent } = require('../lib/cardContentCompare');
 const { buildSandboxHtml, buildSqlDatabaseViewHtml } = require('../lib/code-execution/sandbox');
 
 let failures = 0;
@@ -238,6 +239,23 @@ for (const body of scriptBodies(dbViewHtml)) {
   try { new Function(`return async function(){${body}}`); } catch { ok = false; }
   check('T7 データベースの文書の <script> が読める', ok, body.slice(0, 200));
 }
+
+// カード編集の「変更あり」の判定：土台を切り替えて戻しただけでは変更にしない
+const compareStages = [{ id: 's1', name: 'A', content: 'a' }, { id: 's2', name: 'B', content: 'b' }];
+const jsBlock = { type: 'code', language: 'javascript', content: 'x', executable: true };
+const cardWith = (patch: object) => ({ frontBlocks: [{ ...jsBlock, ...patch }], backBlocks: [], memoBlocks: [], tagIds: [] });
+const sameCard = (a: object, b: object) => isSameCardContent(cardWith(a), cardWith(b), compareStages, compareStages);
+check('T8 先頭へ戻しただけは同じ', sameCard({}, { noDeckHtmlInit: false, deckStageId: 's1' }));
+check('T8 SQL の土台も同じ', sameCard({}, { noDeckSqlInit: false, deckSqlStageId: 's1' }));
+check('T8 別の土台は違う', !sameCard({}, { deckStageId: 's2' }));
+check('T8 使わないに変えたら違う', !sameCard({}, { noDeckHtmlInit: true }));
+check('T8 使わないのまま選択 id が違っても同じ', sameCard({ noDeckHtmlInit: true }, { noDeckHtmlInit: true, deckStageId: 's2' }));
+check('T8 false と空文字は無いのと同じ', sameCard({}, { previewInit: false, htmlInit: '', sqlInit: '' }));
+check('T8 本文の変更は違う', !sameCard({}, { content: 'y' }));
+check('T8 ブロック土台の変更は違う', !sameCard({}, { htmlInit: '<p></p>' }));
+check('T8 学習画面の表示の設定の変更は違う', !sameCard({}, { showDeckPages: true }));
+check('T8 タグの変更は違う', !isSameCardContent(cardWith({}), { ...cardWith({}), tagIds: ['t'] }, compareStages, compareStages));
+check('T8 土台の無いデッキでも比べられる', isSameCardContent(cardWith({}), cardWith({ noDeckHtmlInit: false }), [], []));
 
 // ---- 4. ページの中のリンク（ページを見る画面）--------------------------------------
 // 相対 URL の解決は Node の URL（＝ブラウザと同じ規則）と突き合わせる。Hermes の URL は相対を解決できないので自前で組んでいる

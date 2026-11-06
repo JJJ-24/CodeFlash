@@ -44,12 +44,20 @@ export function DeckStagePicker({ stages, activeStageId, kind, onPickNone, onPic
   const keys = DECK_STAGE_KEYS[kind];
   const multiple = stages.length > 1;
   const [showInfo, setShowInfo] = useState(false);
+  // 土台が2つ以上：チップは閉じて始める。選んでいる土台は行の右に名前で出るので、閉じていても分かる
+  const [expanded, setExpanded] = useState(false);
+  const activeIndex = stages.findIndex((s) => s.id === activeStageId);
+  const activeName = activeIndex < 0
+    ? t('editor.deckStageNone')
+    : stages[activeIndex].name.trim() || t(keys.defaultName, { n: activeIndex + 1 });
 
   return (
     <View style={[styles.section, { borderTopColor: theme.colors.border }]}>
-      <View style={styles.header}>
-        {/* 状態はスイッチ／チップが示すのでアイコンは置かない。幅だけ残して、折りたたみの行（先頭に ›）とラベルの書き出しをそろえる */}
-        <View style={{ width: theme.fontSize.sm }} />
+      <Pressable style={styles.header} onPress={multiple ? () => setExpanded((v) => !v) : undefined} disabled={!multiple} hitSlop={6}>
+        {/* 土台が1つならスイッチが状態を示すのでアイコンは置かない。幅だけ残して、折りたたみの行（先頭に ›）とラベルの書き出しをそろえる */}
+        {multiple
+          ? <Ionicons name={expanded ? 'chevron-down' : 'chevron-forward'} size={theme.fontSize.sm} color="#C9C9C9" />
+          : <View style={{ width: theme.fontSize.sm }} />}
         <Text
           style={{ color: '#C9C9C9', fontSize: theme.fontSize.sm, fontWeight: '600', flexShrink: 1 }}
           maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
@@ -69,6 +77,15 @@ export function DeckStagePicker({ stages, activeStageId, kind, onPickNone, onPic
           />
         </Pressable>
         <View style={{ flex: 1 }} />
+        {multiple && (
+          <Text
+            style={[styles.activeName, { color: activeIndex < 0 ? '#9CA3AF' : '#7FB3E8', fontSize: theme.fontSize.xs }]}
+            numberOfLines={1}
+            maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
+          >
+            {activeName}
+          </Text>
+        )}
         {onView && (
           <Pressable onPress={onView} hitSlop={8}>
             <Ionicons name="eye-outline" size={Math.round(theme.fontSize.md)} color="#C9C9C9" />
@@ -84,9 +101,9 @@ export function DeckStagePicker({ stages, activeStageId, kind, onPickNone, onPic
             style={styles.switch}
           />
         )}
-      </View>
+      </Pressable>
 
-      {multiple && (
+      {multiple && expanded && (
         <View style={styles.chips}>
           {/* 「使わない」＝土台を積まない。土台を選ぶと同時に false へ戻す */}
           <Pressable
@@ -155,6 +172,7 @@ export function DeckStagePicker({ stages, activeStageId, kind, onPickNone, onPic
 
 const styles = StyleSheet.create({
   viewHint: { marginTop: 6 },
+  activeName: { flexShrink: 1, maxWidth: '45%', marginRight: 6 },
   // CodeBlockItem の initSqlSection / initSqlHeader と同じ寸法（並べたときに段差が出ないように）
   section: { paddingHorizontal: 14, paddingTop: 8, paddingBottom: 10, borderTopWidth: StyleSheet.hairlineWidth },
   header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6 },

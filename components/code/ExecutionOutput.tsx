@@ -146,6 +146,8 @@ interface Props {
    *  **`undefined`＝このブロックは操作の対象外／`null`＝対象だがまだ押されていない**。
    *  対象外から対象へ変わった瞬間（J/K で選ばれた・マウント）の値は実行しない＝前に別のブロックへ押したキーが発火しないように。 */
   keyTrigger?: OutputKeyTrigger | null;
+  /** プレビューの枠を折りたためるようにする（カード編集の編集モードだけ。学習者に見える面は問題の初期状態を常に見せる） */
+  collapsible?: boolean;
 }
 
 export type OutputKeyAction = 'toggleSource' | 'expand' | 'reset';
@@ -157,12 +159,14 @@ export type OutputKeyTrigger = { action: OutputKeyAction; n: number };
  * 「プレビュー / ソース」トグルを描画する。
  * CodeRunnerView（学習画面）と CodeBlockItem（エディタ）で共用する。
  */
-export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear, onMessage, previewMode, previewSource, runNonce, onInteract, staticPreview, staticBody, onExpand, deckImages, proStageHint, pyPagesProHint, keyTrigger }: Props) {
+export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear, onMessage, previewMode, previewSource, runNonce, onInteract, staticPreview, staticBody, onExpand, deckImages, proStageHint, pyPagesProHint, keyTrigger, collapsible }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [copied, setCopied] = useState(false);
   const [sourceCopied, setSourceCopied] = useState(false);
   const [previewTab, setPreviewTab] = useState<'preview' | 'source'>('preview');
+  const [previewFolded, setPreviewFolded] = useState(false);
+  const collapsed = !!collapsible && previewFolded;
   // action="" / action="#" の送信をブラウザ同様の「リロード」にする（素通しすると真っ白になる）。
   // インラインは pointerEvents="none" でタップが届かないため、効くのはカードの JS が
   // form.submit() を呼んだときだけ＝そこで実行が終わらないまま固着するのを防ぐ意味もある。
@@ -232,6 +236,8 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
     setPrevExecActive(execActive);
     setPrevRunNonce(runNonce);
     if (nonceChanged || !execActive) setResultSource(null);
+    // 実行したら開く＝閉じたままだと「実行したのに何も出ない」に見える
+    if (nonceChanged) setPreviewFolded(false);
   }
 
   // ソースタブの中身：実行後は結果 DOM、それ以外は土台テキスト。どちらも無ければタブ自体を出さない
@@ -252,7 +258,9 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
     if (keyTrigger.n === handledKeyRef.current) return;
     handledKeyRef.current = keyTrigger.n;
     if (keyTrigger.action === 'toggleSource') {
-      if (activeHtml && hasSource) setPreviewTab(activeTab === 'preview' ? 'source' : 'preview');
+      // 閉じているときは開くだけ（切り替えの結果が見えないため）
+      if (collapsed) setPreviewFolded(false);
+      else if (activeHtml && hasSource) setPreviewTab(activeTab === 'preview' ? 'source' : 'preview');
     } else if (keyTrigger.action === 'expand') {
       if (activeHtml && onExpand) onExpand();
     } else if (keyTrigger.action === 'reset') {
@@ -418,8 +426,13 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
         <View style={styles.preview} onTouchStart={onInteract}>
           <View style={styles.previewTabs}>
             <View style={styles.previewTabsLeft}>
+              {collapsible && (
+                <Pressable onPress={() => setPreviewFolded((v) => !v)} hitSlop={8} style={styles.previewFold}>
+                  <Ionicons name={collapsed ? 'chevron-forward' : 'chevron-down'} size={Math.round(theme.fontSize.md)} color="#8B949E" />
+                </Pressable>
+              )}
               {(hasSource ? (['preview', 'source'] as const) : (['preview'] as const)).map((tab) => (
-                <Pressable key={tab} onPress={() => { onInteract?.(); setPreviewTab(tab); }} style={[styles.previewTab, activeTab === tab && styles.previewTabActive]}>
+                <Pressable key={tab} onPress={() => { onInteract?.(); setPreviewTab(tab); setPreviewFolded(false); }} style={[styles.previewTab, activeTab === tab && styles.previewTabActive]}>
                   <Text
                     style={[styles.previewTabText, { fontSize: theme.fontSize.sm }, activeTab === tab && styles.previewTabTextActive]}
                     maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
@@ -447,7 +460,7 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
               )}
             </View>
           </View>
-          <View style={[styles.previewBody, { height: previewHeight }, activeTab !== 'preview' && styles.previewHidden]} pointerEvents="none">
+          <View style={[styles.previewBody, { height: previewHeight }, (activeTab !== 'preview' || collapsed) && styles.previewHidden]} pointerEvents="none">
             <WebView
               key={`${execActive ? `exec-${runNonce}` : 'static'}-${reloadNonce}`}
               style={styles.previewWebView}
@@ -461,7 +474,7 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
               mixedContentMode="always"
             />
           </View>
-          {activeTab === 'source' && (
+          {activeTab === 'source' && !collapsed && (
             <View>
               <ScrollView style={[styles.previewSource, { maxHeight: previewHeight }]}>
                 <ScrollView horizontal showsHorizontalScrollIndicator indicatorStyle="white" alwaysBounceHorizontal={false}>
@@ -606,6 +619,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
   },
+  previewFold: { justifyContent: 'center', paddingHorizontal: 4 },
   previewReset: {
     paddingHorizontal: 6,
     paddingVertical: 2,

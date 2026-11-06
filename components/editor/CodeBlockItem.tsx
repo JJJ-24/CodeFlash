@@ -194,16 +194,17 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   );
 
   const skipEditBlurRef = useRef(false);
-  // SQL ブロック固有の初期化SQL欄の開閉（内容があれば初期展開）
-  const [showInitSql, setShowInitSql] = useState(!!block.sqlInit);
+  // SQL ブロック固有の初期化SQL欄の開閉（常に閉じて始める＝下の HTML/CSS 土台と同じ）
+  const [showInitSql, setShowInitSql] = useState(false);
   // 「実行前プレビュー」の説明の開閉（既定は閉じる。理由は DeckStagePicker のコメント参照）
   const [showPreviewInitInfo, setShowPreviewInitInfo] = useState(false);
   const [showPyPagesShowInfo, setShowPyPagesShowInfo] = useState(false);
   // ブロック固有の初期化SQL / HTML 土台の説明の開閉（既定は閉じる）
   const [showSqlInitInfo, setShowSqlInitInfo] = useState(false);
   const [showHtmlInitInfo, setShowHtmlInitInfo] = useState(false);
-  // js/ts ブロック固有の HTML/CSS 土台欄の開閉（内容があれば初期展開）
-  const [showInitHtml, setShowInitHtml] = useState(!!block.htmlInit);
+  // ブロック固有の HTML/CSS 土台欄の開閉。初期化SQL と同じく常に閉じて始める（中身があることは青ドットで分かる）。
+  // ⚠️ 開閉をカードに保存しない＝カードごとに閉じて保存する手間が残り、見た目の都合のデータが同期・エクスポートに乗る
+  const [showInitHtml, setShowInitHtml] = useState(false);
   // 059：「デッキのページ」の一覧の行の位置（一覧の上端から見た y）と、一覧そのものの位置（ブロックの上端から見た y）。
   // 止まり先の位置はブロックの上端から見た y で渡すので、両方を足す（どちらが先に測れても揃うように両方を控える）
   const pyPagesYRef = useRef(0);
@@ -990,6 +991,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
             proStageHint={stageDroppedByPro}
             pyPagesProHint={pyPagesDroppedByPro}
             keyTrigger={outputKeyTrigger}
+            collapsible={!isPreview}
           />
         </>
       )}

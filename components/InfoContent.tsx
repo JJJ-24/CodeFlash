@@ -47,6 +47,7 @@ const ICON_TOKENS: Record<string, React.ComponentProps<typeof Ionicons>['name']>
   flag: 'flag-outline',
   // コードブロックのデッキ土台の説明（目のボタン・全画面のボタン・確認画面の鉛筆）。実物と同じアイコン。
   eyeOutline: 'eye-outline',
+  globe: 'globe-outline',
   expand: 'expand',
   editPencil: 'pencil',
 };

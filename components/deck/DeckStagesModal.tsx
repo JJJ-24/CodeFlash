@@ -8,6 +8,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewIn
 
 import { PageViewerModal } from '@/components/code/PageViewerModal';
 import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal';
+import { InlineIconText } from '@/components/InfoContent';
 import { SwipeToDeleteRow } from '@/components/SwipeToDeleteRow';
 import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { SqlInitModal } from '@/components/SqlInitModal';
@@ -270,12 +271,13 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
 
             {showInfo && (
               <View style={[styles.infoBox, { backgroundColor: theme.colors.background }]}>
-                <Text
-                  style={[styles.hint, { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }]}
-                  maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
-                >
-                  {t(keys.listHint)}
-                </Text>
+                <InlineIconText
+                  text={t(keys.listHint)}
+                  color={theme.colors.textSecondary}
+                  iconColor={theme.colors.primary}
+                  fontSize={theme.fontSize.sm}
+                  lineHeight={20}
+                />
               </View>
             )}
 

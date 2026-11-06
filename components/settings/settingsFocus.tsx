@@ -226,7 +226,7 @@ export function useSettingsFocusItem(handlers: SettingsFocusHandlers, claim = fa
 }
 
 /** タップとみなす指の移動量の上限（pt）。これ以上動いたらスクロールとして扱い、青枠を移さない。 */
-const TAP_SLOP = 10;
+export const TAP_SLOP = 10;
 
 /** フォーカス中の青枠。レイアウトを変えないよう絶対配置で重ねる（カードの角丸に合わせる）。 */
 export function SettingsFocusRing({ visible }: { visible: boolean }) {

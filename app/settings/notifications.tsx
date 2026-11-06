@@ -5,7 +5,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions, type ScrollViewInstance, type TextInputInstance,
+  Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions, type ScrollViewInstance, type TextInputInstance, type ViewProps,
 } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { constants as KeyCommand } from 'react-native-key-command';
@@ -17,7 +17,7 @@ import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal';
 import { InfoModal } from '@/components/InfoModal';
 import { SwipeToDeleteRow } from '@/components/SwipeToDeleteRow';
 import { SettingsDetail } from '@/components/settings/SettingsDetail';
-import { SettingsFocusCard, SettingsFocusGroup, SettingsFocusRow } from '@/components/settings/settingsFocus';
+import { SettingsFocusCard, SettingsFocusGroup, SettingsFocusRow, TAP_SLOP } from '@/components/settings/settingsFocus';
 import { settingsStyles as styles } from '@/components/settings/styles';
 import {
   MAX_SCHEDULES,
@@ -28,7 +28,7 @@ import { popEscDismiss, pushEscDismiss, removeEscDismiss } from '@/lib/escStack'
 import {
   cancelAllScheduledNotifications, isPermissionGranted, requestPermission, scheduleFromDb,
 } from '@/lib/notifications';
-import { useTheme, MAX_FONT_MULTIPLIER, themedFrameBorder } from '@/lib/theme';
+import { EDITING_BORDER, useTheme, MAX_FONT_MULTIPLIER, themedFrameBorder } from '@/lib/theme';
 import { KEY_DELETE_ANY, useKeyCommands } from '@/lib/useKeyCommands';
 import { useSettingsStore } from '@/store/settings';
 import type { NotificationSchedule } from '@/types';
@@ -85,6 +85,23 @@ interface ScheduleModalProps {
 /** 053：シートの中でフォーカスできる項目（上から順）。目標 OFF のときは「目標未達成」を外す（押しても効かないため）。 */
 type SheetFocus = 'hour' | 'minute' | 'weekdays' | 'label' | 'goal';
 
+/** 中の部品も含めて、タップされたら `onTap` を呼ぶ View（デッキ編集の `tapToClaim` と同じ判定＝スクロールでは呼ばない） */
+function TapView({ onTap, ...rest }: ViewProps & { onTap: () => void }) {
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+  return (
+    <View
+      {...rest}
+      onTouchStart={(e) => { startRef.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; }}
+      onTouchEnd={(e) => {
+        const s = startRef.current;
+        startRef.current = null;
+        if (s && Math.abs(e.nativeEvent.pageX - s.x) < TAP_SLOP && Math.abs(e.nativeEvent.pageY - s.y) < TAP_SLOP) onTap();
+      }}
+      onTouchCancel={() => { startRef.current = null; }}
+    />
+  );
+}
+
 function ScheduleModal({
   visible, isNew, hour, minute, weekdays, label, theme, bottomInset,
   onChangeTime, onToggleWeekday, onChangeLabel, onSave, onDelete, onClose,
@@ -111,6 +128,10 @@ function ScheduleModal({
   // ---- 053：キーボード操作（docs/053「通知画面」の編集シート） ----
   const focusOrder: SheetFocus[] = ['hour', 'minute', 'weekdays', 'label', ...(goalEnabled ? ['goal' as const] : [])];
   const [focus, setFocus] = useState<SheetFocus | null>(null);
+  // キーで操作しているか。時刻の「07 : 30」と曜日の番号は、キーで押すためのものなのでこのときだけ出す
+  // （タップで出すと押した直後に下の項目が1行ぶん動くうえ、タップの人には要らない）
+  const [focusByKey, setFocusByKey] = useState(false);
+  const keyboardShortcutsEnabled = useSettingsStore((st) => st.keyboardShortcutsEnabled);
   // 閉じたら ⓘ の説明を畳み、開いたらフォーカスなしから
   // 062 Phase 4：effect で直すと描画の後に1コマ古い値が見える＋lint の set-state-in-effect。React の勧める「レンダー中に前の値と比べて直す」形
   const [prevVisible, setPrevVisible] = useState(visible);
@@ -140,10 +161,20 @@ function ScheduleModal({
     if (dir > 0) next = i === -1 ? focusOrder[0] : i === focusOrder.length - 1 ? null : focusOrder[i + 1];
     else next = i === -1 ? focusOrder[focusOrder.length - 1] : i === 0 ? null : focusOrder[i - 1];
     setFocus(next);
+    setFocusByKey(true);
     if (next) scrollIntoView(next);
+  };
+  // 項目をタップしたら、カーソルを外して枠をその項目へ移す（デッキ編集と同じ＝OFF では枠を出さない）。
+  // 同じ項目の中のタップならキー操作中の表示はそのまま。
+  const claimByTap = (f: SheetFocus) => {
+    labelRef.current?.blur();
+    if (!keyboardShortcutsEnabled) return;
+    if (focus === null || sectionOf(focus) !== sectionOf(f)) setFocusByKey(false);
+    setFocus(f);
   };
   // 時と分は独立して回り込む（回転式ピッカーの列と同じ＝分を回しても時は変わらない）
   const stepTime = (dir: 1 | -1, big: boolean) => {
+    if (focus === 'hour' || focus === 'minute') setFocusByKey(true);
     if (focus === 'hour') onChangeTime((hour + dir * (big ? 3 : 1) + 24) % 24, minute);
     else if (focus === 'minute') onChangeTime(hour, (minute + dir * (big ? 10 : 1) + 60) % 60);
   };
@@ -154,6 +185,7 @@ function ScheduleModal({
   const DIGIT_JOIN_MS = 1500;
   const typeTimeDigit = (d: number) => {
     if (focus !== 'hour' && focus !== 'minute') return;
+    setFocusByKey(true);
     const now = Date.now();
     const p = digitRef.current;
     const max = focus === 'hour' ? 23 : 59;
@@ -199,7 +231,7 @@ function ScheduleModal({
     ]),
     // 数字：曜日にフォーカス中＝表示の並び順（左から）で 1〜7 を ON/OFF／時・分にフォーカス中＝時刻の直接入力
     { digits: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], onDigit: (n) => {
-      if (focus === 'weekdays') { if (n >= 1 && n <= 7) onToggleWeekday(n - 1); return; }
+      if (focus === 'weekdays') { setFocusByKey(true); if (n >= 1 && n <= 7) onToggleWeekday(n - 1); return; }
       typeTimeDigit(n);
     } },
     { input: KeyCommand.keyInputEnter, handler: () => { if (focus === 'label') labelRef.current?.focus(); } },
@@ -217,10 +249,10 @@ function ScheduleModal({
       onClose();
     } },
   ], visible);
-  const focusRing = (on: boolean) => on ? (
+  const focusRing = (on: boolean, editing = false) => on ? (
     <View
       pointerEvents="none"
-      style={{ position: 'absolute', top: -6, bottom: -6, left: -8, right: -8, borderRadius: 8, borderWidth: 2, borderColor: theme.colors.primary }}
+      style={{ position: 'absolute', top: -6, bottom: -6, left: -8, right: -8, borderRadius: 8, borderWidth: 2, borderColor: editing ? EDITING_BORDER : theme.colors.primary }}
     />
   ) : null;
 
@@ -274,7 +306,8 @@ function ScheduleModal({
             ⚠️ iPad の分割表示で隣のアプリがキーボードを出したときの誤反応は、RN 本体への
             パッチ（`patches/react-native+0.81.5.patch`）がこの prop の実装内で弾いている。
             ⚠️ `keyboardShouldPersistTaps="handled"` ＝入力中でも曜日やトグルを1タップで
-            操作できる（無いと最初のタップがキーボードを閉じるだけで消える）。 */}
+            操作できる（無いと最初のタップがキーボードを閉じるだけで消える）。
+            この設定だとボタンのタップではカーソルが外れないので、外すのは `claimByTap`。 */}
         <ScrollView
           ref={scrollRef}
           onLayout={(e) => { viewportHRef.current = e.nativeEvent.layout.height; }}
@@ -285,7 +318,7 @@ function ScheduleModal({
           keyboardShouldPersistTaps="handled"
         >
           {/* 時刻 */}
-          <View style={{ alignItems: 'center', paddingTop: 8 }} onLayout={(e) => { sectionLayouts.current.time = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>
+          <TapView onTap={() => claimByTap(focus === 'minute' ? 'minute' : 'hour')} style={{ alignItems: 'center', paddingTop: 8 }} onLayout={(e) => { sectionLayouts.current.time = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>
             {/* 053：枠はピッカー全体に付け、どちらを動かしているかは下の小さな文字で示す
                 （12時間表記の言語は列が3つ＝列の位置が言語で変わるので、列の上に枠を重ねない）。 */}
             <View>
@@ -295,6 +328,8 @@ function ScheduleModal({
               display="spinner"
               onChange={(_, date) => {
                 if (!date) return;
+                // 列を回したときはタッチが JS に届かないことがあるので、変わった側へ移す
+                claimByTap(date.getHours() !== hour ? 'hour' : 'minute');
                 onChangeTime(date.getHours(), date.getMinutes());
               }}
               themeVariant={theme.dark ? 'dark' : 'light'}
@@ -305,7 +340,7 @@ function ScheduleModal({
             {/* 時刻にフォーカスしているときだけ「07 : 30」を出し、動かしている側の数字にだけ枠を付ける。
                 ⚠️ 枠をピッカーの列に重ねない＝列の数・位置は 12/24 時間表記や右から左の言語で変わり、
                 アプリからは分からない。自前で描く数字なら必ず正しい位置に付く。 */}
-            {(focus === 'hour' || focus === 'minute') && (
+            {(focus === 'hour' || focus === 'minute') && focusByKey && (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
                 {([['hour', hour], ['minute', minute]] as const).map(([part, v], i) => (
                   <View key={part} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -330,10 +365,10 @@ function ScheduleModal({
                 ))}
               </View>
             )}
-          </View>
+          </TapView>
 
           {/* 曜日選択 */}
-          <View style={{ gap: 8 }} onLayout={(e) => { sectionLayouts.current.weekdays = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>
+          <TapView onTap={() => claimByTap('weekdays')} style={{ gap: 8 }} onLayout={(e) => { sectionLayouts.current.weekdays = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>
             {focusRing(focus === 'weekdays')}
             <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, fontWeight: '600' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
               {t('notification.weekdays')}
@@ -358,7 +393,7 @@ function ScheduleModal({
                       {name}
                     </Text>
                   </Pressable>
-                  {focus === 'weekdays' && (
+                  {focus === 'weekdays' && focusByKey && (
                     <Text style={{ color: theme.colors.primary, fontSize: theme.fontSize.xs, fontWeight: '700', textAlign: 'center' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
                       {i + 1}
                     </Text>
@@ -370,14 +405,17 @@ function ScheduleModal({
             <Text style={{ color: theme.colors.textTertiary, fontSize: theme.fontSize.xs }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.label}>
               {formatWeekdays(weekdays, dayNames, t)}
             </Text>
-          </View>
+          </TapView>
 
           {/* ラベル */}
           <View style={{ gap: 8 }} onLayout={(e) => { sectionLayouts.current.label = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>
-            {focusRing(focus === 'label')}
-            <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, fontWeight: '600' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
-              {t('notification.label')}
-            </Text>
+            {focusRing(focus === 'label', labelEditing)}
+            {/* 入力欄を含めて包まない＝入力欄のタップはカーソルを入れる操作 */}
+            <TapView onTap={() => claimByTap('label')}>
+              <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, fontWeight: '600' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
+                {t('notification.label')}
+              </Text>
+            </TapView>
             <TextInput
               ref={labelRef}
               value={label}
@@ -387,7 +425,12 @@ function ScheduleModal({
               style={[sheetStyles.labelInput, { color: theme.colors.text, borderColor: theme.colors.border, backgroundColor: theme.colors.background, fontSize: theme.fontSize.md }]}
               maxLength={40}
               returnKeyType="done"
-              onFocus={() => { setLabelEditing(true); scrollToLabel(); }}
+              onFocus={() => {
+                setLabelEditing(true);
+                // タップでカーソルが入ったときも枠をこの欄へ移す（OFF では枠を出さない）
+                if (keyboardShortcutsEnabled) setFocus('label');
+                scrollToLabel();
+              }}
               onBlur={() => setLabelEditing(false)}
             />
           </View>
@@ -400,7 +443,7 @@ function ScheduleModal({
               （使えないことは disabled ＋ opacity で伝わる）、常時赤にすると `inactiveNotice`
               （通知オフ＝全部鳴らない）の赤と意味が混ざって本物の警告の効きが落ちる。ON のときは
               「予約したのに鳴らない」＝一覧の赤バッジ（`goalBadgeNoGoal`）と同じ状態なので色も揃える。 */}
-          <View style={{ gap: 6, opacity: goalEnabled ? 1 : 0.5 }} onLayout={(e) => { sectionLayouts.current.goal = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>
+          <TapView onTap={() => { if (goalEnabled) claimByTap('goal'); else labelRef.current?.blur(); }} style={{ gap: 6, opacity: goalEnabled ? 1 : 0.5 }} onLayout={(e) => { sectionLayouts.current.goal = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>
             {focusRing(focus === 'goal')}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {/* ⓘ は**タイトルのすぐ右**に置く（データ管理の行と同じ形）＝
@@ -440,7 +483,7 @@ function ScheduleModal({
                 </Text>
               </View>
             )}
-          </View>
+          </TapView>
         </ScrollView>
 
         {/* フッター（デッキ・タグ編集画面と同スタイル） */}

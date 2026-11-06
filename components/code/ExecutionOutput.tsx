@@ -148,9 +148,13 @@ interface Props {
   keyTrigger?: OutputKeyTrigger | null;
   /** プレビューの枠を折りたためるようにする（カード編集の編集モードだけ。学習者に見える面は問題の初期状態を常に見せる） */
   collapsible?: boolean;
+  /** プレビューの枠が出たとき・消えたとき（J/K の止まり先にするため） */
+  onPreviewFrameChange?: (visible: boolean) => void;
+  /** J/K で枠に止まっている（青枠を描く） */
+  previewFocused?: boolean;
 }
 
-export type OutputKeyAction = 'toggleSource' | 'expand' | 'reset';
+export type OutputKeyAction = 'toggleSource' | 'expand' | 'reset' | 'toggleFold';
 export type OutputKeyTrigger = { action: OutputKeyAction; n: number };
 
 /**
@@ -159,7 +163,7 @@ export type OutputKeyTrigger = { action: OutputKeyAction; n: number };
  * 「プレビュー / ソース」トグルを描画する。
  * CodeRunnerView（学習画面）と CodeBlockItem（エディタ）で共用する。
  */
-export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear, onMessage, previewMode, previewSource, runNonce, onInteract, staticPreview, staticBody, onExpand, deckImages, proStageHint, pyPagesProHint, keyTrigger, collapsible }: Props) {
+export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear, onMessage, previewMode, previewSource, runNonce, onInteract, staticPreview, staticBody, onExpand, deckImages, proStageHint, pyPagesProHint, keyTrigger, collapsible, onPreviewFrameChange, previewFocused }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [copied, setCopied] = useState(false);
@@ -248,6 +252,11 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
   const activeTab = hasSource ? previewTab : 'preview';
 
   // 058：キーからの操作。ボタンと同じ条件のときだけ効かせる（見えていないボタンを押したことにしない）。
+  const hasPreviewFrame = !!activeHtml;
+  const notifyPreviewFrame = useEffectEvent((visible: boolean) => { onPreviewFrameChange?.(visible); });
+  useEffect(() => {
+    notifyPreviewFrame(hasPreviewFrame);
+  }, [hasPreviewFrame]);
   const handledKeyRef = useRef(keyTrigger?.n ?? 0);
   const prevKeyTriggerRef = useRef(keyTrigger);
   const handleKeyTrigger = useEffectEvent(() => {
@@ -261,6 +270,8 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
       // 閉じているときは開くだけ（切り替えの結果が見えないため）
       if (collapsed) setPreviewFolded(false);
       else if (activeHtml && hasSource) setPreviewTab(activeTab === 'preview' ? 'source' : 'preview');
+    } else if (keyTrigger.action === 'toggleFold') {
+      if (collapsible) setPreviewFolded((v) => !v);
     } else if (keyTrigger.action === 'expand') {
       if (activeHtml && onExpand) onExpand();
     } else if (keyTrigger.action === 'reset') {
@@ -424,6 +435,7 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
         // ソースタブでも WebView は display:none で残し再実行を避ける。pointerEvents なしで
         // 学習画面のスクロール/フリップと競合しない。
         <View style={styles.preview} onTouchStart={onInteract}>
+          {previewFocused && <View pointerEvents="none" style={[styles.previewRing, { borderColor: theme.colors.primary }]} />}
           <View style={styles.previewTabs}>
             <View style={styles.previewTabsLeft}>
               {collapsible && (
@@ -619,6 +631,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
   },
+  previewRing: { position: 'absolute', top: 2, bottom: 2, left: 2, right: 2, borderWidth: 2, borderRadius: 8, zIndex: 1 },
   previewFold: { justifyContent: 'center', paddingHorizontal: 4 },
   previewReset: {
     paddingHorizontal: 6,

@@ -342,6 +342,8 @@ export function BlockEditor({
   const [pyPageOpenTriggerMap, setPyPageOpenTriggerMap] = useState<Record<string, { index: number; n: number }>>({});
   // 土台の確認画面を開く（デッキ土台の行で V／プレビューの「データベース」の行で Return・V）
   const [stageViewTriggerMap, setStageViewTriggerMap] = useState<Record<string, number>>({});
+  // プレビューの枠が出ているブロック（J/K の止まり先に足す）
+  const previewFramesRef = useRef<Record<string, boolean>>({});
   // 058：止まり先の位置（ブロックの上端から見た y・高さ）。キーは `${ブロック}:${止まり先}`
   const subLayoutsRef = useRef<Record<string, { y: number; h: number }>>({});
   const [footerFocus, setFooterFocus] = useState<FooterFocus | null>(null);
@@ -514,6 +516,7 @@ export function BlockEditor({
       htmlStages: deckHtmlStages ?? [],
       sqlStages: deckSqlStages ?? [],
       pyPagesExpanded: !!pyPagesOpenRef.current[block._key],
+      hasPreviewFrame: !!previewFramesRef.current[block._key],
     });
     if (editorModeRef.current !== "preview") return stops;
     // プレビューは学習画面と同じ＝SQL は「データベース」の行、隠しているブロックでは「デッキのページ」にも止まらない
@@ -1487,6 +1490,9 @@ export function BlockEditor({
           } else if (pageIndex !== null) {
             // 059：URL＝ページを見る画面を開く（この一覧には「編集」の役目が無いので Return でも開く。V と同じ）
             openPyPage(block._key, pageIndex);
+          } else if (sub === "output") {
+            // プレビューの枠＝折りたたみの開閉（全画面は ⇧F があるので Return には割り当てない）
+            setOutputKeyTriggerMap((prev) => ({ ...prev, [block._key]: { action: "toggleFold", n: (prev[block._key]?.n ?? 0) + 1 } }));
           } else if (sub === "sqlView") {
             setStageViewTriggerMap((prev) => ({ ...prev, [block._key]: (prev[block._key] ?? 0) + 1 }));
           } else if (sub === "sqlInit" || sub === "htmlInit") {
@@ -1825,6 +1831,7 @@ export function BlockEditor({
                   onOutputLayout={(y) => { subLayoutsRef.current[`${block._key}:__out`] = { y, h: 0 }; }}
                   onFocusInput={(sub) => handleBlockTapFocus(block._key, sub)}
                   onInitCollapse={(sub) => handleInitCollapse(block._key, sub)}
+                  onPreviewFrameChange={(visible) => { previewFramesRef.current[block._key] = visible; }}
                   focusedSub={focusedBlockIndex === index ? focusedSub : null}
                   onSubLayout={(sub, y, h) => { subLayoutsRef.current[`${block._key}:${sub}`] = { y, h }; }}
                   initEditTrigger={initEditTriggerMap[block._key]}

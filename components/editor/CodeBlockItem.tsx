@@ -89,6 +89,8 @@ interface Props {
   initEditTrigger?: { sub: 'sqlInit' | 'htmlInit'; n: number };
   /** 059：「デッキのページ」の一覧の開閉。J/K の止まり先（開いているときだけ URL に止まる）が開閉に依存するので BlockEditor が持つ */
   pyPagesExpanded?: boolean;
+  /** プレビューの枠が出た・消えた（J/K の止まり先に足すため） */
+  onPreviewFrameChange?: (visible: boolean) => void;
   /** 入力中の土台・初期化の欄を見出しのタップで畳んだ（入力をやめて、その欄に青枠を移す） */
   onInitCollapse?: (sub: 'sqlInit' | 'htmlInit') => void;
   /** 059：ページを見る画面から土台の中身を直すためのデッキ id */
@@ -116,7 +118,7 @@ interface Props {
   onCaretMove?: (top: number, bottom: number) => void;
 }
 
-export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart, onMoveUp, onMoveDown, collapsed, flashTrigger = 0, onFocusInput, autoFocus, isFocused, editTrigger, restoreTrigger, blurTrigger, onEditBlur, onRunButtonPress, runTrigger, onAutoFocused, deckSqlStages, deckHtmlStages, deckHtmlImages, focusedSub, onSubLayout, initEditTrigger, pyPagesExpanded = false, onInitCollapse, deckId, stageViewTrigger = 0, onPyPagesExpandedChange, pyPageOpenTrigger, langPickerTrigger, onOverlayChange, outputKeyTrigger, onCodeAreaLayout, onOutputLayout, onCaretMove }: Props) {
+export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart, onMoveUp, onMoveDown, collapsed, flashTrigger = 0, onFocusInput, autoFocus, isFocused, editTrigger, restoreTrigger, blurTrigger, onEditBlur, onRunButtonPress, runTrigger, onAutoFocused, deckSqlStages, deckHtmlStages, deckHtmlImages, focusedSub, onSubLayout, initEditTrigger, pyPagesExpanded = false, onPreviewFrameChange, onInitCollapse, deckId, stageViewTrigger = 0, onPyPagesExpandedChange, pyPageOpenTrigger, langPickerTrigger, onOverlayChange, outputKeyTrigger, onCodeAreaLayout, onOutputLayout, onCaretMove }: Props) {
   const { t } = useTranslation();
   const [langModalVisible, setLangModalVisible] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -999,6 +1001,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
 
           {/* 058：実行結果の先頭の位置を測る目印（高さ 0＝レイアウトを変えない） */}
           <View onLayout={(e) => onOutputLayout?.(e.nativeEvent.layout.y)} />
+          <View onLayout={(e) => onSubLayoutEvent('output', e)}>
           <ExecutionOutput
             result={result}
             liveLogs={liveLogs}
@@ -1017,7 +1020,10 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
             pyPagesProHint={pyPagesDroppedByPro}
             keyTrigger={outputKeyTrigger}
             collapsible={!isPreview}
+            onPreviewFrameChange={onPreviewFrameChange}
+            previewFocused={focusedSub === 'output'}
           />
+          </View>
         </>
       )}
 

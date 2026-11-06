@@ -54,6 +54,11 @@ check('T2b ページなしの Python は止まらない', codeBlockSubStops(pyBl
 check('T2b 非 Pro は止まらない', codeBlockSubStops(pyBlock, { isPro: false, htmlStages: stages, sqlStages: [] }).length === 0);
 check('T2b js には pyPages を足さない', !codeBlockSubStops({ ...pyBlock, language: 'javascript' }, { isPro: true, htmlStages: stages, sqlStages: [] }).includes('pyPages'));
 check('T2b 一覧が開いていれば URL にも止まる', JSON.stringify(codeBlockSubStops(pyBlock, { isPro: true, htmlStages: stages, sqlStages: [], pyPagesExpanded: true })) === '["pyPages","pyPage:0","pyPage:1","pyPagesShow"]');
+// プレビューの枠：web 系で枠が出ているときだけ、本文から遠い最後の止まり先
+const webBlock = { ...pyBlock, language: 'javascript' };
+check('T2c 枠が出ていれば最後に止まる', JSON.stringify(codeBlockSubStops(webBlock, { isPro: true, htmlStages: [], sqlStages: [], hasPreviewFrame: true })) === '["htmlInit","output"]');
+check('T2c 枠が無ければ止まらない', !codeBlockSubStops(webBlock, { isPro: true, htmlStages: [], sqlStages: [] }).includes('output'));
+check('T2c web 系以外は止まらない', !codeBlockSubStops(pyBlock, { isPro: true, htmlStages: [], sqlStages: [], hasPreviewFrame: true }).includes('output'));
 // 学習画面に出すか：未設定は本文の `requests` で決まり、設定があればそれが勝つ。自動と同じ向きへ戻すと設定は消える
 const withRequests = { ...pyBlock, content: 'import requests' };
 check('T2c 未設定＋requests なし＝隠す', deckPagesShown(pyBlock) === false);

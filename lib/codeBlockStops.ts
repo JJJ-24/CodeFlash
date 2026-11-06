@@ -6,7 +6,7 @@ import type { CodeBlock, DeckStage } from '@/types';
  * 058：コードブロックの中で J/K が止まる「あったり無かったりする」項目。
  * 並びは画面の上から順（`CodeBlockItem` の描画順と同じ）。
  */
-export type CodeSubStop = 'sqlInit' | 'sqlStage' | 'htmlInit' | 'htmlStage' | 'previewInit' | 'pyPages' | PyPageStop | 'pyPagesShow' | 'sqlView';
+export type CodeSubStop = 'sqlInit' | 'sqlStage' | 'htmlInit' | 'htmlStage' | 'previewInit' | 'pyPages' | PyPageStop | 'pyPagesShow' | 'sqlView' | 'output';
 
 /** 059：「デッキのページ」の一覧の i 番目の URL（一覧が**開いているときだけ**止まる） */
 export type PyPageStop = `pyPage:${number}`;
@@ -61,7 +61,7 @@ export function activeDeckStageId(stages: DeckStage[], off: boolean | undefined,
  */
 export function codeBlockSubStops(
   block: CodeBlock,
-  { isPro, htmlStages, sqlStages, pyPagesExpanded }: { isPro: boolean; htmlStages: DeckStage[]; sqlStages: DeckStage[]; pyPagesExpanded?: boolean },
+  { isPro, htmlStages, sqlStages, pyPagesExpanded, hasPreviewFrame }: { isPro: boolean; htmlStages: DeckStage[]; sqlStages: DeckStage[]; pyPagesExpanded?: boolean; hasPreviewFrame?: boolean },
 ): CodeSubStop[] {
   if (!isPro) return [];
   const web = isWebLanguage(block.language);
@@ -73,6 +73,8 @@ export function codeBlockSubStops(
   if (web) stops.push('htmlInit');
   if (web && htmlStages.length > 0) stops.push('htmlStage');
   if (block.language === 'html') stops.push('previewInit');
+  // プレビューの枠（Return＝折りたたみの開閉）。⚠️ 編集モードだけ＝折りたためるのは編集モードだけなので（BlockEditor のプレビューの絞り込みから外れる）
+  if (web && hasPreviewFrame) stops.push('output');
   // 059：Python の「デッキのページ」（URL 名の土台があるときだけ出る）。**一覧が開いているときだけ**中の URL にも止まる
   // ＝閉じていれば見出しで1回止まるだけ（ふだんの J の手数は増えない・053 の「折りたたんだ中身は飛ばす」と同じ）
   if (block.language === 'python') {

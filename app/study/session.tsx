@@ -102,8 +102,10 @@ const SPEAK_FAB_GAP = 8;
 const SPEAKING_TINT_ALPHA = '33';
 /** 下段の中身の最低の高さ＝表面の ◀ ▶ の丸（`styles.navFab`）。評価ボタンもこの高さにそろえる */
 const BOTTOM_ROW_MIN_HEIGHT = 56;
-/** `styles.bottom` の上下の余白（paddingTop 8＋paddingBottom 32）。全画面の読み上げ FAB の位置の計算に使う */
-const BOTTOM_BAR_PADDING_V = 8 + 32;
+/** `styles.bottom` の下の余白。全画面の ◀ ▶ を通常モードと同じ高さに置く計算にも使う */
+const BOTTOM_BAR_PADDING_BOTTOM = 32;
+/** `styles.bottom` の上下の余白（paddingTop 8＋paddingBottom）。全画面の読み上げ FAB の位置の計算に使う */
+const BOTTOM_BAR_PADDING_V = 8 + BOTTOM_BAR_PADDING_BOTTOM;
 /**
  * 読み上げ FAB を出しているあいだ、カード面のスクロールに足す下端の余白。
  *
@@ -1764,6 +1766,9 @@ export default function StudySessionScreen() {
   // 色なしのガラスにはカードテーマのカードの色を重ねる（ガラス以前の ◀ ▶・読み上げの背景と同じ色）
   const prevTint = firstCardBack ? theme.colors.primary : null;
   const nextButtonColors = { backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border };
+  // 全画面の ◀ ▶ の下端＝通常モードの下段の行（下の余白＋表裏でそろえた行の高さの真ん中）と同じ位置。
+  // ⚠️ `insets.bottom` を足さない＝通常モードの下段は safe area を足していないので、足すと全画面の切り替えで上下に動く（2026-11-07）
+  const fullscreenNavBottom = BOTTOM_BAR_PADDING_BOTTOM + (bottomRowMinHeight - BOTTOM_ROW_MIN_HEIGHT) / 2;
   const studyBand = inBand ? (
     <BandContent>
       <BandColumn
@@ -1958,6 +1963,34 @@ export default function StudySessionScreen() {
         })
       )}
     </Pressable>
+  );
+
+  // 表面のあいだも見えない評価の行を置いて高さを測っておく＝最初に裏返したときに初めて高さを知ると、
+  // その1回だけ下段が高くなって読み上げ FAB が上へ動いた（iPad＝評価が ◀ ▶ の 56pt より高い・2026-11-07）。
+  // 中身は本物と同じ（文字サイズ・余白で高さが決まる）。押せず読み上げにも出ない
+  const gradeRowMeasure = (
+    <View
+      style={styles.gradeRowMeasure}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <View style={styles.gradeRow} onLayout={(e) => bumpBottomRow(e.nativeEvent.layout.height)}>
+        {GRADES.map(({ grade, labelKey, color }) => (
+          <View key={grade} style={[styles.gradeBtn, { borderColor: color }]}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[styles.gradeBtnText, { color, fontSize: theme.fontSize.lg }]}
+              maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.label}
+            >
+              {t(labelKey)}
+            </Text>
+            <View style={styles.prevGradeDot} />
+          </View>
+        ))}
+      </View>
+    </View>
   );
 
   const gradeRow = (
@@ -2286,10 +2319,11 @@ export default function StudySessionScreen() {
 
           {/* 表面のみ：下部左右隅にフローティングの前後送りボタン（通常モードと同形状・配色）。
               閲覧モードは評価が無いので裏面でも前後送りを出したままにする。 */}
+          {!isFlipped && !browseMode && gradeRowMeasure}
           {(!isFlipped || browseMode) && !inBand && (
             <>
               <GlassFab
-                style={[styles.navFab, styles.navFabFloating, { left: 20, bottom: insets.bottom + 16 }]}
+                style={[styles.navFab, styles.navFabFloating, { left: 20, bottom: fullscreenNavBottom }]}
                 fallbackStyle={prevButtonColors}
                 tint={prevTint}
                 neutralColor={theme.cardTheme.background}
@@ -2309,7 +2343,7 @@ export default function StudySessionScreen() {
                 />
               </GlassFab>
               <GlassFab
-                style={[styles.navFab, styles.navFabFloating, { right: 20, bottom: insets.bottom + 16 }]}
+                style={[styles.navFab, styles.navFabFloating, { right: 20, bottom: fullscreenNavBottom }]}
                 fallbackStyle={nextButtonColors}
                 neutralColor={theme.cardTheme.background}
                 glassStyle="clear"
@@ -2326,13 +2360,9 @@ export default function StudySessionScreen() {
             </>
           )}
 
-          {/* 049: 読み上げ FAB。通常モードと同じ左下。表裏で同じ位置に置く＝前後送りの面の ◀（`insets.bottom + 16` の
-              56 丸）の上端と、評価の面の評価行の上端（下段の余白＋表裏でそろえた行の高さ）の**高いほう**の真上。
-              面ごとに別の値を使うと裏返すたびに読み上げボタンが上下に動いた */}
-          {canSpeak && !inBand &&
-            renderSpeakFab(
-              Math.max(insets.bottom + 16 + SPEAK_FAB_SIZE, BOTTOM_BAR_PADDING_V + bottomRowMinHeight) + SPEAK_FAB_GAP,
-            )}
+          {/* 049: 読み上げ FAB。通常モードと同じ位置＝下段（下の余白＋表裏でそろえた行の高さ）の真上。
+              ◀ ▶ も通常モードの下段の行と同じ高さに浮かせているので、表裏でも全画面の切り替えでも動かない */}
+          {canSpeak && !inBand && renderSpeakFab(BOTTOM_BAR_PADDING_V + bottomRowMinHeight + SPEAK_FAB_GAP)}
 
           {renderGoalPill(GOAL_PILL_TOP_FULLSCREEN)}
         </View>
@@ -2700,6 +2730,7 @@ export default function StudySessionScreen() {
 
         {/* ヒント or 自己評価ボタン（閲覧モードは評価が無いので常にヒント＋前後送り） */}
         <View style={styles.bottom} onLayout={(e) => setBottomBarHeight(e.nativeEvent.layout.height)}>
+          {!isFlipped && !browseMode && gradeRowMeasure}
           {!isFlipped || browseMode ? (
             <View
               style={[styles.frontNavRow, { minHeight: bottomRowMinHeight }]}
@@ -2923,7 +2954,7 @@ const styles = StyleSheet.create({
   },
   bottom: {
     paddingHorizontal: 20,
-    paddingBottom: 32,
+    paddingBottom: BOTTOM_BAR_PADDING_BOTTOM,
     paddingTop: 8,
   },
   flipHint: {
@@ -3011,6 +3042,8 @@ const styles = StyleSheet.create({
     zIndex: 15,
   },
   gradeRow: { flexDirection: "row", gap: 8 },
+  // 高さを測るためだけの見えない評価の行（下段と同じ幅＝左右 20）
+  gradeRowMeasure: { position: "absolute", left: 20, right: 20, bottom: 0, opacity: 0 },
   gradeBtn: {
     flex: 1,
     paddingVertical: (Platform as any).isPad ? 14 : 10,

@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, V
 import { constants as KeyCommand } from 'react-native-key-command';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import Svg, { Path, Circle, Text as SvgText } from 'react-native-svg';
@@ -614,9 +615,9 @@ function DonutSheet({
             {title}
           </Text>
         </View>
-        <Pressable onPress={onClose} style={[sheetStyles.closeBtn, { position: 'absolute', top: 14, right: 16, zIndex: 1 }]}>
-          <Ionicons name="close-outline" size={24} color={theme.colors.iconSubtle} />
-        </Pressable>
+        <View style={sheetStyles.closeBtn}>
+          <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
+        </View>
         <ScrollView style={sheetStyles.bodyScroll} contentContainerStyle={sheetStyles.body} showsVerticalScrollIndicator={false}>
           {dist ? (
             emptyText != null && dist.again + dist.hard + dist.normal + dist.easy + dist.unlearned === 0 ? (
@@ -641,7 +642,8 @@ const sheetStyles = StyleSheet.create({
   sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingBottom: 32, maxHeight: '70%' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
   title: { fontWeight: '700' },
-  closeBtn: { padding: 4 },
+  // シートの ✕（ガラスの丸＝iPhone 32pt・iPad 38pt。右上に浮かせる）
+  closeBtn: { position: 'absolute', top: 14, right: 16, zIndex: 1 },
   bodyScroll: { flexShrink: 1 },
   body: { paddingHorizontal: 16, paddingBottom: 16 },
   doneBtn: { paddingVertical: 16, alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth },
@@ -719,9 +721,9 @@ function DeckPickerSheet({
             {t('stats.gradeRankingDeckTitle')}
           </Text>
         </View>
-        <Pressable onPress={onClose} style={[sheetStyles.closeBtn, { position: 'absolute', top: 14, right: 16, zIndex: 1 }]}>
-          <Ionicons name="close-outline" size={24} color={theme.colors.iconSubtle} />
-        </Pressable>
+        <View style={sheetStyles.closeBtn}>
+          <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
+        </View>
         <ScrollView
           ref={scrollRef}
           onScroll={(e) => { scrollYRef.current = e.nativeEvent.contentOffset.y; }}
@@ -881,9 +883,9 @@ function PeriodPickerSheet({
             {t('stats.gradeRankingPeriodTitle')}
           </Text>
         </View>
-        <Pressable onPress={onClose} style={[sheetStyles.closeBtn, { position: 'absolute', top: 14, right: 16, zIndex: 1 }]}>
-          <Ionicons name="close-outline" size={24} color={theme.colors.iconSubtle} />
-        </Pressable>
+        <View style={sheetStyles.closeBtn}>
+          <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
+        </View>
         <View style={sheetStyles.body}>
           {options.map((opt, oi) => {
             const isSelected = value === opt.key;

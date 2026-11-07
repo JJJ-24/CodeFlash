@@ -21,6 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { getCardPreview } from '@/lib/cardPreview';
 import { getCardById } from '@/lib/database/cards';
 import { getDeckById } from '@/lib/database/decks';
@@ -175,9 +176,9 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
           </Text>
         </View>
         {/* 閉じるボタン（画面右上 absolute） */}
-        <Pressable onPress={onClose} hitSlop={8} style={{ position: 'absolute', top: 14, right: 16, padding: 4, zIndex: 1 }}>
-          <Ionicons name="close-outline" size={24} color={theme.colors.iconSubtle} />
-        </Pressable>
+        <View style={{ position: 'absolute', top: 14, right: 16, zIndex: 1 }}>
+          <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
+        </View>
         {/* どのカードの統計か（行がシートに隠れることがあり、検索・タグ・ランキングはデッキも混ざる）。記録の無いカードでも出す */}
         {card && (
           <View style={[styles.cardInfo, { maxWidth: sheetMaxWidth, borderBottomColor: theme.colors.border }]}>

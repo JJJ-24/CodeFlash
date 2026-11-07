@@ -5,6 +5,7 @@ import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput,
 import { constants as KeyCommand } from 'react-native-key-command';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { truncateTag } from '@/components/editor/TagSelector';
 import { isRemoteKeyboardEvent } from '@/lib/keyboardEvent';
 import { resolveTagColor, contrastText } from '@/lib/tagColors';
@@ -183,9 +184,9 @@ export function TagSheet({ visible, onClose, tags, selectedIds, onToggle: onTogg
           <Text style={[styles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
             {t('study.cardTags')}
           </Text>
-          <Pressable onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close-outline" size={24} color={theme.colors.iconSubtle} />
-          </Pressable>
+          <View>
+            <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
+          </View>
         </View>
         {creating && (
           <View style={styles.createArea}>
@@ -297,7 +298,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   title: { fontWeight: '700' },
-  closeBtn: { padding: 4 },
   createArea: {
     paddingHorizontal: 16,
     paddingBottom: 10,

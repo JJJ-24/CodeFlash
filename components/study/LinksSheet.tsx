@@ -5,6 +5,7 @@ import { FlatList, Linking, Platform, Pressable, StyleSheet, Text, View } from '
 import { constants as KeyCommand } from 'react-native-key-command';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { useKeyCommands } from '@/lib/useKeyCommands';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import type { LinkItem } from '@/lib/study/extractLinks';
@@ -88,9 +89,9 @@ export function LinksSheet({ visible, onClose, links }: Props) {
           <Text style={[styles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
             {t('study.linksTitle')}
           </Text>
-          <Pressable onPress={onClose} style={styles.closeBtn}>
-            <Ionicons name="close-outline" size={24} color={theme.colors.iconSubtle} />
-          </Pressable>
+          <View>
+            <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
+          </View>
         </View>
         <FlatList
           ref={listRef}
@@ -137,7 +138,6 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   title: { fontWeight: '700' },
-  closeBtn: { padding: 4 },
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',

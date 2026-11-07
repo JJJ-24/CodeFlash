@@ -12,6 +12,7 @@ import { constants as KeyCommand } from 'react-native-key-command';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { AppSwitch } from '@/components/AppSwitch';
 import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal';
 import { InfoModal } from '@/components/InfoModal';
@@ -314,9 +315,9 @@ function ScheduleModal({
           <Text style={[sheetStyles.sheetTitle, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
             {isNew ? t('notification.addSchedule') : t('notification.editSchedule')}
           </Text>
-          <Pressable onPress={onClose} style={{ padding: 4 }}>
-            <Ionicons name="close-outline" size={24} color={theme.colors.iconSubtle} />
-          </Pressable>
+          <View>
+            <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
+          </View>
         </View>
 
         {/* ⚠️ **キーボードでシートを動かさない**（`KeyboardAvoidingView` は使わない）。

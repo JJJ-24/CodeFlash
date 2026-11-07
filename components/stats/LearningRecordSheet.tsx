@@ -9,6 +9,7 @@ import { FontAwesome5, Ionicons, MaterialCommunityIcons, MaterialIcons } from '@
 import { useTranslation } from 'react-i18next';
 import * as KeyCommand from 'react-native-key-command';
 
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { computeGoalDayStats } from '@/lib/studyGoal';
 import { KEY_END, KEY_HOME, KEY_PAGE_DOWN, KEY_PAGE_UP, useKeyCommands } from '@/lib/useKeyCommands';
 import { useSettingsStore, type RecordSheetMode } from '@/store/settings';
@@ -371,9 +372,9 @@ export function LearningRecordSheet({ visible, onClose, stats, theme }: Props) {
             )}
           </Pressable>
         </View>
-        <Pressable onPress={onClose} style={styles.closeBtn} hitSlop={8}>
-          <Ionicons name="close-outline" size={24} color={theme.colors.iconSubtle} />
-        </Pressable>
+        <View style={styles.closeBtn}>
+          <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
+        </View>
 
         <ScrollView
           ref={scrollRef}
@@ -697,7 +698,7 @@ const styles = StyleSheet.create({
   sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingBottom: 24, maxHeight: '80%' },
   header: { alignItems: 'center', paddingHorizontal: 48, paddingVertical: 14 },
   title: { fontWeight: '700', textAlign: 'center' },
-  closeBtn: { position: 'absolute', top: 14, right: 16, zIndex: 1, padding: 4 },
+  closeBtn: { position: 'absolute', top: 14, right: 16, zIndex: 1 },
   body: { paddingHorizontal: 16, paddingBottom: 16 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, marginBottom: 4 },
   // 小見出し（モード名＋ⓘ）。**alignSelf: 'flex-start'** ＝行いっぱいに広げない（右のトグルの

@@ -183,6 +183,8 @@ export function preferenceToFilter(pref: InitialFilterPreference): DeckDetailFil
 /** 設定値（永続化対象）。setter は SettingsState 側で定義する。 */
 interface SettingsValues {
   keyboardShortcutsEnabled: boolean;
+  // ボタンを Liquid Glass にするか（iOS 26 以降だけ効く・OFF＝今までの塗りの見た目）
+  liquidGlassEnabled: boolean;
   initialFilterPreference: InitialFilterPreference;
   lastSelectedCodeLanguage: string;
   lastDeckDetailFilter: DeckDetailFilter;
@@ -314,6 +316,7 @@ const resetStudyTimerIfActive = (_v?: unknown, hydrating?: boolean) => {
 
 const DEFS: { [K in keyof SettingsValues]: SettingDef<SettingsValues[K]> } = {
   keyboardShortcutsEnabled: { key: '@codeflash_keyboard_shortcuts', default: true, parse: asBool },
+  liquidGlassEnabled: { key: '@codeflash_liquid_glass', default: true, parse: asBool },
   initialFilterPreference: { key: '@codeflash_initial_filter', default: 'review', parse: (r) => r as InitialFilterPreference },
   lastSelectedCodeLanguage: { key: '@codeflash_last_code_language', default: 'javascript', parse: asIs },
   lastDeckDetailFilter: { key: '@codeflash_last_deck_detail_filter', default: 'review', parse: (r) => r as DeckDetailFilter },
@@ -512,6 +515,7 @@ const DEFAULTS = Object.fromEntries(
 
 interface SettingsState extends SettingsValues {
   setKeyboardShortcutsEnabled: (v: boolean) => void;
+  setLiquidGlassEnabled: (v: boolean) => void;
   setInitialFilterPreference: (v: InitialFilterPreference) => void;
   setLastSelectedCodeLanguage: (v: string) => void;
   setLastDeckDetailFilter: (v: DeckDetailFilter) => void;
@@ -574,6 +578,7 @@ export const useSettingsStore = create<SettingsState>((set) => {
   return {
     ...DEFAULTS,
     setKeyboardShortcutsEnabled: makeSetter('keyboardShortcutsEnabled'),
+    setLiquidGlassEnabled: makeSetter('liquidGlassEnabled'),
     setInitialFilterPreference: makeSetter('initialFilterPreference'),
     setLastSelectedCodeLanguage: makeSetter('lastSelectedCodeLanguage'),
     setLastDeckDetailFilter: makeSetter('lastDeckDetailFilter'),

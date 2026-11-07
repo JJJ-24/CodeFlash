@@ -590,6 +590,8 @@
     },
     "keyboard": "鍵盤",
     "keyboardEnabled": "快速鍵",
+    "liquidGlass": "按鈕",
+    "liquidGlassEnabled": "液態玻璃",
     "keyboardShortcuts": "快速鍵列表",
     "initialFilter": "初始篩選",
     "initialFilterNone": "記住",

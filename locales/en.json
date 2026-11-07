@@ -617,6 +617,8 @@
     },
     "keyboard": "Keyboard",
     "keyboardEnabled": "Shortcuts",
+    "liquidGlass": "Buttons",
+    "liquidGlassEnabled": "Liquid Glass",
     "keyboardShortcuts": "Keyboard Shortcuts",
     "initialFilter": "Default Filter",
     "initialFilterNone": "Last",

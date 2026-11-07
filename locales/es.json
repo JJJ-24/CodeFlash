@@ -619,6 +619,8 @@
     },
     "keyboard": "Teclado",
     "keyboardEnabled": "Atajos",
+    "liquidGlass": "Botones",
+    "liquidGlassEnabled": "Liquid Glass",
     "keyboardShortcuts": "Lista de atajos",
     "initialFilter": "Filtro inicial",
     "initialFilterNone": "Última",

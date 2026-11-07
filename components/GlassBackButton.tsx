@@ -4,12 +4,22 @@ import type { ComponentProps, ReactNode } from 'react';
 import { Pressable, StyleSheet, type Insets, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/lib/theme';
+import { useSettingsStore } from '@/store/settings';
 import { useLockedHeaderHeights } from '@/lib/useLockedTopInset';
 
 /** 色つきのガラスの濃さ（16進の不透明度＝`72` で約45%。`66`＝40%・`80`＝50%）。上げるほど透けなくなる */
 export const FAB_TINT_ALPHA = '72';
 /** 色なしのガラスに重ねる面の色（ライト＝白・ダーク＝濃いグレー。`neutralColor` で変えられる）の濃さ（`72` で約45%＝色つきと同じ）。上げるほど曇り、下げるほど透ける */
 export const NEUTRAL_TINT_ALPHA = '72';
+
+/**
+ * ガラスにするか＝iOS 26 以降で、表示設定の「Liquid Glass」が ON のとき。OFF は iOS 26 より前と同じ今までの見た目。
+ * ⚠️ ガラスを描くところは必ずこれを通す（`isLiquidGlassAvailable()` を直接見ると設定が効かない）
+ */
+export function useGlassEnabled(): boolean {
+  const enabled = useSettingsStore((s) => s.liquidGlassEnabled);
+  return enabled && isLiquidGlassAvailable();
+}
 
 /** ヘッダーの丸枠と ＜ の大きさ。行に余裕がある iPad・Duo（行 50・64pt）／iPhone（行 38.67〜44pt） */
 const HEADER_BUTTON_WIDE = { size: 38, icon: 26 };
@@ -41,7 +51,7 @@ export function HeaderGlassButton({ icon, color, onPress, disabled }: {
   const { content } = useLockedHeaderHeights();
   const { size, icon: iconSize } = content > 44 ? HEADER_BUTTON_WIDE : HEADER_BUTTON_NARROW;
   const circle = { width: size, height: size, borderRadius: size / 2 };
-  const glass = isLiquidGlassAvailable();
+  const glass = useGlassEnabled();
   return (
     <Pressable onPress={onPress} disabled={disabled} style={[styles.header, circle]} hitSlop={6}>
       {glass && (
@@ -73,7 +83,7 @@ export function GlassFab({ style, fallbackStyle, fallbackPressedOpacity, size = 
   children: ReactNode;
 } & Omit<PressableProps, 'style' | 'children'>) {
   const theme = useTheme();
-  const glass = isLiquidGlassAvailable();
+  const glass = useGlassEnabled();
   // 色なしでも面の色を重ねる＝青いガラスと透け具合をそろえる（`tintAlpha` は色つきのときだけ使う）
   const tintColor = tint ? `${tint}${tintAlpha}` : `${neutralColor ?? theme.colors.surface}${NEUTRAL_TINT_ALPHA}`;
   return (

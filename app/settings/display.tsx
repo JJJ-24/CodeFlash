@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { AppSwitch } from '@/components/AppSwitch';
@@ -27,6 +28,7 @@ export default function DisplaySettingsScreen() {
   const {
     initialFilterPreference, setInitialFilterPreference,
     keyboardShortcutsEnabled, setKeyboardShortcutsEnabled,
+    liquidGlassEnabled, setLiquidGlassEnabled,
     cardThemePreference, setCardThemePreference,
     languagePreference, setLanguagePreference,
   } = useSettingsStore();
@@ -244,6 +246,21 @@ export default function DisplaySettingsScreen() {
           })}
         </ScrollView>
       </SettingsFocusCard>
+
+      {/* ボタンの Liquid Glass。効かない iOS 26 より前の端末では行ごと出さない */}
+      {isLiquidGlassAvailable() && (
+        <SettingsFocusCard onToggle={() => setLiquidGlassEnabled(!liquidGlassEnabled)}>
+          <Text style={[styles.sectionLabel, { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+            {t('settings.liquidGlass')}
+          </Text>
+          <View style={styles.notificationRow}>
+            <Text style={[styles.notificationLabel, { color: theme.colors.text, fontSize: theme.fontSize.md }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+              {t('settings.liquidGlassEnabled')}
+            </Text>
+            <AppSwitch value={liquidGlassEnabled} onValueChange={setLiquidGlassEnabled} />
+          </View>
+        </SettingsFocusCard>
+      )}
 
       {/* 053：Space で切替（トグルは Space だけ＝Return は「開く」側）。⚠️ OFF にするとキー操作が全部止まる（戻すのはタップ）が、
           フォーカスした行で明示的に押しているので確認は挟まない（docs/053 の案 a）。 */}

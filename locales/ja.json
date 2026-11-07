@@ -590,6 +590,8 @@
     },
     "keyboard": "キーボード",
     "keyboardEnabled": "ショートカット",
+    "liquidGlass": "ボタン",
+    "liquidGlassEnabled": "Liquid Glass",
     "keyboardShortcuts": "ショートカットキー一覧",
     "initialFilter": "初期表示フィルター",
     "initialFilterNone": "記憶",

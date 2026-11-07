@@ -590,6 +590,8 @@
     },
     "keyboard": "键盘",
     "keyboardEnabled": "快捷键",
+    "liquidGlass": "按钮",
+    "liquidGlassEnabled": "液态玻璃",
     "keyboardShortcuts": "快捷键列表",
     "initialFilter": "初始筛选",
     "initialFilterNone": "记住",

@@ -6,6 +6,7 @@ export const SETTINGS_ASYNC_STORAGE_KEYS = [
   '@codeflash_theme',
   '@codeflash_font_size',
   '@codeflash_keyboard_shortcuts',
+  '@codeflash_liquid_glass',
   '@codeflash_initial_filter',
   '@codeflash_last_code_language',
   '@codeflash_last_deck_detail_filter',

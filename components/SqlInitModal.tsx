@@ -14,6 +14,7 @@ import {
   type TextInputInstance,
 } from 'react-native';
 
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { SymbolPalette } from '@/components/code/SymbolPalette';
 import { useInsertPair } from '@/hooks/useInsertPair';
 import { normalizeCodeText } from '@/lib/editor/codeInput';
@@ -160,9 +161,9 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
             <View style={styles.header}>
               {/* 下書きの編集面は入力系モーダルのヘッダーと同じ並び（✕・中央のタイトル・✓） */}
               {onSave && (
-                <Pressable onPress={onClose} hitSlop={8} style={styles.draftSide}>
-                  <Ionicons name="close" size={26} color={theme.colors.textSecondary} />
-                </Pressable>
+                <View style={styles.draftSide}>
+                  <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
+                </View>
               )}
               {onTitleChange ? (
                 <TextInput

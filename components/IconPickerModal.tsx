@@ -8,6 +8,7 @@ import { DECK_ICON_CATEGORIES, type DeckIconName } from '@/lib/deckIcons';
 import { useKeyCommands } from '@/lib/useKeyCommands';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { forgetAfterAlert, restoreAfterAlert, useOverlayFocus } from '@/lib/alertFocus';
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 
 interface Props {
@@ -206,9 +207,7 @@ export function IconPickerModal({ visible, selected, highlightColor, onSelect: o
             >
               {t('deck.iconPickerTitle')}
             </Text>
-            <Pressable onPress={onClose} hitSlop={8}>
-              <Ionicons name="close" size={26} color={theme.colors.textSecondary} />
-            </Pressable>
+            <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
           </View>
           <ScrollView
             ref={scrollRef}

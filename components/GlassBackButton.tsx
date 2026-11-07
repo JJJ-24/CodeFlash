@@ -37,15 +37,18 @@ export function HeaderBackButton({ onPress }: { onPress: () => void }) {
 }
 
 /**
- * 自前ヘッダーの丸いボタン（左上の戻る・入力系の画面の ✕）。色なしのガラス。大きさは iPhone 32pt・iPad と Duo 38pt。
+ * 自前ヘッダーの丸いボタン（左上の戻る・入力系の画面とシートの ✕・全画面プレビューの ✕ ‹）。色なしのガラス。大きさは iPhone 32pt・iPad と Duo 38pt。
+ * 背景が暗いヘッダー（全画面プレビュー・ページを見る画面）は `scheme="dark"`。
  * iOS 26 より前はガラスなし（アイコンだけ＝今までの見た目）。
  * ⚠️ 入力系の画面の ✓ には使わない＝青いガラスは淡く見え、押せないボタンと間違えやすかった（2026-11-07）
  */
-export function HeaderGlassButton({ icon, color, onPress, disabled }: {
+export function HeaderGlassButton({ icon, color, onPress, disabled, scheme }: {
   icon: ComponentProps<typeof Ionicons>['name'];
   color: string;
   onPress: () => void;
   disabled?: boolean;
+  /** ガラスの明暗。既定はアプリのテーマに従う */
+  scheme?: 'light' | 'dark';
 }) {
   const theme = useTheme();
   const { content } = useLockedHeaderHeights();
@@ -55,7 +58,7 @@ export function HeaderGlassButton({ icon, color, onPress, disabled }: {
   return (
     <Pressable onPress={onPress} disabled={disabled} style={[styles.header, circle]} hitSlop={6}>
       {glass && (
-        <GlassView isInteractive colorScheme={theme.dark ? 'dark' : 'light'} style={[StyleSheet.absoluteFill, circle]} />
+        <GlassView isInteractive colorScheme={scheme ?? (theme.dark ? 'dark' : 'light')} style={[StyleSheet.absoluteFill, circle]} />
       )}
       <Ionicons name={icon} size={iconSize} color={color} />
     </Pressable>

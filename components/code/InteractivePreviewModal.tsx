@@ -8,6 +8,7 @@ import { transform } from 'sucrase';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { LANG_LABELS } from '@/lib/code-execution/constants';
 import { buildInteractiveWebSandboxHtml } from '@/lib/code-execution/sandbox';
@@ -259,9 +260,9 @@ export function InteractivePreviewModal({ visible, onClose, language, body, prev
         {/* ヘッダー（左右のグループを同じ最小幅にしてタイトルを中央に保つ） */}
         <View style={[styles.header, { paddingLeft: headerSides.left, paddingRight: headerSides.right, height: headerRowHeight }]}>
           <View style={styles.headerSide}>
-            <Pressable onPress={onClose} hitSlop={10} style={styles.headerBtn}>
-              <Ionicons name="close" size={Math.round(theme.fontSize.xxl)} color="#E5E7EB" />
-            </Pressable>
+            <View style={styles.headerGlassBtn}>
+              <HeaderGlassButton icon="close" color="#E5E7EB" scheme="dark" onPress={onClose} />
+            </View>
           </View>
           <Text style={[styles.headerTitle, { fontSize: theme.fontSize.md }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
             {pageTitle || LANG_LABELS[language] || language}
@@ -370,6 +371,8 @@ const styles = StyleSheet.create({
     minWidth: 40,
     alignItems: 'center',
   },
+  // ガラスの丸（iPhone 32pt・iPad 38pt）は余白なしで置く＝ヘッダーの行を高くしない
+  headerGlassBtn: { minWidth: 40, alignItems: 'center' },
   headerSide: {
     // ✕ 側と ⟲/▶ 側を同じ最小幅にすることで、ボタン数が変わってもタイトルが中央に留まる
     flexDirection: 'row',

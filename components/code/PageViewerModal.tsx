@@ -8,6 +8,7 @@ import * as KeyCommand from 'react-native-key-command';
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
 
 import { SqlDatabaseView } from '@/components/code/SqlDatabaseView';
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { DiscardConfirmModal } from '@/components/DiscardConfirmModal';
 import { SqlInitModal } from '@/components/SqlInitModal';
 import { SyntaxHighlightedCode } from '@/components/study/SyntaxHighlightedCode';
@@ -245,18 +246,20 @@ export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, onCl
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <View style={[styles.root, { paddingTop: topInset, paddingLeft: horizontalInsets.left, paddingRight: horizontalInsets.right }]}>
         <View style={[styles.header, { paddingLeft: headerSides.left, paddingRight: headerSides.right, height: headerRowHeight }]}>
-          <Pressable onPress={onClose} hitSlop={10} style={styles.headerBtn}>
-            <Ionicons name="close" size={Math.round(theme.fontSize.xxl)} color="#E5E7EB" />
-          </Pressable>
-          {/* 戻れないときも幅を残す＝リンクをたどってもアドレスバーの位置が動かない */}
-          <Pressable
-            onPress={goBack}
-            disabled={history.length === 0}
-            hitSlop={10}
-            style={[styles.headerBtn, { opacity: history.length > 0 ? 1 : 0 }]}
-          >
-            <Ionicons name="chevron-back" size={Math.round(theme.fontSize.xxl)} color="#E5E7EB" />
-          </Pressable>
+          <View style={styles.headerGlassBtn}>
+            <HeaderGlassButton icon="close" color="#E5E7EB" scheme="dark" onPress={onClose} />
+          </View>
+          {/* 戻れないときも出しておき、‹ をグレーにして押せなくする（ブラウザと同じ）＝リンクをたどってもアドレスバーの位置が動かない。
+              隠すと ✕ とアドレスバーの間が理由の分からない空きに見えた（2026-11-07）。ガラスには不透明度をかけない */}
+          <View style={styles.headerGlassBtn}>
+            <HeaderGlassButton
+              icon="chevron-back"
+              color={history.length > 0 ? '#E5E7EB' : '#6E7681'}
+              scheme="dark"
+              onPress={goBack}
+              disabled={history.length === 0}
+            />
+          </View>
           {/* アドレスバーの役。長い URL は中ほどを省略（ホストとパスの末尾が残る） */}
           <View style={styles.addressBar}>
             <Ionicons
@@ -388,6 +391,8 @@ const styles = StyleSheet.create({
     borderBottomColor: '#30363D',
   },
   headerBtn: { padding: 4, minWidth: 40, alignItems: 'center' },
+  // ガラスの丸（iPhone 32pt・iPad 38pt）は余白なしで置く＝ヘッダーの行を高くしない
+  headerGlassBtn: { minWidth: 40, alignItems: 'center' },
   addressBar: {
     flex: 1,
     flexDirection: 'row',

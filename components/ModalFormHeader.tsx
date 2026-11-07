@@ -1,6 +1,7 @@
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { HEADER_BUTTON_HIT_SLOP, HeaderTapToTop } from '@/components/HeaderTapToTop';
 import { HeaderBottomLine } from '@/components/HeaderBottomLine';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
@@ -79,9 +80,9 @@ export function ModalFormHeader({ title, onClose, onSave, canSave, onTitlePress,
     <HeaderTapToTop onPress={handleHeaderPress} style={{ height: headerHeights.total, backgroundColor: theme.colors.chrome, ...headerHorizontal.bleed }}>
       <HeaderBottomLine />
       <View style={{ position: 'absolute', ...headerHorizontal.row, bottom: 0, height: headerHeights.content, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
-        <Pressable onPress={onClose} style={{ paddingHorizontal: 4, zIndex: 1 }} hitSlop={8}>
-          <Ionicons name="close" size={26} color={theme.colors.textSecondary} />
-        </Pressable>
+        <View style={{ zIndex: 1 }}>
+          <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
+        </View>
         <View style={{ position: 'absolute', left: 0, right: 0, alignItems: 'center' }} pointerEvents="box-none">
           <Pressable
             onPress={onTitlePress ?? handleHeaderPress}
@@ -104,9 +105,16 @@ export function ModalFormHeader({ title, onClose, onSave, canSave, onTitlePress,
           </Pressable>
         </View>
         <View style={{ flex: 1 }} />
-        <Pressable onPress={onSave} disabled={!canSave} style={{ paddingHorizontal: 4, zIndex: 1 }} hitSlop={8}>
-          <Ionicons name="checkmark-sharp" size={26} color={canSave ? theme.colors.primary : theme.colors.textTertiary} />
-        </Pressable>
+        {/* 保存できるときは青いガラス（iOS 26 の標準の確定ボタンと同じ）・できないときは色なしのガラスにグレーの ✓ */}
+        <View style={{ zIndex: 1 }}>
+          <HeaderGlassButton
+            icon="checkmark-sharp"
+            color={canSave ? theme.colors.primary : theme.colors.textTertiary}
+            tint={canSave ? theme.colors.primary : null}
+            onPress={onSave}
+            disabled={!canSave}
+          />
+        </View>
       </View>
     </HeaderTapToTop>
   );

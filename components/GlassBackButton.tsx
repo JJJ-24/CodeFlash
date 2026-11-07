@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Pressable, StyleSheet, type Insets, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/lib/theme';
@@ -23,15 +23,39 @@ const HEADER_BUTTON_NARROW = { size: 32, icon: 22 };
  */
 export function HeaderBackButton({ onPress }: { onPress: () => void }) {
   const theme = useTheme();
+  return <HeaderGlassButton icon="chevron-back" color={theme.colors.text} onPress={onPress} />;
+}
+
+/**
+ * 自前ヘッダーの丸いボタン（左上の戻る・入力系の画面の ✕ ✓）。大きさは `HeaderBackButton` と同じ（iPhone 32pt・iPad と Duo 38pt）。
+ * - `tint` あり＝その色のガラス（✓ の保存できるとき＝青いガラス・白いアイコン）／なし＝色なしのガラス
+ * - iOS 26 より前はガラスなし（アイコンだけ＝今までの見た目）
+ */
+export function HeaderGlassButton({ icon, color, tint, onPress, disabled }: {
+  icon: ComponentProps<typeof Ionicons>['name'];
+  color: string;
+  tint?: string | null;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  const theme = useTheme();
   const { content } = useLockedHeaderHeights();
-  const { size, icon } = content > 44 ? HEADER_BUTTON_WIDE : HEADER_BUTTON_NARROW;
+  const { size, icon: iconSize } = content > 44 ? HEADER_BUTTON_WIDE : HEADER_BUTTON_NARROW;
   const circle = { width: size, height: size, borderRadius: size / 2 };
+  const glass = isLiquidGlassAvailable();
   return (
-    <Pressable onPress={onPress} style={[styles.header, circle]} hitSlop={6}>
-      {isLiquidGlassAvailable() && (
-        <GlassView isInteractive colorScheme={theme.dark ? 'dark' : 'light'} style={[StyleSheet.absoluteFill, circle]} />
+    <Pressable onPress={onPress} disabled={disabled} style={[styles.header, circle]} hitSlop={6}>
+      {glass && (
+        <GlassView
+          glassEffectStyle={tint ? 'clear' : 'regular'}
+          isInteractive
+          tintColor={tint ? `${tint}${FAB_TINT_ALPHA}` : undefined}
+          colorScheme={theme.dark ? 'dark' : 'light'}
+          style={[StyleSheet.absoluteFill, circle]}
+        />
       )}
-      <Ionicons name="chevron-back" size={icon} color={theme.colors.text} />
+      {/* 色つきのガラスの上は白（ガラスが無い端末は渡された色のまま＝今までの見た目） */}
+      <Ionicons name={icon} size={iconSize} color={glass && tint ? '#FFF' : color} />
     </Pressable>
   );
 }

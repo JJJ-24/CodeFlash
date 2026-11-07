@@ -45,8 +45,11 @@ interface Props {
   kind?: 'page' | 'html' | 'sql';
   /** リンクで移れるページ（`pagesFromDeckStages()` の結果＝`requests.get()` で取得できるものと同じ）。`page` のときだけ */
   pages?: PyPage[];
-  /** `sql`：データベースタブで、土台の後に流すブロックの初期化SQL（実行時と同じ状態を見せるため） */
+  /** `sql`：データベースタブで、土台の後に流すブロックの初期化SQL（実行時と同じ状態を見せるため）。デッキ初期化を見ているとき */
   sqlBlockInit?: string;
+  /** `sql`：ブロック初期化を見ているとき（`page.content`＝ブロック初期化）、その前に流すデッキ初期化（無ければ空文字）。
+   *  データベースはどちらの目のボタンから開いても「デッキ → ブロック」を流した結果＝本文が実行されるときの状態。違うのはソース（と鉛筆）の対象だけ */
+  sqlDeckInit?: string;
   onClose: () => void;
   /** デッキの HTML 画像ライブラリ（043）。ページの `img://name` を data URI へ解決するのに使う */
   deckImages?: DeckImage[];
@@ -72,7 +75,7 @@ interface Props {
  * （041 の `InteractivePreviewModal` と同じ）。⚠️ 別の RN `Modal` の上から開くときは、その Modal の children の中に置く
  * （兄弟にすると2枚目の提示が黙って失敗する＝CLAUDE.md「RN Modal を2枚重ねるときは入れ子」）。
  */
-export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, onClose, deckImages, editDeckId }: Props) {
+export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, sqlDeckInit, onClose, deckImages, editDeckId }: Props) {
   const { t } = useTranslation();
   const db = useSQLiteContext();
   const theme = useTheme();
@@ -191,7 +194,18 @@ export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, onCl
     noticeTimerRef.current = setTimeout(() => setLinkNotice(null), LINK_NOTICE_MS);
   }
 
-  const sqlInits = useMemo(() => [content, sqlBlockInit ?? ''], [content, sqlBlockInit]);
+  const sqlInits = useMemo(
+    () => (sqlDeckInit !== undefined ? [sqlDeckInit, content] : [content, sqlBlockInit ?? '']),
+    [content, sqlBlockInit, sqlDeckInit],
+  );
+  // データベースタブの上の一行：何を流した結果か。デッキ初期化の目から開いてもブロック初期化の分まで出る理由を画面で示す。
+  // 学習画面・プレビューの「データベース」の行（流れる初期化全部を1つで渡す＝どちらも undefined）は内訳が分からないので出さない
+  const sqlSourceNote = (() => {
+    if (!isSql) return null;
+    if (sqlDeckInit !== undefined) return t(sqlDeckInit.trim() ? 'editor.sqlDbFromDeckAndBlock' : 'editor.sqlDbFromBlock');
+    if (sqlBlockInit !== undefined) return t(sqlBlockInit.trim() ? 'editor.sqlDbFromDeckAndBlock' : 'editor.sqlDbFromDeck');
+    return null;
+  })();
   const stageId = shown?.id;
   const canEdit = !!editDeckId && !!stageId;
 
@@ -303,6 +317,11 @@ export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, onCl
         {/* データベースも切り替えるたびに流し直さない。中身を保存したら key で作り直す */}
         {isSql && visible && (
           <View style={[styles.source, activeTab !== 'preview' && styles.hidden]}>
+            {sqlSourceNote && (
+              <Text style={[styles.sqlSourceNote, { fontSize: theme.fontSize.xs }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
+                {sqlSourceNote}
+              </Text>
+            )}
             <SqlDatabaseView key={sqlInits.join('\u0000')} sqlInits={sqlInits} />
           </View>
         )}
@@ -419,5 +438,6 @@ const styles = StyleSheet.create({
   linkNotice: { position: 'absolute', left: 16, right: 16, bottom: 24, backgroundColor: 'rgba(22,27,34,0.94)', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
   linkNoticeText: { color: '#E5E7EB', textAlign: 'center' },
   source: { flex: 1 },
+  sqlSourceNote: { color: '#8B949E', paddingHorizontal: 12, paddingTop: 10 },
   sourceContent: { padding: 12, paddingBottom: 48 },
 });

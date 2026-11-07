@@ -97,6 +97,8 @@ interface Props {
   deckId?: string;
   /** Return／V で土台の確認画面を開く（`n` が変わるたびに1回） */
   stageViewTrigger?: number;
+  /** V でブロック初期化SQLの確認画面を開く（`n` が変わるたびに1回） */
+  initViewTrigger?: number;
   onPyPagesExpandedChange?: (expanded: boolean) => void;
   /** 059：Return／V で、止まっている URL のページを見る画面を開く */
   pyPageOpenTrigger?: { index: number; n: number };
@@ -118,7 +120,7 @@ interface Props {
   onCaretMove?: (top: number, bottom: number) => void;
 }
 
-export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart, onMoveUp, onMoveDown, collapsed, flashTrigger = 0, onFocusInput, autoFocus, isFocused, editTrigger, restoreTrigger, blurTrigger, onEditBlur, onRunButtonPress, runTrigger, onAutoFocused, deckSqlStages, deckHtmlStages, deckHtmlImages, focusedSub, onSubLayout, initEditTrigger, pyPagesExpanded = false, onPreviewFrameChange, onInitCollapse, deckId, stageViewTrigger = 0, onPyPagesExpandedChange, pyPageOpenTrigger, langPickerTrigger, onOverlayChange, outputKeyTrigger, onCodeAreaLayout, onOutputLayout, onCaretMove }: Props) {
+export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart, onMoveUp, onMoveDown, collapsed, flashTrigger = 0, onFocusInput, autoFocus, isFocused, editTrigger, restoreTrigger, blurTrigger, onEditBlur, onRunButtonPress, runTrigger, onAutoFocused, deckSqlStages, deckHtmlStages, deckHtmlImages, focusedSub, onSubLayout, initEditTrigger, pyPagesExpanded = false, onPreviewFrameChange, onInitCollapse, deckId, stageViewTrigger = 0, initViewTrigger = 0, onPyPagesExpandedChange, pyPageOpenTrigger, langPickerTrigger, onOverlayChange, outputKeyTrigger, onCodeAreaLayout, onOutputLayout, onCaretMove }: Props) {
   const { t } = useTranslation();
   const [langModalVisible, setLangModalVisible] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -426,18 +428,21 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
     return () => notifyOverlay(false);
   }, [langModalVisible]);
 
-  // 土台の確認画面（デッキ土台の行の目のボタン・プレビューの「データベース」の行）
-  const [stageViewOpen, setStageViewOpen] = useState(false);
+  // 土台の確認画面（デッキ土台の行の目のボタン・ブロック初期化の行の目のボタン・プレビューの「データベース」の行）
+  // 'deck'＝デッキ土台／デッキ初期化（プレビューでは流れる初期化SQL全部）・'block'＝ブロック初期化SQL
+  const [stageViewOpen, setStageViewOpen] = useState<'deck' | 'block' | null>(null);
   const stageViewable = !isPro ? false : block.language === 'sql'
     ? (isPreview ? sqlViewInits(block, deckSqlStages).length > 0 : activeSqlStageId !== null)
     : isWebLang && !isPreview && activeStageId !== null;
-  function openStageView() {
-    if (!stageViewable) return;
-    setStageViewOpen(true);
+  // ブロック初期化は中身があるときだけ（データベースはデッキ初期化 → ブロック初期化を流した結果＝本文の実行と同じ状態）
+  const blockInitViewable = isPro && block.language === 'sql' && !isPreview && !!block.sqlInit?.trim();
+  function openStageView(target: 'deck' | 'block' = 'deck') {
+    if (!(target === 'block' ? blockInitViewable : stageViewable)) return;
+    setStageViewOpen(target);
     setPreviewOpen(true);
   }
   function closeStageView() {
-    setStageViewOpen(false);
+    setStageViewOpen(null);
     setPreviewOpen(false);
   }
   const openStageViewFromKey = useEffectEvent(() => {
@@ -447,9 +452,18 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
     // eslint-disable-next-line react-hooks/set-state-in-effect -- キー（トリガー）を受けて開く
     openStageViewFromKey();
   }, [stageViewTrigger]);
+  const openInitViewFromKey = useEffectEvent(() => {
+    if (initViewTrigger > 0) openStageView('block');
+  });
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- キー（トリガー）を受けて開く
+    openInitViewFromKey();
+  }, [initViewTrigger]);
   // 編集モードは選んでいるデッキ土台（鉛筆で直す対象）。プレビューは学習画面と同じ＝流れる初期化SQL全部を読むだけ
   const stageViewPage = (() => {
     if (!stageViewOpen) return null;
+    // ブロック初期化はその場の欄で直せるので鉛筆は出さない（id を渡さない）
+    if (stageViewOpen === 'block') return { url: t('editor.sqlInitLabel'), content: block.sqlInit ?? '' };
     if (block.language === 'sql' && isPreview) {
       return { url: t('editor.sqlDbLabel'), content: sqlViewInits(block, deckSqlStages).join('\n\n') };
     }
@@ -706,6 +720,15 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                   />
                 </Pressable>
                 {!!block.sqlInit?.trim() && <View style={[styles.initSqlDot, { backgroundColor: theme.colors.primary }]} />}
+                {/* デッキ初期化の行の目のボタンと同じ位置（右端）・同じ画面。データベースはデッキ初期化 → ブロック初期化を流した結果 */}
+                {blockInitViewable && (
+                  <>
+                    <View style={{ flex: 1 }} />
+                    <Pressable onPress={() => openStageView('block')} hitSlop={8}>
+                      <Ionicons name="eye-outline" size={Math.round(theme.fontSize.md)} color="#C9C9C9" />
+                    </Pressable>
+                  </>
+                )}
               </Pressable>
               {showSqlInitInfo && (
                 <View style={styles.blockInfoBox}>
@@ -779,7 +802,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
             <View onLayout={(e) => onSubLayoutEvent('sqlStage', e)}>
               <DeckStagePicker
                 kind="sql"
-                onView={activeSqlStageId !== null ? openStageView : undefined}
+                onView={activeSqlStageId !== null ? () => openStageView() : undefined}
                 stages={sqlStages}
                 activeStageId={activeSqlStageId}
                 onPickNone={() => onChange({ noDeckSqlInit: true })}
@@ -881,7 +904,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
             <View onLayout={(e) => onSubLayoutEvent('htmlStage', e)}>
               <DeckStagePicker
                 kind="html"
-                onView={activeStageId !== null ? openStageView : undefined}
+                onView={activeStageId !== null ? () => openStageView() : undefined}
                 stages={deckStages}
                 activeStageId={activeStageId}
                 onPickNone={() => onChange({ noDeckHtmlInit: true })}
@@ -925,7 +948,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
           {/* 学習画面と同じ「データベース」の行（プレビュー＝学習画面と同じ表示） */}
           {block.language === 'sql' && isPreview && stageViewable && (
             <View onLayout={(e) => onSubLayoutEvent('sqlView', e)}>
-              <SqlDatabaseRow onPress={openStageView} />
+              <SqlDatabaseRow onPress={() => openStageView()} />
               {subRing('sqlView')}
             </View>
           )}
@@ -1031,7 +1054,8 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
         <PageViewerModal
           page={stageViewPage}
           kind={block.language === 'sql' ? 'sql' : 'html'}
-          sqlBlockInit={isPreview ? undefined : block.sqlInit}
+          sqlBlockInit={isPreview || stageViewOpen === 'block' ? undefined : block.sqlInit}
+          sqlDeckInit={stageViewOpen === 'block' ? resolveDeckStageSql(deckSqlStages, block) : undefined}
           onClose={closeStageView}
           deckImages={deckHtmlImages}
           editDeckId={isPreview ? undefined : deckId}

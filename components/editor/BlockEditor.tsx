@@ -360,6 +360,8 @@ export function BlockEditor({
   const [pyPageOpenTriggerMap, setPyPageOpenTriggerMap] = useState<Record<string, { index: number; n: number }>>({});
   // 土台の確認画面を開く（デッキ土台の行で V／プレビューの「データベース」の行で Return・V）
   const [stageViewTriggerMap, setStageViewTriggerMap] = useState<Record<string, number>>({});
+  // ブロック初期化SQLの行で V＝確認画面（データベース／ソース）を開く
+  const [initViewTriggerMap, setInitViewTriggerMap] = useState<Record<string, number>>({});
   // プレビューの枠が出ているブロック（J/K の止まり先に足す）
   const previewFramesRef = useRef<Record<string, boolean>>({});
   // 058：止まり先の位置（ブロックの上端から見た y・高さ）。キーは `${ブロック}:${止まり先}`
@@ -957,6 +959,10 @@ export function BlockEditor({
     } else if (key === "v" && idx !== null && (sub === "htmlStage" || sub === "sqlStage" || sub === "sqlView")) {
       const blockKey = blocks[idx]._key;
       setStageViewTriggerMap((prev) => ({ ...prev, [blockKey]: (prev[blockKey] ?? 0) + 1 }));
+    } else if (key === "v" && idx !== null && sub === "sqlInit") {
+      // 中身が無ければ CodeBlockItem 側で何もしない（目のボタンも出ていない）
+      const blockKey = blocks[idx]._key;
+      setInitViewTriggerMap((prev) => ({ ...prev, [blockKey]: (prev[blockKey] ?? 0) + 1 }));
     } else if (key === "v" && idx !== null && pyPageIndexOf(sub) !== null) {
       // 059：「デッキのページ」の URL に止まっているときの V＝ページを見る（ブロック本体の V＝[プレビュー｜ソース] とは対象が違う）
       openPyPage(blocks[idx]._key, pyPageIndexOf(sub) as number);
@@ -1818,6 +1824,7 @@ export function BlockEditor({
                   deckSqlStages={deckSqlStages}
                   deckId={deckId}
                   stageViewTrigger={stageViewTriggerMap[block._key] ?? 0}
+                  initViewTrigger={initViewTriggerMap[block._key] ?? 0}
                   deckHtmlStages={deckHtmlStages}
                   deckHtmlImages={deckHtmlImages}
                   onChange={(patch) =>

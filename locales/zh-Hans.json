@@ -1050,7 +1050,7 @@
     "settingActivateNotif": "展开",
     "addSchedule": "添加计划\n也可用 [⌘N]",
     "catScheduleSheet": "编辑计划",
-    "scheduleTimeDigits": "更改时间\n[H/L] 时＝1 小时・分＝1 分钟\n[⇧H/⇧L] 时＝3 小时・分＝10 分钟\n也可用 [,/.][⇧,/⇧.]",
+    "scheduleTimeDigits": "更改时间（0730 = 07:30）\n[H/L] 时＝1 小时・分＝1 分钟\n[⇧H/⇧L] 时＝3 小时・分＝10 分钟\n也可用 [,/.][⇧,/⇧.]",
     "settingActivateSync": "执行 / 展开",
     "settingActivateData": "执行",
     "settingActivateMerge": "追加・覆盖\n打开确认对话框",

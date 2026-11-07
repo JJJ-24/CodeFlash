@@ -85,6 +85,13 @@ interface ScheduleModalProps {
 /** 053：シートの中でフォーカスできる項目（上から順）。目標 OFF のときは「目標未達成」を外す（押しても効かないため）。 */
 type SheetFocus = 'hour' | 'minute' | 'weekdays' | 'label' | 'goal';
 
+/** 打った数字（1〜4桁）を時刻にする。2桁までは分だけ＝時は `hour` のまま。時刻にならなければ null */
+function parseTimeDigits(text: string, hour: number) {
+  const h = text.length > 2 ? Number(text.slice(0, -2)) : hour;
+  const m = Number(text.slice(-2));
+  return h <= 23 && m <= 59 ? { hour: h, minute: m } : null;
+}
+
 /** 中の部品も含めて、タップされたら `onTap` を呼ぶ View（デッキ編集の `tapToClaim` と同じ判定＝スクロールでは呼ばない） */
 function TapView({ onTap, ...rest }: ViewProps & { onTap: () => void }) {
   const startRef = useRef<{ x: number; y: number } | null>(null);
@@ -160,6 +167,7 @@ function ScheduleModal({
     let next: SheetFocus | null;
     if (dir > 0) next = i === -1 ? focusOrder[0] : i === focusOrder.length - 1 ? null : focusOrder[i + 1];
     else next = i === -1 ? focusOrder[focusOrder.length - 1] : i === 0 ? null : focusOrder[i - 1];
+    finishDigits();
     setFocus(next);
     setFocusByKey(true);
     if (next) scrollIntoView(next);
@@ -167,43 +175,57 @@ function ScheduleModal({
   // 項目をタップしたら、カーソルを外して枠をその項目へ移す（デッキ編集と同じ＝OFF では枠を出さない）。
   // 同じ項目の中のタップならキー操作中の表示はそのまま。
   const claimByTap = (f: SheetFocus) => {
+    finishDigits();
     labelRef.current?.blur();
     if (!keyboardShortcutsEnabled) return;
     if (focus === null || sectionOf(focus) !== sectionOf(f)) setFocusByKey(false);
     setFocus(f);
   };
-  // 時と分は独立して回り込む（回転式ピッカーの列と同じ＝分を回しても時は変わらない）
-  const stepTime = (dir: 1 | -1, big: boolean) => {
-    if (focus === 'hour' || focus === 'minute') setFocusByKey(true);
-    if (focus === 'hour') onChangeTime((hour + dir * (big ? 3 : 1) + 24) % 24, minute);
-    else if (focus === 'minute') onChangeTime(hour, (minute + dir * (big ? 10 : 1) + 60) % 60);
+  // 時刻の数字入力（時/分どちらのフォーカスでも）。iOS のピッカーの数字が青いときの入力と同じ、
+  // 右から押し出す4桁＝`0730` で 07:30・`730` で 7:30・2桁までは分だけが変わる。
+  // ⚠️ 青いときの入力は iOS が受け取ってアプリからは変えられない＝こちらを合わせて、どちらでも同じ動きにする。
+  // 途中で時刻にならない形（`073` の `0:73`）はピッカーを動かさず下の「07 : 30」の欄にだけ出す。
+  // 時刻にならないまま終わったら入力を始める前の時刻へ戻す。
+  const digitsRef = useRef<{ text: string; hour: number; minute: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const [digitsText, setDigitsText] = useState<string | null>(null);
+  const DIGIT_RESET_MS = 2000;
+  const finishDigits = () => {
+    const p = digitsRef.current;
+    if (!p) return { hour, minute };
+    clearTimeout(p.timer);
+    digitsRef.current = null;
+    setDigitsText(null);
+    if (parseTimeDigits(p.text, p.hour)) return { hour, minute };
+    onChangeTime(p.hour, p.minute);
+    return { hour: p.hour, minute: p.minute };
   };
-  // 時刻の数字入力（時/分にフォーカス中）。入力は常に24時間表記（下の「07 : 30」と一致させる）。
-  // 1桁目で即その値になり、1.5秒以内の2桁目で2桁の値にする（2桁にすると範囲を超えるなら新しい1桁目）。
-  // 時は2桁打ち終えたら（または2桁にできない 3〜9 を打ったら）分へ移る＝時にフォーカスして 0730 で 07:30。
-  const digitRef = useRef<{ part: 'hour' | 'minute'; d: number; at: number } | null>(null);
-  const DIGIT_JOIN_MS = 1500;
   const typeTimeDigit = (d: number) => {
     if (focus !== 'hour' && focus !== 'minute') return;
     setFocusByKey(true);
-    const now = Date.now();
-    const p = digitRef.current;
-    const max = focus === 'hour' ? 23 : 59;
-    if (p && p.part === focus && now - p.at < DIGIT_JOIN_MS && p.d * 10 + d <= max) {
-      const v = p.d * 10 + d;
-      digitRef.current = null;
-      if (focus === 'hour') { onChangeTime(v, minute); setFocus('minute'); }
-      else onChangeTime(hour, v);
-      return;
-    }
-    if (focus === 'hour') onChangeTime(d, minute); else onChangeTime(hour, d);
-    // 1桁目のままで確定する数字（時は 3〜9・分は 6〜9）は2桁目を待たない
-    if (d * 10 > max) {
-      digitRef.current = null;
-      if (focus === 'hour') setFocus('minute');
-    } else {
-      digitRef.current = { part: focus, d, at: now };
-    }
+    const p = digitsRef.current;
+    // 4桁を打ち終えたら次の数字は最初から
+    const base = p && p.text.length < 4 ? p : finishDigits();
+    if (p) clearTimeout(p.timer);
+    const text = (p && p.text.length < 4 ? p.text : '') + d;
+    digitsRef.current = { text, hour: base.hour, minute: base.minute, timer: setTimeout(finishDigits, DIGIT_RESET_MS) };
+    setDigitsText(text);
+    const time = parseTimeDigits(text, base.hour);
+    if (time) onChangeTime(time.hour, time.minute);
+  };
+  // 時と分は独立して回り込む（回転式ピッカーの列と同じ＝分を回しても時は変わらない）
+  const stepTime = (dir: 1 | -1, big: boolean) => {
+    if (focus !== 'hour' && focus !== 'minute') return;
+    setFocusByKey(true);
+    const now = finishDigits();
+    if (focus === 'hour') onChangeTime((now.hour + dir * (big ? 3 : 1) + 24) % 24, now.minute);
+    else onChangeTime(now.hour, (now.minute + dir * (big ? 10 : 1) + 60) % 60);
+  };
+  // 時刻になっていない数字が残っている間は保存しない（表示と保存する値が食い違う・戻るまでの2秒だけ）
+  const saveByKey = () => {
+    const p = digitsRef.current;
+    if (p && !parseTimeDigits(p.text, p.hour)) return;
+    finishDigits();
+    onSave();
   };
 
   const shift = KeyCommand.keyModifierShift;
@@ -236,8 +258,8 @@ function ScheduleModal({
     } },
     { input: KeyCommand.keyInputEnter, handler: () => { if (focus === 'label') labelRef.current?.focus(); } },
     { input: ' ', handler: () => { if (focus === 'goal' && goalEnabled) onChangeOnlyIfGoalUnmet(!onlyIfGoalUnmet); } },
-    { input: 's', handler: onSave },
-    { input: 's', modifierFlags: KeyCommand.keyModifierCommand, handler: onSave },
+    { input: 's', handler: saveByKey },
+    { input: 's', modifierFlags: KeyCommand.keyModifierCommand, handler: saveByKey },
     ...(isNew ? [] : [{ input: KEY_DELETE_ANY, handler: onDelete }]),
   ], visible);
   // Esc は入力中も発火する（修飾なしでも入力欄が消費しない）＝入力中ならまずカーソルを外す。
@@ -342,7 +364,10 @@ function ScheduleModal({
                 アプリからは分からない。自前で描く数字なら必ず正しい位置に付く。 */}
             {(focus === 'hour' || focus === 'minute') && focusByKey && (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
-                {([['hour', hour], ['minute', minute]] as const).map(([part, v], i) => (
+                {([
+                  ['hour', digitsText !== null && digitsText.length > 2 ? digitsText.slice(0, -2) : hour],
+                  ['minute', digitsText !== null ? digitsText.slice(-2) : minute],
+                ] as const).map(([part, v], i) => (
                   <View key={part} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     {i === 1 && (
                       <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.lg, fontWeight: '600' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>:</Text>
@@ -351,11 +376,11 @@ function ScheduleModal({
                       accessibilityLabel={t(part === 'hour' ? 'notification.timeFocusHour' : 'notification.timeFocusMinute')}
                       style={{
                         paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 2,
-                        borderColor: focus === part ? theme.colors.primary : 'transparent',
+                        borderColor: focus === part || digitsText !== null ? theme.colors.primary : 'transparent',
                       }}
                     >
                       <Text
-                        style={{ color: focus === part ? theme.colors.primary : theme.colors.textSecondary, fontSize: theme.fontSize.lg, fontWeight: '700', fontVariant: ['tabular-nums'] }}
+                        style={{ color: focus === part || digitsText !== null ? theme.colors.primary : theme.colors.textSecondary, fontSize: theme.fontSize.lg, fontWeight: '700', fontVariant: ['tabular-nums'] }}
                         maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
                       >
                         {String(v).padStart(2, '0')}

@@ -1093,7 +1093,7 @@
     "settingActivateNotif": "Expand",
     "addSchedule": "Add schedule\n[⌘N] also works",
     "catScheduleSheet": "Edit schedule",
-    "scheduleTimeDigits": "Change time\n[H/L] hour: 1 h · minute: 1 min\n[⇧H/⇧L] hour: 3 h · minute: 10 min\n[,/.][⇧,/⇧.] also work",
+    "scheduleTimeDigits": "Change time (0730 = 07:30)\n[H/L] hour: 1 h · minute: 1 min\n[⇧H/⇧L] hour: 3 h · minute: 10 min\n[,/.][⇧,/⇧.] also work",
     "settingActivateSync": "Run / expand",
     "settingActivateData": "Run",
     "settingActivateMerge": "Merge this deck\nOpens the confirmation",

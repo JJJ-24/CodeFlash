@@ -1095,7 +1095,7 @@
     "settingActivateNotif": "Desplegar",
     "addSchedule": "Agregar horario\n[⌘N] también",
     "catScheduleSheet": "Editar horario",
-    "scheduleTimeDigits": "Cambiar la hora\n[H/L] hora: 1 h · minuto: 1 min\n[⇧H/⇧L] hora: 3 h · minuto: 10 min\n[,/.][⇧,/⇧.] también",
+    "scheduleTimeDigits": "Cambiar la hora (0730 = 07:30)\n[H/L] hora: 1 h · minuto: 1 min\n[⇧H/⇧L] hora: 3 h · minuto: 10 min\n[,/.][⇧,/⇧.] también",
     "settingActivateSync": "Ejecutar / desplegar",
     "settingActivateData": "Ejecutar",
     "settingActivateMerge": "Combinar este mazo\nAbre la confirmación",

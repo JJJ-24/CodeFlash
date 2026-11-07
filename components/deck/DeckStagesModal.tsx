@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { constants as KeyCommand } from 'react-native-key-command';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
@@ -225,8 +225,14 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
   // キーボードが出たら一覧を末尾までスクロールする。このシートで入力欄を持つのは
   // listFooter（画像ライブラリのリネーム）だけで、それは常に末尾にあるため、
   // 「末尾へ送る＝入力欄を見える位置へ出す」が成立する。
+  // ⚠️ 上に土台の編集面・ページ画面が乗っているときのキーボードはそちらのもの＝この一覧は動かさない。
+  //   動かすと閉じた後も末尾へ送ったままになり、説明（ⓘ）を開いていると先頭の土台が説明の下に潜って見えた（2026-11-07）
+  const scrollToEndForKeyboard = useEffectEvent(() => {
+    if (editingId !== null || viewingStage !== null) return;
+    listRef.current?.scrollToEnd({ animated: true });
+  });
   useEffect(() => {
-    if (keyboardVisible) listRef.current?.scrollToEnd({ animated: true });
+    if (keyboardVisible) scrollToEndForKeyboard();
   }, [keyboardVisible]);
 
   const deleteMessage = (() => {

@@ -1,6 +1,6 @@
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { BackFab, HeaderBackButton } from '@/components/GlassBackButton';
+import { BackFab, GlassFab, HeaderBackButton } from '@/components/GlassBackButton';
 import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -811,12 +811,14 @@ export default function TagsScreen() {
 
       {/* FAB: 新規タグ作成 */}
       {!selectionMode && !fabsInBand && (
-        <Pressable
-          style={[styles.fab, { right: 20, backgroundColor: theme.colors.primary }]}
+        <GlassFab
+          style={[styles.fab, { right: 20 }]}
+          fallbackStyle={{ backgroundColor: theme.colors.primary }}
+          tint={theme.colors.primary}
           onPress={() => router.push('/tags/new')}
         >
           <Ionicons name="add" size={28} color="#FFF" />
-        </Pressable>
+        </GlassFab>
       )}
       </View>
 

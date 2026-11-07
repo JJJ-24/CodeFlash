@@ -31,7 +31,7 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path, Text as SvgText } from "react-native-svg";
 
-import { BackFab, HeaderBackButton } from '@/components/GlassBackButton';
+import { BackFab, GlassFab, HeaderBackButton } from '@/components/GlassBackButton';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { BlocksView } from "@/components/study/BlocksView";
@@ -98,6 +98,8 @@ const GRADES: { grade: Grade; labelKey: string; color: string }[] = [
 // 049: 読み上げ FAB（下段の ◀ と同じ 56 丸）と、下段との間隔。
 const SPEAK_FAB_SIZE = 56;
 const SPEAK_FAB_GAP = 8;
+/** 読み上げ中のガラスの青の濃さ（16進の不透明度＝`33` で約20%）。＋ などの青いガラスより薄く＝本文や評価ボタンより目立たせない */
+const SPEAKING_TINT_ALPHA = '33';
 /** 下段の中身の最低の高さ＝表面の ◀ ▶ の丸（`styles.navFab`）。評価ボタンもこの高さにそろえる */
 const BOTTOM_ROW_MIN_HEIGHT = 56;
 /** `styles.bottom` の上下の余白（paddingTop 8＋paddingBottom 32）。全画面の読み上げ FAB の位置の計算に使う */
@@ -1713,12 +1715,16 @@ export default function StudySessionScreen() {
    *  画面が広いほど上端は指が届きにくく、モードで置き場所が変わるのも分かりにくいため。
    *  `bottom` は下段の実測値（評価行）か ◀ の位置（前後送り）から呼び出し側が決める。 */
   const renderSpeakFab = (bottom: number) => (
-    <Pressable
+    <GlassFab
       onPress={() => speech.toggle(speechText)}
-      style={[
-        styles.speakFab,
+      style={[styles.speakFab, { bottom }]}
+      // ガラスのときは再生中を薄い青のガラスで示す（下の下地と同じ役目）
+      tint={speech.speaking ? theme.colors.primary : null}
+      neutralColor={theme.cardTheme.background}
+      tintAlpha={SPEAKING_TINT_ALPHA}
+      glassStyle="clear"
+      fallbackStyle={[
         {
-          bottom,
           // 再生中は丸に**薄い青の下地**を敷く（`+ '20'` ＝ デッキアイコン・アイコン選択と
           // 同じアルファ付与の慣習）。アイコンの形（スピーカー ⇄ 停止）だけだと
           // 鳴っているかが分かりにくいため。**青ベタにはしない**＝読み上げは補助機能で、
@@ -1728,6 +1734,7 @@ export default function StudySessionScreen() {
           borderColor: theme.cardTheme.border,
         },
       ]}
+      size={SPEAK_FAB_SIZE}
       hitSlop={8}
       accessibilityLabel={t("study.speak")}
     >
@@ -1737,7 +1744,7 @@ export default function StudySessionScreen() {
         size={24}
         color={theme.colors.primary}
       />
-    </Pressable>
+    </GlassFab>
   );
 
   /** 061 Phase 4：帯の中身。上＝＜ 戻る（push 画面と同じ定位置）、下寄せ＝上から 読み上げ → ◀ → ▶
@@ -1752,6 +1759,11 @@ export default function StudySessionScreen() {
     ? { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary }
     : { backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border };
   const prevChevronColor = firstCardBack ? "#FFF" : theme.colors.textTertiary;
+  // ガラスのとき：先頭カードの ◀ は青いガラス（左下の戻るボタンと同じ）・それ以外は色なしのガラス。
+  // ◀ ▶ は透ける clear（ホームのタグボタンと同じ＝regular の曇りガラスは透け感が少ない）
+  // 色なしのガラスにはカードテーマのカードの色を重ねる（ガラス以前の ◀ ▶・読み上げの背景と同じ色）
+  const prevTint = firstCardBack ? theme.colors.primary : null;
+  const nextButtonColors = { backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border };
   const studyBand = inBand ? (
     <BandContent>
       <BandColumn
@@ -1760,26 +1772,32 @@ export default function StudySessionScreen() {
         )}
       >
         {canSpeak && (
-          <Pressable
-            style={[
-              styles.bandBtn,
-              styles.bandBtnOutline,
-              {
-                backgroundColor: speech.speaking ? theme.colors.primary + '20' : theme.cardTheme.background,
-                borderColor: theme.cardTheme.border,
-              },
-              bandDisabled && styles.bandBtnDisabled,
-            ]}
+          <GlassFab
+            style={[styles.bandBtn, styles.bandBtnOutline, bandDisabled && styles.bandBtnDisabled]}
+            fallbackStyle={{
+              backgroundColor: speech.speaking ? theme.colors.primary + '20' : theme.cardTheme.background,
+              borderColor: theme.cardTheme.border,
+            }}
+            tint={speech.speaking ? theme.colors.primary : null}
+            neutralColor={theme.cardTheme.background}
+            tintAlpha={SPEAKING_TINT_ALPHA}
+            glassStyle="clear"
+            size={BAND_BUTTON_SIZE}
             onPress={() => speech.toggle(speechText)}
             disabled={bandDisabled}
             hitSlop={6}
             accessibilityLabel={t("study.speak")}
           >
             <Ionicons name={speech.speaking ? "stop" : "volume-high"} size={22} color={theme.colors.primary} />
-          </Pressable>
+          </GlassFab>
         )}
-        <Pressable
-          style={[styles.bandBtn, styles.bandBtnOutline, prevButtonColors, bandDisabled && styles.bandBtnDisabled]}
+        <GlassFab
+          style={[styles.bandBtn, styles.bandBtnOutline, bandDisabled && styles.bandBtnDisabled]}
+          fallbackStyle={prevButtonColors}
+          tint={prevTint}
+          neutralColor={theme.cardTheme.background}
+          glassStyle="clear"
+          size={BAND_BUTTON_SIZE}
           onPressIn={() => {
             pressNavigatedRef.current = false;
             if (curIdxRef.current > 0) startHold("prev");
@@ -1794,9 +1812,13 @@ export default function StudySessionScreen() {
             size={22}
             color={prevChevronColor}
           />
-        </Pressable>
-        <Pressable
-          style={[styles.bandBtn, styles.bandBtnOutline, { backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border }, bandDisabled && styles.bandBtnDisabled]}
+        </GlassFab>
+        <GlassFab
+          style={[styles.bandBtn, styles.bandBtnOutline, bandDisabled && styles.bandBtnDisabled]}
+          fallbackStyle={nextButtonColors}
+          neutralColor={theme.cardTheme.background}
+          glassStyle="clear"
+          size={BAND_BUTTON_SIZE}
           onPressIn={() => startHold("next")}
           onPressOut={stopHold}
           disabled={bandDisabled}
@@ -1807,7 +1829,7 @@ export default function StudySessionScreen() {
             size={22}
             color={currentIndex >= result.totalCards - 1 ? theme.colors.primary : theme.colors.textTertiary}
           />
-        </Pressable>
+        </GlassFab>
       </BandColumn>
     </BandContent>
   ) : null;
@@ -2266,8 +2288,12 @@ export default function StudySessionScreen() {
               閲覧モードは評価が無いので裏面でも前後送りを出したままにする。 */}
           {(!isFlipped || browseMode) && !inBand && (
             <>
-              <Pressable
-                style={[styles.navFab, styles.navFabFloating, { left: 20, bottom: insets.bottom + 16 }, prevButtonColors]}
+              <GlassFab
+                style={[styles.navFab, styles.navFabFloating, { left: 20, bottom: insets.bottom + 16 }]}
+                fallbackStyle={prevButtonColors}
+                tint={prevTint}
+                neutralColor={theme.cardTheme.background}
+                glassStyle="clear"
                 onPressIn={() => {
                   pressNavigatedRef.current = false;
                   if (curIdxRef.current > 0) startHold("prev");
@@ -2281,9 +2307,12 @@ export default function StudySessionScreen() {
                   size={24}
                   color={prevChevronColor}
                 />
-              </Pressable>
-              <Pressable
-                style={[styles.navFab, styles.navFabFloating, { right: 20, bottom: insets.bottom + 16, backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border }]}
+              </GlassFab>
+              <GlassFab
+                style={[styles.navFab, styles.navFabFloating, { right: 20, bottom: insets.bottom + 16 }]}
+                fallbackStyle={nextButtonColors}
+                neutralColor={theme.cardTheme.background}
+                glassStyle="clear"
                 onPressIn={() => startHold("next")}
                 onPressOut={stopHold}
                 hitSlop={8}
@@ -2293,7 +2322,7 @@ export default function StudySessionScreen() {
                   size={24}
                   color={currentIndex >= result.totalCards - 1 ? theme.colors.primary : theme.colors.textTertiary}
                 />
-              </Pressable>
+              </GlassFab>
             </>
           )}
 
@@ -2678,8 +2707,12 @@ export default function StudySessionScreen() {
             >
               {/* 左: 前カードへ。先頭カードではセッションを抜けて戻る（配色を変えて区別）。帯があるときは帯へ（061 Phase 4） */}
               {!inBand && (
-              <Pressable
-                style={[styles.navFab, prevButtonColors]}
+              <GlassFab
+                style={styles.navFab}
+                fallbackStyle={prevButtonColors}
+                tint={prevTint}
+                neutralColor={theme.cardTheme.background}
+                glassStyle="clear"
                 onPressIn={() => {
                   pressNavigatedRef.current = false;
                   if (curIdxRef.current > 0) startHold("prev");
@@ -2693,7 +2726,7 @@ export default function StudySessionScreen() {
                   size={24}
                   color={prevChevronColor}
                 />
-              </Pressable>
+              </GlassFab>
               )}
 
               <Pressable
@@ -2720,8 +2753,11 @@ export default function StudySessionScreen() {
 
               {/* 右: 次カードへ。最後のカードでは完了画面へ（配色を変えて区別） */}
               {!inBand && (
-              <Pressable
-                style={[styles.navFab, { backgroundColor: theme.cardTheme.background, borderColor: theme.cardTheme.border }]}
+              <GlassFab
+                style={styles.navFab}
+                fallbackStyle={nextButtonColors}
+                neutralColor={theme.cardTheme.background}
+                glassStyle="clear"
                 onPressIn={() => startHold("next")}
                 onPressOut={stopHold}
                 hitSlop={8}
@@ -2731,7 +2767,7 @@ export default function StudySessionScreen() {
                   size={24}
                   color={currentIndex >= result.totalCards - 1 ? theme.colors.primary : theme.colors.textTertiary}
                 />
-              </Pressable>
+              </GlassFab>
               )}
             </View>
           ) : (

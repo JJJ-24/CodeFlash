@@ -17,6 +17,7 @@ import { constants as KeyCommand } from 'react-native-key-command';
 
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { useLastNonNull } from '@/hooks/useLastNonNull';
+import { GlassFab } from '@/components/GlassBackButton';
 import { ArchivePill, useArchivePill } from '@/components/ArchivePill';
 import { CountBadge } from '@/components/CountBadge';
 import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal';
@@ -652,20 +653,25 @@ export default function HomeScreen() {
         ))}
         </View>
         {!fabsInBand && (<>
-        <TouchableOpacity
-          style={[styles.fabLeft, { backgroundColor: theme.colors.surface }]}
+        <GlassFab
+          style={styles.fabLeft}
+          fallbackStyle={{ backgroundColor: theme.colors.surface }}
+          fallbackPressedOpacity={0.8}
+          // 色なしの regular は曇りガラスで透け感が少ない＝より透ける clear にする（Duo の帯も同じ）
+          glassStyle="clear"
           onPress={() => router.push('/tags')}
-          activeOpacity={0.8}
         >
           <Ionicons name="pricetags-outline" size={24} color={theme.colors.primary} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.fab, { backgroundColor: theme.colors.primary }]}
+        </GlassFab>
+        <GlassFab
+          style={styles.fab}
+          fallbackStyle={{ backgroundColor: theme.colors.primary }}
+          fallbackPressedOpacity={0.8}
+          tint={theme.colors.primary}
           onPress={() => router.push({ pathname: '/deck/new' })}
-          activeOpacity={0.8}
         >
           <Ionicons name="add" size={30} color="#FFF" />
-        </TouchableOpacity>
+        </GlassFab>
         </>)}
       </View>
       <InfoModal

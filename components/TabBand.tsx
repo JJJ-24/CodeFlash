@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { BandColumn } from '@/components/BandColumn';
+import { GlassFab } from '@/components/GlassBackButton';
 
 import { bandTabCapsuleHeight } from '@/components/BandTabBar';
 import { BAND_BUTTON_SIZE } from '@/components/HorizontalSafeAreaLayout';
@@ -49,20 +50,21 @@ export function TabBandColumn({ onSearch, buttons }: { onSearch?: () => void; bu
       )}
     >
       {buttons?.map((b) => (
-        <Pressable
+        <GlassFab
           key={b.icon}
           onPress={b.onPress}
           hitSlop={6}
           accessibilityLabel={b.label}
           accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.fab,
-            b.filled ? { backgroundColor: theme.colors.primary } : { backgroundColor: theme.colors.surface },
-            pressed && { opacity: 0.8 },
-          ]}
+          style={styles.fab}
+          fallbackStyle={{ backgroundColor: b.filled ? theme.colors.primary : theme.colors.surface }}
+          fallbackPressedOpacity={0.8}
+          tint={b.filled ? theme.colors.primary : null}
+          glassStyle="clear"
+          size={BAND_BUTTON_SIZE}
         >
           <Ionicons name={b.icon} size={b.filled ? 26 : 22} color={b.filled ? '#FFF' : theme.colors.primary} />
-        </Pressable>
+        </GlassFab>
       ))}
     </BandColumn>
   );

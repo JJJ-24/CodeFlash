@@ -2,7 +2,7 @@ import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { BackFab, HeaderBackButton } from '@/components/GlassBackButton';
+import { BackFab, GlassFab, HeaderBackButton } from '@/components/GlassBackButton';
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import { useTranslation } from 'react-i18next';
 import {
@@ -599,12 +599,14 @@ export default function TagCardsScreen() {
           />
 
           {/* FAB: 新規カード作成 */}
-          <Pressable
-            style={[styles.fab, { right: 20, backgroundColor: theme.colors.primary }]}
+          <GlassFab
+            style={[styles.fab, { right: 20 }]}
+            fallbackStyle={{ backgroundColor: theme.colors.primary }}
+            tint={theme.colors.primary}
             onPress={() => setShowDeckPicker(true)}
           >
             <Ionicons name="add" size={28} color="#FFF" />
-          </Pressable>
+          </GlassFab>
         </>
       )}
       </View>

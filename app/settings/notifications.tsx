@@ -83,7 +83,7 @@ interface ScheduleModalProps {
 }
 
 /** 053：シートの中でフォーカスできる項目（上から順）。目標 OFF のときは「目標未達成」を外す（押しても効かないため）。 */
-type SheetFocus = 'hour' | 'minute' | 'weekdays' | 'label' | 'goal';
+type SheetFocus = 'time' | 'weekdays' | 'label' | 'goal';
 
 /** 打った数字（1〜4桁）を時刻にする。2桁までは分だけ＝時は `hour` のまま。時刻にならなければ null */
 function parseTimeDigits(text: string, hour: number) {
@@ -133,7 +133,7 @@ function ScheduleModal({
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   // ---- 053：キーボード操作（docs/053「通知画面」の編集シート） ----
-  const focusOrder: SheetFocus[] = ['hour', 'minute', 'weekdays', 'label', ...(goalEnabled ? ['goal' as const] : [])];
+  const focusOrder: SheetFocus[] = ['time', 'weekdays', 'label', ...(goalEnabled ? ['goal' as const] : [])];
   const [focus, setFocus] = useState<SheetFocus | null>(null);
   // キーで操作しているか。時刻の「07 : 30」と曜日の番号は、キーで押すためのものなのでこのときだけ出す
   // （タップで出すと押した直後に下の項目が1行ぶん動くうえ、タップの人には要らない）
@@ -152,9 +152,8 @@ function ScheduleModal({
   const scrollYRef = useRef(0);
   const viewportHRef = useRef(0);
   const sectionLayouts = useRef<Partial<Record<'time' | 'weekdays' | 'label' | 'goal', { y: number; h: number }>>>({});
-  const sectionOf = (f: SheetFocus) => (f === 'hour' || f === 'minute' ? 'time' : f);
   const scrollIntoView = (f: SheetFocus) => {
-    const l = sectionLayouts.current[sectionOf(f)];
+    const l = sectionLayouts.current[f];
     if (!l) return;
     const top = scrollYRef.current;
     const vh = viewportHRef.current;
@@ -178,10 +177,10 @@ function ScheduleModal({
     finishDigits();
     labelRef.current?.blur();
     if (!keyboardShortcutsEnabled) return;
-    if (focus === null || sectionOf(focus) !== sectionOf(f)) setFocusByKey(false);
+    if (focus !== f) setFocusByKey(false);
     setFocus(f);
   };
-  // 時刻の数字入力（時/分どちらのフォーカスでも）。iOS のピッカーの数字が青いときの入力と同じ、
+  // 時刻の数字入力。iOS のピッカーの数字が青いときの入力と同じ、
   // 右から押し出す4桁＝`0730` で 07:30・`730` で 7:30・2桁までは分だけが変わる。
   // ⚠️ 青いときの入力は iOS が受け取ってアプリからは変えられない＝こちらを合わせて、どちらでも同じ動きにする。
   // 途中で時刻にならない形（`073` の `0:73`）はピッカーを動かさず下の「07 : 30」の欄にだけ出す。
@@ -200,7 +199,7 @@ function ScheduleModal({
     return { hour: p.hour, minute: p.minute };
   };
   const typeTimeDigit = (d: number) => {
-    if (focus !== 'hour' && focus !== 'minute') return;
+    if (focus !== 'time') return;
     setFocusByKey(true);
     const p = digitsRef.current;
     // 4桁を打ち終えたら次の数字は最初から
@@ -212,13 +211,13 @@ function ScheduleModal({
     const time = parseTimeDigits(text, base.hour);
     if (time) onChangeTime(time.hour, time.minute);
   };
-  // 時と分は独立して回り込む（回転式ピッカーの列と同じ＝分を回しても時は変わらない）
+  // H/L＝1分・⇧H/⇧L＝1時間。時と分は独立して回り込む（回転式ピッカーの列と同じ＝59分の次で時は繰り上がらない）
   const stepTime = (dir: 1 | -1, big: boolean) => {
-    if (focus !== 'hour' && focus !== 'minute') return;
+    if (focus !== 'time') return;
     setFocusByKey(true);
     const now = finishDigits();
-    if (focus === 'hour') onChangeTime((now.hour + dir * (big ? 3 : 1) + 24) % 24, now.minute);
-    else onChangeTime(now.hour, (now.minute + dir * (big ? 10 : 1) + 60) % 60);
+    if (big) onChangeTime((now.hour + dir + 24) % 24, now.minute);
+    else onChangeTime(now.hour, (now.minute + dir + 60) % 60);
   };
   // 時刻になっていない数字が残っている間は保存しない（表示と保存する値が食い違う・戻るまでの2秒だけ）
   const saveByKey = () => {
@@ -340,7 +339,7 @@ function ScheduleModal({
           keyboardShouldPersistTaps="handled"
         >
           {/* 時刻 */}
-          <TapView onTap={() => claimByTap(focus === 'minute' ? 'minute' : 'hour')} style={{ alignItems: 'center', paddingTop: 8 }} onLayout={(e) => { sectionLayouts.current.time = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>
+          <TapView onTap={() => claimByTap('time')} style={{ alignItems: 'center', paddingTop: 8 }} onLayout={(e) => { sectionLayouts.current.time = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}>
             {/* 053：枠はピッカー全体に付け、どちらを動かしているかは下の小さな文字で示す
                 （12時間表記の言語は列が3つ＝列の位置が言語で変わるので、列の上に枠を重ねない）。 */}
             <View>
@@ -350,44 +349,25 @@ function ScheduleModal({
               display="spinner"
               onChange={(_, date) => {
                 if (!date) return;
-                // 列を回したときはタッチが JS に届かないことがあるので、変わった側へ移す
-                claimByTap(date.getHours() !== hour ? 'hour' : 'minute');
+                // 列を回したときはタッチが JS に届かないことがあるので、ここでも移す
+                claimByTap('time');
                 onChangeTime(date.getHours(), date.getMinutes());
               }}
               themeVariant={theme.dark ? 'dark' : 'light'}
               style={{ width: 220 }}
             />
-            {focusRing(focus === 'hour' || focus === 'minute')}
+            {focusRing(focus === 'time')}
             </View>
-            {/* 時刻にフォーカスしているときだけ「07 : 30」を出し、動かしている側の数字にだけ枠を付ける。
-                ⚠️ 枠をピッカーの列に重ねない＝列の数・位置は 12/24 時間表記や右から左の言語で変わり、
-                アプリからは分からない。自前で描く数字なら必ず正しい位置に付く。 */}
-            {(focus === 'hour' || focus === 'minute') && focusByKey && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
-                {([
-                  ['hour', digitsText !== null && digitsText.length > 2 ? digitsText.slice(0, -2) : hour],
-                  ['minute', digitsText !== null ? digitsText.slice(-2) : minute],
-                ] as const).map(([part, v], i) => (
-                  <View key={part} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    {i === 1 && (
-                      <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.lg, fontWeight: '600' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>:</Text>
-                    )}
-                    <View
-                      accessibilityLabel={t(part === 'hour' ? 'notification.timeFocusHour' : 'notification.timeFocusMinute')}
-                      style={{
-                        paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 2,
-                        borderColor: focus === part || digitsText !== null ? theme.colors.primary : 'transparent',
-                      }}
-                    >
-                      <Text
-                        style={{ color: focus === part || digitsText !== null ? theme.colors.primary : theme.colors.textSecondary, fontSize: theme.fontSize.lg, fontWeight: '700', fontVariant: ['tabular-nums'] }}
-                        maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
-                      >
-                        {String(v).padStart(2, '0')}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
+            {/* キーで操作しているときだけ「07 : 30」を出す。ピッカーには時刻として正しい値しか渡せないので、
+                打っている途中の数字（`00 : 73`）はここにだけ出る。入力は24時間表記なので、12時間表記の言語でもここで確かめられる。 */}
+            {focus === 'time' && focusByKey && (
+              <View style={{ marginTop: 8, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 2, borderColor: theme.colors.primary }}>
+                <Text
+                  style={{ color: theme.colors.primary, fontSize: theme.fontSize.lg, fontWeight: '700', fontVariant: ['tabular-nums'] }}
+                  maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
+                >
+                  {`${String(digitsText !== null && digitsText.length > 2 ? digitsText.slice(0, -2) : hour).padStart(2, '0')} : ${String(digitsText !== null ? digitsText.slice(-2) : minute).padStart(2, '0')}`}
+                </Text>
               </View>
             )}
           </TapView>

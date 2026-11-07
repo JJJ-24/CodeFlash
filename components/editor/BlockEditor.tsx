@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
   useWindowDimensions,
@@ -1608,8 +1609,15 @@ export function BlockEditor({
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      {/* タブバー（ヘッダーと同じテーマの色・061 Phase 3。モード切替のボタンは白で浮かせる） */}
-      <View
+      {/* タブバー（ヘッダーと同じテーマの色・061 Phase 3。モード切替のボタンは白で浮かせる）。
+          余白のタップは入力中ならカーソルを外すだけ（ヘッダーの余白と同じ・ModalFormHeader）。入力中でなければ何もしない
+          ＝本文のすぐ上なので、押し損じで先頭へ飛ばさない。タブ・モードのボタンは自分のタップを先に受け取る。
+          スクロールの外なので、祖先の Pressable でスクロールが始まらない罠には当たらない */}
+      <Pressable
+        accessible={false}
+        onPress={() => {
+          if (TextInput.State.currentlyFocusedInput()) Keyboard.dismiss();
+        }}
         style={[
           styles.tabBar,
           {
@@ -1709,7 +1717,7 @@ export function BlockEditor({
             );
           })}
         </View>
-      </View>
+      </Pressable>
 
       <ScrollView
         ref={scrollRef}

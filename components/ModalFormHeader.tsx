@@ -105,16 +105,10 @@ export function ModalFormHeader({ title, onClose, onSave, canSave, onTitlePress,
           </Pressable>
         </View>
         <View style={{ flex: 1 }} />
-        {/* 保存できるときは青いガラス（iOS 26 の標準の確定ボタンと同じ）・できないときは色なしのガラスにグレーの ✓ */}
-        <View style={{ zIndex: 1 }}>
-          <HeaderGlassButton
-            icon="checkmark-sharp"
-            color={canSave ? theme.colors.primary : theme.colors.textTertiary}
-            tint={canSave ? theme.colors.primary : null}
-            onPress={onSave}
-            disabled={!canSave}
-          />
-        </View>
+        {/* ✓ はガラスにしない（アイコンだけ）＝青いガラスは淡く見え、押せないボタンと間違えやすかった（2026-11-07） */}
+        <Pressable onPress={onSave} disabled={!canSave} style={{ paddingHorizontal: 4, zIndex: 1 }} hitSlop={8}>
+          <Ionicons name="checkmark-sharp" size={26} color={canSave ? theme.colors.primary : theme.colors.textTertiary} />
+        </Pressable>
       </View>
     </HeaderTapToTop>
   );

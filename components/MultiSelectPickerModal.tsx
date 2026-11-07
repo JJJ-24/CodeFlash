@@ -3,6 +3,7 @@ import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { DoneFocusRing, useMultiSelectKeys } from '@/hooks/useMultiSelectKeys';
 import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
@@ -62,6 +63,9 @@ export function MultiSelectPickerModal({ visible, title, allLabel, items, select
           <Text style={[pickerStyles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
             {title}
           </Text>
+          <View style={pickerStyles.closeBtn}>
+            <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
+          </View>
           <FlatList
             ref={listRef}
             data={data}
@@ -124,8 +128,12 @@ export const pickerStyles = StyleSheet.create({
   title: {
     fontWeight: '700',
     paddingHorizontal: 16,
+    // 右上の ✕ と重ならない
+    paddingRight: 56,
     paddingBottom: 12,
   },
+  // 右上の ✕（ガラスの丸）。シートは右上の ✕ で閉じる＝統計のシートと同じ（下の「完了」「キャンセル」は J/K の止まり先として残す）
+  closeBtn: { position: 'absolute', top: 10, right: 16, zIndex: 1 },
   item: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Modal, Pla
 import { constants as KeyCommand } from 'react-native-key-command';
 import { useTranslation } from 'react-i18next';
 
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { DeckIcon } from '@/components/DeckIcon';
 import { sortDecks } from '@/lib/sortDecks';
 import { useKeyCommands } from '@/lib/useKeyCommands';
@@ -171,6 +172,9 @@ export function DeckPickerModal({ visible, title, decks, onSelect, onClose, show
             <Text style={[styles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
               {title}
             </Text>
+            <View style={styles.closeBtn}>
+              <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
+            </View>
             <FlatList
               ref={listRef}
               data={sortedDecks}
@@ -233,8 +237,12 @@ const styles = StyleSheet.create({
   title: {
     fontWeight: '700',
     paddingHorizontal: 16,
+    // 右上の ✕ と重ならない
+    paddingRight: 56,
     paddingBottom: 12,
   },
+  // 右上の ✕（ガラスの丸）。シートは右上の ✕ で閉じる＝統計のシートと同じ（下の「完了」「キャンセル」は J/K の止まり先として残す）
+  closeBtn: { position: 'absolute', top: 10, right: 16, zIndex: 1 },
   item: {
     flexDirection: 'row',
     alignItems: 'center',

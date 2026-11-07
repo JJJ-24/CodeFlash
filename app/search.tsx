@@ -18,7 +18,7 @@ import {
 } from 'react-native';
 import { constants as KeyCommand } from 'react-native-key-command';
 
-import { BackFab, HeaderBackButton } from '@/components/GlassBackButton';
+import { BackFab, HeaderBackButton, HeaderGlassButton } from '@/components/GlassBackButton';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { searchCards, SEARCH_DATE_RESULT_LIMIT, SEARCH_RESULT_LIMIT } from '@/lib/database/cards';
 import type { SearchField } from '@/lib/database/cards';
@@ -138,6 +138,9 @@ function DeckMultiSelectPickerModal({ visible, allLabel, decks, selectedIds, onT
           <Text style={[pickerStyles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
             {t('card.filterByDeck')}
           </Text>
+          <View style={pickerStyles.closeBtn}>
+            <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
+          </View>
           <FlatList
             ref={listRef}
             data={sorted}

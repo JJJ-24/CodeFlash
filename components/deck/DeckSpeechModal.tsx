@@ -5,6 +5,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type Sc
 import { constants as KeyCommand } from 'react-native-key-command';
 
 import { AppSwitch } from '@/components/AppSwitch';
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { useListNavigation } from '@/hooks/useListNavigation';
 import { SPEECH_AUTO_LABEL_KEYS, SpeechAutoModal } from '@/components/settings/SpeechAutoModal';
 import { SPEECH_SCRIPT_LABEL_KEYS, SpeechLanguageModal } from '@/components/settings/SpeechLanguageModal';
@@ -281,9 +282,8 @@ export function DeckSpeechModal({ visible, langs, langsBack, auto, onChange: onC
                 />
               </Pressable>
             </View>
-            <Pressable onPress={onClose} hitSlop={8} style={styles.headerBtn}>
-              <Ionicons name="checkmark-sharp" size={26} color={theme.colors.primary} />
-            </Pressable>
+            {/* 閉じるのは ✕（中の変更はその場で反映され、保存はデッキ編集の役目＝確定の ✓ ではない。他のシートと同じ） */}
+            <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
           </View>
 
           {showInfo && (
@@ -407,7 +407,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12, marginHorizontal: 16 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
   title: { fontWeight: '700', flexShrink: 1 },
-  headerBtn: { paddingHorizontal: 4 },
   infoBox: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12, marginHorizontal: 16 },
   hint: { lineHeight: 20 },
   empty: { paddingVertical: 24, textAlign: 'center', marginHorizontal: 16 },

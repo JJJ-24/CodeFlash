@@ -7,6 +7,7 @@ import { constants as KeyCommand } from 'react-native-key-command';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { PageViewerModal } from '@/components/code/PageViewerModal';
+import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal';
 import { InlineIconText } from '@/components/InfoContent';
 import { SwipeToDeleteRow } from '@/components/SwipeToDeleteRow';
@@ -263,10 +264,9 @@ export function DeckStagesModal({ visible, stages, onChange: onChangeProp, onClo
                   />
                 </Pressable>
               </View>
-              {/* 追加は一覧の末尾の横長ボタン（右上の丸い＋は小さく ✓ の隣で押し間違えやすかった） */}
-              <Pressable onPress={onClose} hitSlop={8} style={styles.headerBtn}>
-                <Ionicons name="checkmark-sharp" size={26} color={theme.colors.primary} />
-              </Pressable>
+              {/* 追加は一覧の末尾の横長ボタン（右上の丸い＋は小さく閉じるボタンの隣で押し間違えやすかった）。
+                  閉じるのは ✕（中の変更はその場で反映され、保存はデッキ編集の役目＝確定の ✓ ではない。他のシートと同じ） */}
+              <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
             </View>
 
             {showInfo && (
@@ -452,7 +452,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
   title: { fontWeight: '700', flexShrink: 1 },
-  headerBtn: { paddingHorizontal: 4 },
   // 説明ボックス（設定画面の syncInfoBox と同じ見た目：背景色は theme.colors.background＝
   // 土台の行と同じ色で、カードテーマにも追従する）。
   infoBox: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 12 },

@@ -1,5 +1,5 @@
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
-import { Pressable, Text, View } from 'react-native';
+import { Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 
 import { HEADER_BUTTON_HIT_SLOP, HeaderTapToTop } from '@/components/HeaderTapToTop';
 import { HeaderBottomLine } from '@/components/HeaderBottomLine';
@@ -37,11 +37,10 @@ interface Props {
    * iPad は OS の scrollsToTop がヘッダーのボタンの上でも発火し、ショートカット一覧を開くと裏の画面が
    * 先頭へ戻っていたため、各画面の ScrollView は iPad で scrollsToTop を切り、ここで代わりに受ける。
    * ショートカット一覧が OFF（onTitlePress 未指定）のときはタイトルのタップも先頭へ。
+   * 入力欄にカーソルがあるときは呼ばず、カーソルを外すだけ（下の `handleHeaderPress`）。
    */
   onHeaderPress?: () => void;
 }
-
-const noop = () => {};
 
 /** タイトル横のアイコン（キーボード・アーカイブ）1つが占める幅（アイコン 20 ＋ gap 4）。 */
 const TITLE_ICON_SPACE = 24;
@@ -70,8 +69,14 @@ export function ModalFormHeader({ title, onClose, onSave, canSave, onTitlePress,
   // maxWidth なら測定は AtMost の1回で決まり、箱の幅と省略位置が必ず一致する。
   const titleTextMaxWidth =
     titleMaxWidth == null ? undefined : Math.max(0, titleMaxWidth - (showKeyboardIcon ? TITLE_ICON_SPACE : 0) - (archived ? TITLE_ICON_SPACE : 0));
+  // 入力中はカーソルを外すだけ＝一緒に先頭へ戻すと、解除したかっただけの場所が見えなくなる。
+  // カード編集のブロックは onBlur で編集を終えるので、どの入力欄もこれで解除できる
+  const handleHeaderPress = () => {
+    if (TextInput.State.currentlyFocusedInput()) { Keyboard.dismiss(); return; }
+    onHeaderPress?.();
+  };
   return (
-    <HeaderTapToTop onPress={onHeaderPress ?? noop} style={{ height: headerHeights.total, backgroundColor: theme.colors.chrome, ...headerHorizontal.bleed }}>
+    <HeaderTapToTop onPress={handleHeaderPress} style={{ height: headerHeights.total, backgroundColor: theme.colors.chrome, ...headerHorizontal.bleed }}>
       <HeaderBottomLine />
       <View style={{ position: 'absolute', ...headerHorizontal.row, bottom: 0, height: headerHeights.content, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
         <Pressable onPress={onClose} style={{ paddingHorizontal: 4, zIndex: 1 }} hitSlop={8}>
@@ -79,7 +84,7 @@ export function ModalFormHeader({ title, onClose, onSave, canSave, onTitlePress,
         </Pressable>
         <View style={{ position: 'absolute', left: 0, right: 0, alignItems: 'center' }} pointerEvents="box-none">
           <Pressable
-            onPress={onTitlePress ?? onHeaderPress}
+            onPress={onTitlePress ?? handleHeaderPress}
             hitSlop={HEADER_BUTTON_HIT_SLOP}
             style={[{ flexDirection: 'row', alignItems: 'center', gap: 4 }, titleMaxWidth != null && { maxWidth: titleMaxWidth }]}
           >

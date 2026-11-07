@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BandColumn } from '@/components/BandColumn';
@@ -43,6 +43,9 @@ export function FormBottomBar(props: Props) {
 function FormBandButtons({ onClose, onSave, saveDisabled, onDelete, onDuplicate, duplicateDisabled }: Props) {
   const theme = useTheme();
   return (
+    <>
+    {/* 帯のボタンの無いところのタップで入力のカーソルを外す（ヘッダーの余白と同じ。帯ではスクロールはしない） */}
+    <Pressable style={StyleSheet.absoluteFill} onPress={() => Keyboard.dismiss()} accessible={false} />
     <BandColumn
       top={(
         <TouchableOpacity style={[styles.bandBtn, { backgroundColor: theme.colors.primary }]} onPress={onClose} hitSlop={6}>
@@ -72,6 +75,7 @@ function FormBandButtons({ onClose, onSave, saveDisabled, onDelete, onDuplicate,
         <Ionicons name="checkmark-sharp" size={22} color="#FFF" />
       </TouchableOpacity>
     </BandColumn>
+    </>
   );
 }
 

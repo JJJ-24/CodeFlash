@@ -1699,7 +1699,8 @@ export function BlockEditor({
         style={[styles.scroll, { backgroundColor: theme.colors.background }]}
         // ARCHIVE_INFO_SLACK は最下部のアーカイブ行で ⓘ を開いたときのための余白。最下部まで来て
         // いるとき説明は行と余白のあいだに入るので、余白ぶんはその場に現れる（自動スクロール不要）。
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: keyboardPadding + ARCHIVE_INFO_SLACK }}
+        // ⚠️ 余白は下の Pressable の内側に持たせる＝外側（contentContainerStyle）だと、デッキ名の下のタップで編集を解除できない。
+        contentContainerStyle={{ flexGrow: 1 }}
         onLayout={(e) => {
           const prevHeight = scrollViewHeightRef.current;
           scrollViewHeightRef.current = e.nativeEvent.layout.height;
@@ -1724,7 +1725,7 @@ export function BlockEditor({
         onScroll={(e) => recordScrollPos(e.nativeEvent.contentOffset.y)}
       >
         <Pressable
-          style={[styles.content, { flexGrow: 1 }, isPreview && { paddingHorizontal: 16 + 28 + (activeTab === "memo" ? 12 : 0) }]}
+          style={[styles.content, { flexGrow: 1, paddingBottom: 16 + keyboardPadding + ARCHIVE_INFO_SLACK }, isPreview && { paddingHorizontal: 16 + 28 + (activeTab === "memo" ? 12 : 0) }]}
           onPress={() => {
             const key = editingBlockKeyRef.current;
             if (key) setBlurTriggerMap((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));

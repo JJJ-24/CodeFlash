@@ -17,6 +17,12 @@ export type TabBandButton = { icon: IconName; onPress: () => void; filled?: bool
 
 /** タブの数（`app/(tabs)/_layout.tsx` の4画面） */
 const TAB_COUNT = 4;
+/**
+ * タブの左上（と Duo の帯）の検索アイコンの大きさ。文字サイズには連動させない＝ヘッダーの他のアイコン
+ * （戻る・選択モード・学習画面の鉛筆など）がすべて固定なので、検索だけ「大」で膨らむと右側とそろわない。
+ * 値は右上のキーボードのアイコンと同じ（虫眼鏡は描画枠いっぱいに描かれるので、☑・鉛筆の 26 と同じ値では大きく見えた）
+ */
+export const HEADER_SEARCH_ICON_SIZE = 22;
 /** 検索ボタンのタップ領域（アイコンは中央） */
 const SEARCH_HIT = 48;
 /** タブのカプセルと、その上に積むボタンのあいだ */
@@ -32,7 +38,7 @@ export function TabBandColumn({ onSearch, buttons }: { onSearch?: () => void; bu
   const theme = useTheme();
   const headerHeights = useLockedHeaderHeights();
   // ヘッダーの検索と同じ大きさ・色のアイコン（白丸で囲わない＝元のヘッダーの見た目のまま）
-  const iconSize = theme.fontSize.xxl;
+  const iconSize = HEADER_SEARCH_ICON_SIZE;
   return (
     <BandColumn
       topOffset={headerHeights.total}

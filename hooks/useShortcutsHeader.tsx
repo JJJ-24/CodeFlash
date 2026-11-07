@@ -5,7 +5,7 @@ import { useNavigation } from 'expo-router';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { HEADER_BUTTON_HIT_SLOP, HeaderTapToTop } from '@/components/HeaderTapToTop';
 import { useBandContent, useVerticalBand } from '@/components/HorizontalSafeAreaLayout';
-import { TabBandColumn, type TabBandButton } from '@/components/TabBand';
+import { HEADER_SEARCH_ICON_SIZE, TabBandColumn, type TabBandButton } from '@/components/TabBand';
 import { useTheme } from '@/lib/theme';
 import { useHeaderSides } from '@/lib/useLockedTopInset';
 
@@ -62,10 +62,10 @@ export function useShortcutsHeader(
         </Pressable>
       ) : undefined,
       headerRightContainerStyle: enabled ? { paddingRight: sides.right } : undefined,
-      // 外側 8＋ボタン 8＝左端から 16・アイコンは xxl
+      // 外側 8＋ボタン 8＝左端から 16・アイコンは固定（文字サイズに連動しない＝HEADER_SEARCH_ICON_SIZE）
       headerLeft: hasSearch ? () => (
         <Pressable onPress={() => searchRef.current?.()} hitSlop={HEADER_BUTTON_HIT_SLOP} style={{ paddingHorizontal: 8 }}>
-          <Ionicons name="search-outline" size={theme.fontSize.xxl} color={theme.colors.primary} />
+          <Ionicons name="search-outline" size={HEADER_SEARCH_ICON_SIZE} color={theme.colors.primary} />
         </Pressable>
       ) : undefined,
       headerLeftContainerStyle: hasSearch ? { paddingLeft: sides.left - headerInset } : undefined,

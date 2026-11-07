@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BackFab, HeaderBackButton } from '@/components/GlassBackButton';
 import { InfoModal } from '@/components/InfoModal';
 import { HeaderBottomLine } from '@/components/HeaderBottomLine';
 import { useKeyCommands } from '@/lib/useKeyCommands';
@@ -68,13 +69,7 @@ export default function AboutScreen() {
               {t('about.title')}
             </Text>
           </View>
-          <Pressable
-            onPress={() => router.back()}
-            style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
-            hitSlop={4}
-          >
-            <Ionicons name="chevron-back" size={28} color={theme.colors.text} />
-          </Pressable>
+          <HeaderBackButton onPress={() => router.back()} />
           <View style={{ flex: 1 }} />
           <View style={{ width: 36 }} />
         </View>
@@ -136,13 +131,11 @@ export default function AboutScreen() {
 
       {/* 左下フローティング戻るボタン（設定セクション画面と統一） */}
       {!fabsInBand && (
-        <Pressable
-          style={[styles.fab, { left: 20, bottom: Math.max(insets.bottom, 16) + 16, backgroundColor: theme.colors.primary }]}
+        <BackFab
+          style={[styles.fab, { left: 20, bottom: Math.max(insets.bottom, 16) + 16 }]}
           onPress={() => router.back()}
           hitSlop={6}
-        >
-          <Ionicons name="chevron-back" size={28} color="#FFF" />
-        </Pressable>
+        />
       )}
 
       {errorVisible && (

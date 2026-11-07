@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { BackFab } from '@/components/GlassBackButton';
 import { BandColumn } from '@/components/BandColumn';
 import { BAND_BUTTON_SIZE, useBandContent, useVerticalBand } from '@/components/HorizontalSafeAreaLayout';
 import { useTheme } from '@/lib/theme';
@@ -53,9 +54,7 @@ function BandFabColumn({ onBack, onAdd }: { onBack: () => void; onAdd?: () => vo
   return (
     <BandColumn
       top={(
-        <Pressable style={[styles.fab, { backgroundColor: theme.colors.primary }]} onPress={onBack} hitSlop={6}>
-          <Ionicons name="chevron-back" size={24} color="#FFF" />
-        </Pressable>
+        <BackFab style={styles.fab} onPress={onBack} hitSlop={6} size={BAND_BUTTON_SIZE} iconSize={24} />
       )}
     >
       {onAdd && (

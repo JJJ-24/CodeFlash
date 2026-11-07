@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { constants as KeyCommand } from 'react-native-key-command';
 
+import { BackFab, HeaderBackButton } from '@/components/GlassBackButton';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { searchCards, SEARCH_DATE_RESULT_LIMIT, SEARCH_RESULT_LIMIT } from '@/lib/database/cards';
 import type { SearchField } from '@/lib/database/cards';
@@ -569,13 +570,7 @@ export default function SearchScreen() {
               {t('common.search')}
             </Text>
           </View>
-          <Pressable
-            onPress={() => router.back()}
-            style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
-            hitSlop={4}
-          >
-            <Ionicons name="chevron-back" size={28} color={theme.colors.text} />
-          </Pressable>
+          <HeaderBackButton onPress={() => router.back()} />
           <View style={{ flex: 1 }} />
           {keyboardShortcutsEnabled && (
             // ホームのショートカットアイコンとスタイルを完全に揃える（animation:'none' の
@@ -935,9 +930,7 @@ export default function SearchScreen() {
 
       {/* FAB: 戻る */}
       {!fabsInBand && (
-        <Pressable style={[styles.fab, { backgroundColor: theme.colors.primary }]} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={28} color="#FFF" />
-        </Pressable>
+        <BackFab style={styles.fab} onPress={() => router.back()} />
       )}
 
       {/* 学習日のカレンダー。**日付を選んだ時点で確定して閉じる**（カレンダーで日を押すのは

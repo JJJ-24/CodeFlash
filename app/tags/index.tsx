@@ -1,5 +1,6 @@
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { BackFab, HeaderBackButton } from '@/components/GlassBackButton';
 import { useLastNonNull } from '@/hooks/useLastNonNull';
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -584,13 +585,7 @@ export default function TagsScreen() {
               )}
             </Pressable>
           </View>
-          <Pressable
-            onPress={() => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); }}
-            style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
-            hitSlop={4}
-          >
-            <Ionicons name="chevron-back" size={28} color={theme.colors.text} />
-          </Pressable>
+          <HeaderBackButton onPress={() => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); }} />
           <View style={{ flex: 1 }} />
           <Pressable
             onPress={selectionMode ? exitSelectionMode : enterSelectionMode}
@@ -808,12 +803,10 @@ export default function TagsScreen() {
 
       {/* FAB: 戻る */}
       {!selectionMode && !fabsInBand && (
-        <Pressable
-          style={[styles.fab, { left: 20, backgroundColor: theme.colors.primary }]}
+        <BackFab
+          style={[styles.fab, { left: 20 }]}
           onPress={() => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); }}
-        >
-          <Ionicons name="chevron-back" size={28} color="#FFF" />
-        </Pressable>
+        />
       )}
 
       {/* FAB: 新規タグ作成 */}

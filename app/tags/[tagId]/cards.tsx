@@ -2,6 +2,7 @@ import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { BackFab, HeaderBackButton } from '@/components/GlassBackButton';
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import { useTranslation } from 'react-i18next';
 import {
@@ -421,13 +422,7 @@ export default function TagCardsScreen() {
               )}
             </Pressable>
           </View>
-          <Pressable
-            onPress={() => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); }}
-            style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
-            hitSlop={4}
-          >
-            <Ionicons name="chevron-back" size={28} color={theme.colors.text} />
-          </Pressable>
+          <HeaderBackButton onPress={() => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); }} />
           <View style={{ flex: 1 }} />
           {cards.length > 0 ? (
             <Pressable
@@ -598,12 +593,10 @@ export default function TagCardsScreen() {
       {!selectionMode && !fabsInBand && (
         <>
           {/* FAB: 戻る */}
-          <Pressable
-            style={[styles.fab, { left: 20, backgroundColor: theme.colors.primary }]}
+          <BackFab
+            style={[styles.fab, { left: 20 }]}
             onPress={() => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); }}
-          >
-            <Ionicons name="chevron-back" size={28} color="#FFF" />
-          </Pressable>
+          />
 
           {/* FAB: 新規カード作成 */}
           <Pressable

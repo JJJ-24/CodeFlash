@@ -14,6 +14,7 @@ import {
 import { constants as KeyCommand } from 'react-native-key-command';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BackFab, HeaderBackButton } from '@/components/GlassBackButton';
 import { HEADER_BUTTON_HIT_SLOP, HeaderTapToTop } from '@/components/HeaderTapToTop';
 import { ArchivePill, useArchivePill } from '@/components/ArchivePill';
 import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal';
@@ -489,13 +490,7 @@ export default function ArchiveScreen() {
               )}
             </Pressable>
           </View>
-          <Pressable
-            onPress={() => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); }}
-            style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
-            hitSlop={4}
-          >
-            <Ionicons name="chevron-back" size={28} color={theme.colors.text} />
-          </Pressable>
+          <HeaderBackButton onPress={() => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); }} />
           <View style={{ flex: 1 }} />
           {items.length > 0 ? (
             <Pressable
@@ -573,13 +568,11 @@ export default function ArchiveScreen() {
       {/* 左下フローティング戻るボタン（設定サブ画面・カード一覧・タグ管理と同パターン）。
           選択モードでは下部バーが出るので隠す。 */}
       {!selectionMode && !fabsInBand && (
-        <Pressable
-          style={[styles.fab, { left: 20, bottom: Math.max(insets.bottom, 16) + 16, backgroundColor: theme.colors.primary }]}
+        <BackFab
+          style={[styles.fab, { left: 20, bottom: Math.max(insets.bottom, 16) + 16 }]}
           onPress={() => { if (Date.now() - lastFocusTimeRef.current >= 350) router.back(); }}
           hitSlop={6}
-        >
-          <Ionicons name="chevron-back" size={28} color="#FFF" />
-        </Pressable>
+        />
       )}
 
       {/* Duo の帯があるときは選択モードのバーを帯に縦に並べる（061 Phase 4） */}

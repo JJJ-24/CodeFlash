@@ -31,6 +31,7 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path, Text as SvgText } from "react-native-svg";
 
+import { BackFab, HeaderBackButton } from '@/components/GlassBackButton';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { BlocksView } from "@/components/study/BlocksView";
@@ -1292,15 +1293,9 @@ export default function StudySessionScreen() {
           )}
         </Pressable>
         {!completed && !loading ? (
-          <Pressable
-            onPress={() => safeBack()}
-            style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
-            hitSlop={4}
-          >
-            <Ionicons name="chevron-back" size={28} color={theme.colors.text} />
-          </Pressable>
+          <HeaderBackButton onPress={() => safeBack()} />
         ) : (
-          <View style={{ width: 36 }} />
+          <View style={{ width: 38 }} />
         )}
         <View style={{ flex: 1 }} />
         {!completed && currentCard && (
@@ -1761,13 +1756,7 @@ export default function StudySessionScreen() {
     <BandContent>
       <BandColumn
         top={(
-          <Pressable
-            style={[styles.bandBtn, { backgroundColor: theme.colors.primary }]}
-            onPress={() => safeBack()}
-            hitSlop={6}
-          >
-            <Ionicons name="chevron-back" size={24} color="#FFF" />
-          </Pressable>
+          <BackFab style={styles.bandBtn} onPress={() => safeBack()} hitSlop={6} size={BAND_BUTTON_SIZE} iconSize={24} />
         )}
       >
         {canSpeak && (
@@ -2418,13 +2407,7 @@ export default function StudySessionScreen() {
                 <MaterialIcons name="keyboard" size={22} color={theme.colors.primary} />
               )}
             </Pressable>
-            <Pressable
-              onPress={() => safeBack()}
-              style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
-              hitSlop={4}
-            >
-              <Ionicons name="chevron-back" size={28} color={theme.colors.text} />
-            </Pressable>
+            <HeaderBackButton onPress={() => safeBack()} />
             <View style={{ flex: 1 }} />
             <Pressable
               onPress={openCardEdit}

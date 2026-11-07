@@ -1,4 +1,4 @@
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { MaterialIcons } from '@expo/vector-icons';
 import { Stack, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
@@ -7,6 +7,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance 
 import { constants as KeyCommand } from 'react-native-key-command';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BackFab, HeaderBackButton } from '@/components/GlassBackButton';
 import { ShortcutsModal } from '@/components/study/ShortcutsModal';
 import { HeaderBottomLine } from '@/components/HeaderBottomLine';
 import { popEscDismiss } from '@/lib/escStack';
@@ -174,13 +175,7 @@ export function SettingsDetail({ title, children, overlay, onBack, suspendKeys, 
               {title}
             </Text>
           </View>
-          <Pressable
-            onPress={handleBack}
-            style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
-            hitSlop={4}
-          >
-            <Ionicons name="chevron-back" size={28} color={theme.colors.text} />
-          </Pressable>
+          <HeaderBackButton onPress={handleBack} />
           <View style={{ flex: 1 }} />
           {/* 053：ショートカット一覧を開く（`?` と同じ）。設定タブのヘッダー右端と同じアイコン。
               キー操作に対応した画面（shortcuts を渡した画面）で、キーボードショートカットが ON のときだけ出す
@@ -215,13 +210,11 @@ export function SettingsDetail({ title, children, overlay, onBack, suspendKeys, 
 
       {/* 左下フローティング戻るボタン（カード一覧・タグ管理と同パターン） */}
       {!fabsInBand && (
-        <Pressable
-          style={[fabStyles.fab, { left: 20, bottom: Math.max(insets.bottom, 16) + 16, backgroundColor: theme.colors.primary }]}
+        <BackFab
+          style={[fabStyles.fab, { left: 20, bottom: Math.max(insets.bottom, 16) + 16 }]}
           onPress={handleBack}
           hitSlop={6}
-        >
-          <Ionicons name="chevron-back" size={28} color="#FFF" />
-        </Pressable>
+        />
       )}
 
       {overlay}

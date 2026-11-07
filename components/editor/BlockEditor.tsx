@@ -31,6 +31,7 @@ import { activeDeckStageId, codeBlockSubStops, deckPagesShown, deckPagesShownPat
 import { centeredScrollY } from "@/lib/scrollCenter";
 import { blocksToSpeech } from "@/lib/blocksToSpeech";
 import { scriptLangsForSide, type ScriptLangs } from "@/lib/speech";
+import { useLatestRef } from "@/hooks/useLatestRef";
 import { useSpeech } from "@/hooks/useSpeech";
 import { EXECUTABLE_LANGUAGES } from "@/lib/code-execution/constants";
 import { isRemoteKeyboardEvent } from "@/lib/keyboardEvent";
@@ -194,22 +195,38 @@ export function BlockEditor({
   const { height: windowHeight } = useWindowDimensions();
   const scrollRef = useRef<ScrollViewInstance>(null);
   // キーボード（iOSの文字入力パレット含む）が出ている間、最下部のアーカイブ欄まで
-  // スクロールできるようキーボード高さ分の余白をスクロール内容の末尾に確保する。
-  // モーダル表示では KeyboardAvoidingView が高さを過小評価するため明示的に補う。
+  // スクロールできるよう、スクロール領域がキーボードに**隠れている分だけ**の余白を末尾に足す。
+  // KeyboardAvoidingView は自分の位置を親からの相対で測るため、上のヘッダーの分だけ縮め足りない（それを補う）。
+  // ⚠️ キーボードの高さを丸ごと足さない＝KeyboardAvoidingView が縮めた分と重なり、ほぼキーボード1つ分
+  //   何も無いところまでスクロールできた（2026-11-07）。重なりは「スクロール領域の下端 − キーボードの上端」を実測する
+  //   （KeyboardAvoidingView が縮めた後の onLayout でも測り直す）。上限はキーボードの高さ（窓の座標がずれても以前より悪くならない）
   const [keyboardPadding, setKeyboardPadding] = useState(0);
+  const keyboardFrameRef = useRef<{ top: number; height: number } | null>(null);
+  const measureKeyboardPadding = () => {
+    const kb = keyboardFrameRef.current;
+    if (!kb) { setKeyboardPadding(0); return; }
+    scrollRef.current?.measureInWindow((_x, y, _w, h) => {
+      if (keyboardFrameRef.current !== kb) return;
+      setKeyboardPadding(Math.min(kb.height, Math.max(0, Math.round(y + h - kb.top))));
+    });
+  };
+  const measureKeyboardPaddingRef = useLatestRef(measureKeyboardPadding);
   useEffect(() => {
     const showEvt = Platform.OS === "ios" ? "keyboardWillChangeFrame" : "keyboardDidShow";
     const hideEvt = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
     const showSub = Keyboard.addListener(showEvt, (e) => {
       if (isRemoteKeyboardEvent(e)) return;
-      setKeyboardPadding(e.endCoordinates?.height ?? 0);
+      const height = e.endCoordinates?.height ?? 0;
+      keyboardFrameRef.current = height > 0 ? { top: e.endCoordinates.screenY, height } : null;
+      measureKeyboardPaddingRef.current();
     });
     const hideSub = Keyboard.addListener(hideEvt, (e) => {
       if (isRemoteKeyboardEvent(e)) return;
+      keyboardFrameRef.current = null;
       setKeyboardPadding(0);
     });
     return () => { showSub.remove(); hideSub.remove(); };
-  }, []);
+  }, [measureKeyboardPaddingRef]);
   const scrollViewHeightRef = useRef(windowHeight);
   const contentHeightRef = useRef(0);
   // 末尾の項目・コードブロックの中の止まり先へフォーカスしたら**画面の真ん中**へ送る
@@ -1704,6 +1721,8 @@ export function BlockEditor({
         onLayout={(e) => {
           const prevHeight = scrollViewHeightRef.current;
           scrollViewHeightRef.current = e.nativeEvent.layout.height;
+          // KeyboardAvoidingView が縮め終えたら、キーボードに隠れている分を測り直す
+          if (keyboardFrameRef.current) measureKeyboardPadding();
           // 編集中に見える高さが縮んだ（キーボードが出た）ら、最後に測ったカーソルの行をもう一度見せる（見えていれば動かない）
           const caret = lastCaretRangeRef.current;
           if (e.nativeEvent.layout.height < prevHeight - 1 && caret && caret.key === editingBlockKeyRef.current) {

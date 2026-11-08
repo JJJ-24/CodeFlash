@@ -581,7 +581,9 @@ function DonutSheet({
   theme: AppTheme;
 }) {
   const { t } = useTranslation();
-  const { height: screenHeight } = useWindowDimensions();
+  const { height: screenHeight, width: screenWidth } = useWindowDimensions();
+  // 白い枠の幅はカードの統計と同じ（シートの中身 ≦ min(画面の92%, 520)、そこから左右の余白 16 ずつ）＝iPad・Duo の横向きで端まで伸ばさない
+  const panelMaxWidth = Math.min(screenWidth * 0.92, 520) - 32;
   const sheetY = useSharedValue(screenHeight);
   const overlayOpacity = useSharedValue(0);
 
@@ -606,8 +608,10 @@ function DonutSheet({
       <Animated.View style={[StyleSheet.absoluteFill, overlayStyle, { backgroundColor: 'rgba(0,0,0,0.4)' }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
-      <Animated.View style={[sheetStyle, sheetStyles.sheet, { backgroundColor: theme.colors.surface }]}>
-        <View style={[sheetStyles.header, { justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 48 }]}>
+      {/* 学習の記録と同じ作り＝ヘッダーは chrome＋細い線・本文は background・グラフと数字は白い枠の中
+          （評価の色の数字とドーナツの穴〈surface で塗る〉を、テーマの色の上に直接置かない） */}
+      <Animated.View style={[sheetStyle, sheetStyles.sheet, { backgroundColor: theme.colors.background }]}>
+        <View style={[sheetStyles.header, { justifyContent: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 48, backgroundColor: theme.colors.chrome, borderBottomColor: theme.colors.chromeBorder, borderBottomWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: 16, borderTopRightRadius: 16, marginBottom: 12 }]}>
           {iconName && (
             <Ionicons name={iconName as any} size={Math.round(20 * theme.fontScale)} color={resolveDeckIconColors(colorHex ?? null, theme).color} />
           )}
@@ -625,7 +629,9 @@ function DonutSheet({
                 {emptyText}
               </Text>
             ) : (
-              <GradeDistPieChart dist={dist} theme={theme} extraStats={extraStats} header={header} grayLabel={grayLabel} bottomStats={bottomStats} />
+              <View style={[sheetStyles.panel, { backgroundColor: theme.colors.surface, maxWidth: panelMaxWidth }]}>
+                <GradeDistPieChart dist={dist} theme={theme} extraStats={extraStats} header={header} grayLabel={grayLabel} bottomStats={bottomStats} />
+              </View>
             )
           ) : (
             <Text style={{ color: theme.colors.textTertiary, textAlign: 'center', paddingVertical: 16 }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
@@ -645,6 +651,8 @@ const sheetStyles = StyleSheet.create({
   // シートの ✕（ガラスの丸＝iPhone 32pt・iPad 38pt。右上に浮かせる）
   closeBtn: { position: 'absolute', top: 14, right: 16, zIndex: 1 },
   bodyScroll: { flexShrink: 1 },
+  // ドーナツのシートの白い枠（学習の記録の数字の枠と同じ角丸）
+  panel: { borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, width: '100%', alignSelf: 'center' },
   body: { paddingHorizontal: 16, paddingBottom: 16 },
   doneBtn: { paddingVertical: 16, alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth },
 });

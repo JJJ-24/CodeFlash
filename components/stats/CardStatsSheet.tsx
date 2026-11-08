@@ -168,9 +168,10 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
       <Animated.View style={[styles.sheetWrapper, sheetStyle]} pointerEvents="box-none">
-        <View style={[styles.sheet, { backgroundColor: theme.colors.surface }]}>
+        {/* 学習の記録と同じ作り＝ヘッダーは chrome＋細い線・本文は background・統計は白い枠の中 */}
+        <View style={[styles.sheet, { backgroundColor: theme.colors.background }]}>
         {/* Header（全幅・タイトル中央） */}
-        <View style={[styles.header, { borderBottomColor: theme.colors.border, justifyContent: 'center' }]}>
+        <View style={[styles.header, { backgroundColor: theme.colors.chrome, borderBottomColor: theme.colors.chromeBorder, justifyContent: 'center' }]}>
           <Text style={[styles.headerTitle, { color: theme.colors.text, fontSize: theme.fontSize.lg, textAlign: 'center' }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
             {t('stats.cardStatsTitle')}
           </Text>
@@ -181,7 +182,7 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
         </View>
         {/* どのカードの統計か（行がシートに隠れることがあり、検索・タグ・ランキングはデッキも混ざる）。記録の無いカードでも出す */}
         {card && (
-          <View style={[styles.cardInfo, { maxWidth: sheetMaxWidth, borderBottomColor: theme.colors.border }]}>
+          <View style={[styles.cardInfo, { maxWidth: sheetMaxWidth }]}>
             <Text
               numberOfLines={2}
               style={{ color: theme.colors.text, fontSize: theme.fontSize.sm }}
@@ -224,6 +225,7 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
           </View>
         ) : (
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            <View style={[styles.panel, { backgroundColor: theme.colors.surface }]}>
             {/* 評価数合計 */}
             <Text style={{ textAlign: 'center' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
               <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }}>
@@ -336,6 +338,7 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
                 </View>
               </View>
             )}
+            </View>
           </ScrollView>
         )}
         </View>
@@ -468,8 +471,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     gap: 4,
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+    paddingBottom: 4,
   },
   deckRow: {
     flexDirection: 'row',
@@ -482,8 +485,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   content: {
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 8,
     paddingBottom: 32,
+  },
+  // 統計の白い枠（学習の記録の数字の枠と同じ角丸）
+  panel: {
+    borderRadius: 12,
+    padding: 16,
   },
   gradeGrid: {
     flexDirection: 'row',

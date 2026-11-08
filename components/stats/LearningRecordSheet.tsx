@@ -358,7 +358,8 @@ export function LearningRecordSheet({ visible, onClose, stats, theme }: Props) {
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
       <Animated.View style={[sheetStyle, styles.sheet, { backgroundColor: theme.colors.background }]}>
-        <View style={[styles.header, { backgroundColor: theme.colors.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16 }]}>
+        {/* ヘッダーはアプリのヘッダーと同じ chrome＋細い線（本文は background の上に白い枠） */}
+        <View style={[styles.header, { backgroundColor: theme.colors.chrome, borderBottomColor: theme.colors.chromeBorder, borderBottomWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: 16, borderTopRightRadius: 16 }]}>
           {/* 設定 ON のときはタイトル横にキーボードアイコンを出し、タップでショートカット一覧を開く（他画面と統一）。 */}
           <Pressable
             onPress={keyboardShortcutsEnabled ? () => setShowShortcutsModal(true) : undefined}

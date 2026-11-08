@@ -1054,7 +1054,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
         <PageViewerModal
           page={stageViewPage}
           kind={block.language === 'sql' ? 'sql' : 'html'}
-          sqlBlockInit={isPreview || stageViewOpen === 'block' ? undefined : block.sqlInit}
+          sqlBlockInit={isPreview || stageViewOpen === 'block' ? undefined : (block.sqlInit ?? '')}
           sqlDeckInit={stageViewOpen === 'block' ? resolveDeckStageSql(deckSqlStages, block) : undefined}
           onClose={closeStageView}
           deckImages={deckHtmlImages}

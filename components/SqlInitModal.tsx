@@ -168,7 +168,7 @@ export function SqlInitModal({ visible, value, onChangeText, onClose, title, hin
               {onTitleChange ? (
                 <TextInput
                   ref={titleRef}
-                  style={[styles.title, styles.titleInput, { color: theme.colors.text, fontSize: theme.fontSize.lg, borderColor: theme.colors.inputBorder }, ringStyle('title')]}
+                  style={[styles.title, styles.titleInput, { backgroundColor: theme.colors.background, color: theme.colors.text, fontSize: theme.fontSize.lg, borderColor: theme.colors.inputBorder }, ringStyle('title')]}
                   onFocus={() => { lastFieldRef.current = 'title'; setTitleFocused(true); setFocusStop('title'); }}
                   onBlur={() => setTitleFocused(false)}
                   value={title ?? ''}

@@ -6,6 +6,10 @@ import { BandColumn } from '@/components/BandColumn';
 import { BAND_BUTTON_SIZE, useBandContent, useVerticalBand } from '@/components/HorizontalSafeAreaLayout';
 import { useTheme } from '@/lib/theme';
 
+/** 複製（アウトライン）の背景。削除・保存と同じくライト/ダークで変えない（ダークの surface だと chrome の上で沈んで見えた） */
+const DUPLICATE_BG = '#FFFFFF';
+const DUPLICATE_DISABLED_ICON = '#9E9E9E';
+
 interface Props {
   /** 閉じる（左端の青い丸 ×）。ヘッダーの × と同じ関数を渡す（未保存なら破棄確認）。 */
   onClose: () => void;
@@ -60,11 +64,11 @@ function FormBandButtons({ onClose, onSave, saveDisabled, onDelete, onDuplicate,
       )}
       {onDuplicate && (
         <TouchableOpacity
-          style={[styles.bandBtn, styles.actionBtnOutline, { borderColor: theme.colors.primary, backgroundColor: theme.colors.surface }, duplicateDisabled && styles.actionBtnDisabled]}
+          style={[styles.bandBtn, styles.actionBtnOutline, { borderColor: theme.colors.primary, backgroundColor: DUPLICATE_BG }, duplicateDisabled && styles.actionBtnDisabled]}
           onPress={onDuplicate}
           disabled={duplicateDisabled}
         >
-          <Ionicons name="copy-outline" size={22} color={duplicateDisabled ? theme.colors.textTertiary : theme.colors.primary} />
+          <Ionicons name="copy-outline" size={22} color={duplicateDisabled ? DUPLICATE_DISABLED_ICON : theme.colors.primary} />
         </TouchableOpacity>
       )}
       <TouchableOpacity
@@ -83,7 +87,8 @@ function FormBottomBarRow({ onClose, onSave, saveDisabled, onDelete, onDuplicate
   const theme = useTheme();
   const { bottom: bottomInset } = useSafeAreaInsets();
   return (
-    <View style={[styles.bottomBar, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border, paddingHorizontal: horizontalPadding, paddingBottom: Math.max(bottomInset, 16) + 12 }]}>
+    // 背景はヘッダー・タブバー・Duo の帯と同じ chrome（テーマの色）・本文との境目は細い線（chromeBorder）＝061 Phase 3 と同じ
+    <View style={[styles.bottomBar, { backgroundColor: theme.colors.chrome, borderTopColor: theme.colors.chromeBorder, paddingHorizontal: horizontalPadding, paddingBottom: Math.max(bottomInset, 16) + 12 }]}>
       <TouchableOpacity style={[styles.closeBtn, { backgroundColor: theme.colors.primary }]} onPress={onClose} hitSlop={6}>
         <Ionicons name="close" size={28} color="#FFF" />
       </TouchableOpacity>
@@ -94,11 +99,11 @@ function FormBottomBarRow({ onClose, onSave, saveDisabled, onDelete, onDuplicate
       )}
       {onDuplicate && (
         <TouchableOpacity
-          style={[styles.actionBtn, styles.actionBtnOutline, { borderColor: theme.colors.primary }, duplicateDisabled && styles.actionBtnDisabled]}
+          style={[styles.actionBtn, styles.actionBtnOutline, { borderColor: theme.colors.primary, backgroundColor: DUPLICATE_BG }, duplicateDisabled && styles.actionBtnDisabled]}
           onPress={onDuplicate}
           disabled={duplicateDisabled}
         >
-          <Ionicons name="copy-outline" size={26} color={duplicateDisabled ? theme.colors.textTertiary : theme.colors.primary} />
+          <Ionicons name="copy-outline" size={26} color={duplicateDisabled ? DUPLICATE_DISABLED_ICON : theme.colors.primary} />
         </TouchableOpacity>
       )}
       <TouchableOpacity

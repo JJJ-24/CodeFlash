@@ -516,6 +516,8 @@
     "sqlDbFromDeckAndBlock": "执行牌组初始化 → 代码块初始化后的结果",
     "sqlDbFromDeck": "执行牌组初始化后的结果",
     "sqlDbFromBlock": "执行代码块初始化后的结果",
+    "sqlSourceDeck": "牌组初始化的源代码",
+    "sqlSourceBlock": "代码块初始化的源代码",
     "sqlStageEditTitle": "编辑牌组初始化 SQL",
     "sqlDbEmpty": "没有数据表",
     "sqlDbLoadFailed": "无法加载数据库。请检查网络连接。",

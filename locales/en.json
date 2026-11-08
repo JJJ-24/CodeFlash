@@ -543,6 +543,8 @@
     "sqlDbFromDeckAndBlock": "Result of running Deck setup → Block setup",
     "sqlDbFromDeck": "Result of running Deck setup",
     "sqlDbFromBlock": "Result of running Block setup",
+    "sqlSourceDeck": "Deck setup source",
+    "sqlSourceBlock": "Block setup source",
     "sqlStageEditTitle": "Edit deck init SQL",
     "sqlDbEmpty": "No tables",
     "sqlDbLoadFailed": "Could not load the database. Check your internet connection.",

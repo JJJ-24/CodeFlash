@@ -545,6 +545,8 @@
     "sqlDbFromDeckAndBlock": "Resultado de ejecutar SQL del mazo → SQL del bloque",
     "sqlDbFromDeck": "Resultado de ejecutar SQL del mazo",
     "sqlDbFromBlock": "Resultado de ejecutar SQL del bloque",
+    "sqlSourceDeck": "Fuente del SQL del mazo",
+    "sqlSourceBlock": "Fuente del SQL del bloque",
     "sqlStageEditTitle": "Editar SQL inicial del mazo",
     "sqlDbEmpty": "No hay tablas",
     "sqlDbLoadFailed": "No se pudo cargar la base de datos. Comprueba la conexión a internet.",

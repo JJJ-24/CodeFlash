@@ -206,6 +206,14 @@ export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, sqlD
     if (sqlBlockInit !== undefined) return t(sqlBlockInit.trim() ? 'editor.sqlDbFromDeckAndBlock' : 'editor.sqlDbFromDeck');
     return null;
   })();
+  // ソースタブの上の一行：どちらの初期化のソースか。データベースタブは両方を流した結果なので、ソースが片方だけだと読めるようにする。
+  // アドレスバーはデッキ側だと初期化の名前しか出ない。出す・出さないの条件はデータベースタブの一行と同じ
+  const sqlSourceTabNote = (() => {
+    if (!isSql) return null;
+    if (sqlDeckInit !== undefined) return t('editor.sqlSourceBlock');
+    if (sqlBlockInit !== undefined) return t('editor.sqlSourceDeck');
+    return null;
+  })();
   const stageId = shown?.id;
   const canEdit = !!editDeckId && !!stageId;
 
@@ -357,15 +365,23 @@ export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, sqlD
         )}
         {activeTab === 'source' && (
           <View style={styles.source}>
-            <ScrollView style={styles.source} contentContainerStyle={styles.sourceContent}>
-              <ScrollView horizontal showsHorizontalScrollIndicator indicatorStyle="white" alwaysBounceHorizontal={false}>
-                <SyntaxHighlightedCode code={sourceText} language={isSql ? 'sql' : isJson ? 'javascript' : 'html'} wrap={false} />
+            {sqlSourceTabNote && (
+              <Text style={[styles.sqlSourceNote, { fontSize: theme.fontSize.xs }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
+                {sqlSourceTabNote}
+              </Text>
+            )}
+            {/* コピーのボタンを本文の右上に置くため、一行の下で包み直す（一行に重ねない） */}
+            <View style={styles.source}>
+              <ScrollView style={styles.source} contentContainerStyle={styles.sourceContent}>
+                <ScrollView horizontal showsHorizontalScrollIndicator indicatorStyle="white" alwaysBounceHorizontal={false}>
+                  <SyntaxHighlightedCode code={sourceText} language={isSql ? 'sql' : isJson ? 'javascript' : 'html'} wrap={false} />
+                </ScrollView>
               </ScrollView>
-            </ScrollView>
-            {/* 本文のコピーは本文の右上（コードブロックと同じ位置） */}
-            <Pressable onPress={copySource} hitSlop={8} style={[styles.copyBtn, copied && { backgroundColor: COPY_DONE_BG }]}>
-              <Ionicons name={copied ? 'checkmark-sharp' : 'copy-outline'} size={Math.round(theme.fontSize.md)} color={copied ? COPY_DONE_COLOR : '#8B949E'} />
-            </Pressable>
+              {/* 本文のコピーは本文の右上（コードブロックと同じ位置） */}
+              <Pressable onPress={copySource} hitSlop={8} style={[styles.copyBtn, copied && { backgroundColor: COPY_DONE_BG }]}>
+                <Ionicons name={copied ? 'checkmark-sharp' : 'copy-outline'} size={Math.round(theme.fontSize.md)} color={copied ? COPY_DONE_COLOR : '#8B949E'} />
+              </Pressable>
+            </View>
           </View>
         )}
       </View>

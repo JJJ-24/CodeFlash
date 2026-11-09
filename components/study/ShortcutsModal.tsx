@@ -92,7 +92,7 @@ export function ShortcutsModal({ visible, onClose, sections, groups, subtitle, m
     const rowOpacity = locked ? 0.4 : 1;
     return (
       <View key={`${item.key}-${item.descKey}`} style={[styles.row, { borderBottomColor: theme.colors.border, opacity: rowOpacity }]}>
-        <View style={[styles.keyBadge, { backgroundColor: theme.colors.background }, (Platform as any).isPad && styles.keyBadgePad]}>
+        <View style={[styles.keyBadge, { backgroundColor: theme.colors.surface }, (Platform as any).isPad && styles.keyBadgePad]}>
           {/* 長いキー（Tab / ⇧Tab・U / D・PgUp/PgDn 等）はアプリ文字大で幅を超えるため、
               必要なときだけ自動縮小して切れないようにする（短いキーは通常サイズのまま）。 */}
           <Text
@@ -127,10 +127,11 @@ export function ShortcutsModal({ visible, onClose, sections, groups, subtitle, m
     return null;
   }
 
-  function renderSectionHeader(title: string, separated = false) {
+  // first＝ヘッダーのすぐ下の分類名。上の線を引かない（ヘッダーの下の線と二重になる）
+  function renderSectionHeader(title: string, separated = false, first = false) {
     const note = sectionNote(title);
     return (
-      <View style={[styles.sectionHeader, { backgroundColor: theme.colors.background, borderTopColor: theme.colors.border }, separated && styles.sectionHeaderSeparator]}>
+      <View style={[styles.sectionHeader, { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border }, separated && styles.sectionHeaderSeparator, first && { borderTopWidth: 0 }]}>
         <Text style={{ color: theme.colors.primary, fontSize: theme.fontSize.sm, fontWeight: '700' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
           {title}
         </Text>
@@ -147,15 +148,20 @@ export function ShortcutsModal({ visible, onClose, sections, groups, subtitle, m
     <Modal visible={shown} transparent animationType="slide" onRequestClose={onClose} onDismiss={restoreAfterAlert}>
       <View style={[styles.overlay, bandAvoid]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
-        <View style={[styles.sheet, { backgroundColor: theme.baseSurface, maxHeight }]}>
-          <Text style={[styles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }, subtitle != null && { paddingBottom: 4 }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
-            {t('settings.keyboardShortcuts')}
-          </Text>
-          {subtitle != null && (
-            <Text style={[styles.subtitle, { color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: '800' }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
-              {`■ ${subtitle}`}
+        {/* 見るだけの画面なので、統計の情報シート（学習の記録・ドーナツ・カードの統計）と同じ作り＝
+            ヘッダーは chrome＋細い線・本文はテーマの色（background）・キーの枠と分類名の帯は白（surface）（2026-11-09）。
+            分類名の帯を白にするのは、区切りをはっきりさせ、カードテーマの色の上で分類名の青が沈まないように */}
+        <View style={[styles.sheet, { backgroundColor: theme.colors.background, maxHeight }]}>
+          <View style={[styles.header, { backgroundColor: theme.colors.chrome, borderBottomColor: theme.colors.chromeBorder }]}>
+            <Text style={[styles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }, subtitle != null && { paddingBottom: 4 }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
+              {t('settings.keyboardShortcuts')}
             </Text>
-          )}
+            {subtitle != null && (
+              <Text style={[styles.subtitle, { color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: '800' }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
+                {`■ ${subtitle}`}
+              </Text>
+            )}
+          </View>
           <ScrollView
             ref={scrollRef}
             onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => { offsetRef.current = e.nativeEvent.contentOffset.y; }}
@@ -180,7 +186,7 @@ export function ShortcutsModal({ visible, onClose, sections, groups, subtitle, m
             ) : sections ? (
               sections.map((section, sectionIndex) => (
                 <View key={section.title}>
-                  {renderSectionHeader(section.title, sectionIndex > 0)}
+                  {renderSectionHeader(section.title, sectionIndex > 0, sectionIndex === 0)}
                   {section.items.map(renderItem)}
                 </View>
               ))
@@ -201,8 +207,13 @@ const styles = StyleSheet.create({
   sheet: {
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
-    paddingTop: 16,
     paddingBottom: 36,
+  },
+  header: {
+    paddingTop: 16,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   title: {
     fontWeight: '700',
@@ -223,7 +234,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   // 2階層グループ（統計）用：グループ見出しは「■ タイトル」の素テキスト（帯なし）。
-  // カテゴリー小見出しは他画面と同じ sectionHeader（帯＋青文字）を流用する。
+  // カテゴリー小見出しは他画面と同じ sectionHeader（白の帯＋青文字）を流用する。
   groupHeader: {
     paddingHorizontal: 20,
     paddingTop: 14,

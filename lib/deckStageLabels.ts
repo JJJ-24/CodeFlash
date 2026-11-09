@@ -43,9 +43,8 @@ export const DECK_STAGE_KEYS = {
     pickerHint: 'editor.deckStagePickerHint',
     /** ブロック側：目のボタンの説明 */
     viewHint: 'editor.deckStageViewHint',
-    /** ブロック側：デッキ土台の行のラベル（文字サイズを大きくしても行に収まる短い名前）。行の説明はトグルと選択で別 */
+    /** ブロック側：デッキ土台の行のラベル（文字サイズを大きくしても行に収まる短い名前）。 */
     rowLabel: 'editor.useDeckHtmlInitLabel',
-    toggleHint: 'editor.useDeckHtmlInitHint',
   },
   sql: {
     title: 'deck.sqlInitLabel',
@@ -62,6 +61,5 @@ export const DECK_STAGE_KEYS = {
     pickerHint: 'editor.deckSqlStagePickerHint',
     viewHint: 'editor.deckSqlStageViewHint',
     rowLabel: 'editor.useDeckSqlInitLabel',
-    toggleHint: 'editor.useDeckSqlInitHint',
   },
 } as const satisfies Record<DeckStageKind, Record<string, string>>;

@@ -1501,7 +1501,7 @@ export function BlockEditor({
           return;
         }
         if (ff) return;
-        // 058：土台・初期化の止まり先。Return＝欄を開いて入力を始める／デッキ土台が2つ以上なら一覧を開く
+        // 058：土台・初期化の止まり先。Return＝欄を開いて入力を始める／デッキ土台なら一覧を開く
         //（プレビューの止まり先は「デッキのページ」だけで、本体の編集はしない＝下の startEditFocusedBlock へ行かない）
         const sub = focusedSubRef.current;
         const idx = focusedBlockIndexRef.current;
@@ -1521,9 +1521,9 @@ export function BlockEditor({
             setStageViewTriggerMap((prev) => ({ ...prev, [block._key]: (prev[block._key] ?? 0) + 1 }));
           } else if (sub === "sqlInit" || sub === "htmlInit") {
             setInitEditTriggerMap((prev) => ({ ...prev, [block._key]: { sub, n: (prev[block._key]?.n ?? 0) + 1 } }));
-          } else if (sub === "htmlStage" && (deckHtmlStages?.length ?? 0) > 1) {
+          } else if (sub === "htmlStage") {
             setStageChoice({ key: block._key, kind: "html" });
-          } else if (sub === "sqlStage" && (deckSqlStages?.length ?? 0) > 1) {
+          } else if (sub === "sqlStage") {
             setStageChoice({ key: block._key, kind: "sql" });
           }
           return;
@@ -1555,13 +1555,6 @@ export function BlockEditor({
           updateBlock(tab, block._key, { previewInit: !code.previewInit });
         } else if (sub === "pyPagesShow") {
           updateBlock(tab, block._key, deckPagesShownPatch(code, !deckPagesShown(code)));
-        } else if (sub === "htmlStage" && deckHtmlStages?.length === 1) {
-          // 土台1つ＝トグル。ON に戻すときは宙に浮いた選択 id も消す（DeckStagePicker の onPickDefault と同じ）
-          const on = activeDeckStageId(deckHtmlStages, code.noDeckHtmlInit, code.deckStageId) !== null;
-          updateBlock(tab, block._key, on ? { noDeckHtmlInit: true } : { noDeckHtmlInit: false, deckStageId: undefined });
-        } else if (sub === "sqlStage" && deckSqlStages?.length === 1) {
-          const on = activeDeckStageId(deckSqlStages, code.noDeckSqlInit, code.deckSqlStageId) !== null;
-          updateBlock(tab, block._key, on ? { noDeckSqlInit: true } : { noDeckSqlInit: false, deckSqlStageId: undefined });
         }
       },
     },
@@ -1925,7 +1918,7 @@ export function BlockEditor({
         onToggle={(id) => setTagIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))}
         onClose={() => setTagPickerVisible(false)}
       />
-      {/* 058：デッキ土台が2つ以上のブロックで、どれを積むかを選ぶ一覧（止まり先で Return） */}
+      {/* 058：デッキ土台のあるブロックで、どれを積むかを選ぶ一覧（止まり先で Return） */}
       {(() => {
         const block = stageChoice ? currentBlocks.find((b) => b._key === stageChoice.key) as (CodeBlock & { _key: string }) | undefined : undefined;
         const kind = stageChoice?.kind ?? "html";

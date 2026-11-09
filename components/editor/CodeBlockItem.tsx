@@ -243,7 +243,7 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
   const deckStage = isPro ? resolveDeckStageHtml(deckHtmlStages, block) : '';
   const blockStage = isPro ? (block.htmlInit ?? '') : '';
   const htmlInits = isWebLang ? [deckStage, blockStage] : undefined;
-  // 044: デッキ土台の選択 UI 用。土台が1つだけなら従来の ON/OFF トグル、2つ以上でチップの選択になる。
+  // 044: デッキ土台の選択 UI 用。土台の数によらず折りたたみの行＋チップの選択（2026-11-09 に1つのときのトグルを廃止）。
   const deckStages = deckHtmlStages ?? [];
   // 選択中の土台。deckStageId 未指定なら先頭。**削除済みの id を指しているときは null**
   // （＝効果としては「使わない」なので、そのようにハイライトする）。
@@ -807,7 +807,6 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                 activeStageId={activeSqlStageId}
                 onPickNone={() => onChange({ noDeckSqlInit: true })}
                 onPickStage={(id) => onChange({ noDeckSqlInit: false, deckSqlStageId: id })}
-                onPickDefault={() => onChange({ noDeckSqlInit: false, deckSqlStageId: undefined })}
               />
               {subRing('sqlStage')}
             </View>
@@ -909,7 +908,6 @@ export function CodeBlockItem({ block, isPreview, onChange, onDelete, onRunStart
                 activeStageId={activeStageId}
                 onPickNone={() => onChange({ noDeckHtmlInit: true })}
                 onPickStage={(id) => onChange({ noDeckHtmlInit: false, deckStageId: id })}
-                onPickDefault={() => onChange({ noDeckHtmlInit: false, deckStageId: undefined })}
               />
               {subRing('htmlStage')}
             </View>
@@ -1147,7 +1145,7 @@ langBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   langChevron: { color: '#9CDCFE' },
   headerRight: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
   execLabel: { color: '#9E9E9E' },
-  // 044: デッキ土台の選択チップ（土台が2つ以上のときだけ出る）
+  // 044: デッキ土台の選択チップ
   stageChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
   stageChip: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, maxWidth: 160 },
   execSwitch: { transform: [{ scaleX: 0.85 }, { scaleY: 0.85 }], alignSelf: 'center' },

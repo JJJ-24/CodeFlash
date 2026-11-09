@@ -255,12 +255,13 @@ export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, sqlD
     setTimeout(() => setCopied(false), 1000);
   }, [sourceText]);
 
-  // V＝[プレビュー｜ソース] 切替（058 のプレビュー枠の V と同じ）・B＝前のページへ・P＝土台を直す・Esc＝閉じる
+  // V＝[プレビュー｜ソース] 切替（058 のプレビュー枠の V と同じ）・B＝前のページへ（初期化SQLは無し）・P＝土台を直す・Esc＝閉じる
   // 土台を直している間は編集面が Esc・⌘S を受け持つ
   useKeyCommands([
     ...(KEY_ESCAPE ? [{ input: KEY_ESCAPE, handler: onClose }] : []),
     { input: 'v', handler: () => { if (!isJson) setTab((v) => (v === 'preview' ? 'source' : 'preview')); } },
-    { input: 'b', handler: goBack },
+    // B＝前のページへ。初期化SQLは ‹ を出さないので登録もしない
+    ...(isSql ? [] : [{ input: 'b', handler: goBack }]),
     { input: 'p', handler: startEdit },
   ], visible && draft === null);
 
@@ -272,16 +273,19 @@ export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, sqlD
             <HeaderGlassButton icon="close" color="#E5E7EB" scheme="dark" onPress={onClose} />
           </View>
           {/* 戻れないときも出しておき、‹ をグレーにして押せなくする（ブラウザと同じ）＝リンクをたどってもアドレスバーの位置が動かない。
-              隠すと ✕ とアドレスバーの間が理由の分からない空きに見えた（2026-11-07）。ガラスには不透明度をかけない */}
-          <View style={styles.headerGlassBtn}>
-            <HeaderGlassButton
-              icon="chevron-back"
-              color={history.length > 0 ? '#E5E7EB' : '#6E7681'}
-              scheme="dark"
-              onPress={goBack}
-              disabled={history.length === 0}
-            />
-          </View>
+              隠すと ✕ とアドレスバーの間が理由の分からない空きに見えた（2026-11-07）。ガラスには不透明度をかけない。
+              初期化SQLは場所ごと出さない＝リンクが無く一度も押せるようにならない（グレーだと何かすれば押せると期待させる・2026-11-09） */}
+          {!isSql && (
+            <View style={styles.headerGlassBtn}>
+              <HeaderGlassButton
+                icon="chevron-back"
+                color={history.length > 0 ? '#E5E7EB' : '#6E7681'}
+                scheme="dark"
+                onPress={goBack}
+                disabled={history.length === 0}
+              />
+            </View>
+          )}
           {/* アドレスバーの役。長い URL は中ほどを省略（ホストとパスの末尾が残る） */}
           <View style={styles.addressBar}>
             <Ionicons

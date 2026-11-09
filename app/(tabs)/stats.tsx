@@ -50,6 +50,9 @@ import { todayLocalRange } from '@/lib/database/utils';
 import { CollapsibleSectionTitle } from '@/components/CollapsibleSectionTitle';
 import ActivityHeatmap from '@/components/stats/ActivityHeatmap';
 import { CardStatsSheet } from '@/components/stats/CardStatsSheet';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
+import { SheetModal } from '@/components/SheetModal';
+import { pickerStyles, usePickerSheetBottom } from '@/components/MultiSelectPickerModal';
 import { LearningRecordSheet } from '@/components/stats/LearningRecordSheet';
 import { STREAK_MEDALS, SURPRISE_STREAKS } from '@/lib/stats/badges';
 import { InfoModal } from '@/components/InfoModal';
@@ -586,6 +589,7 @@ function DonutSheet({
   const panelMaxWidth = Math.min(screenWidth * 0.92, 520) - 32;
   const sheetY = useSharedValue(screenHeight);
   const overlayOpacity = useSharedValue(0);
+  const bandAvoid = useBandAvoidingStyle();
 
   useEffect(() => {
     if (visible) {
@@ -601,9 +605,10 @@ function DonutSheet({
   const overlayStyle = useAnimatedStyle(() => ({ opacity: overlayOpacity.value }));
 
   return (
+    <SheetModal visible={visible} closeMs={250} onRequestClose={onClose}>
     <View
       pointerEvents={visible ? 'box-none' : 'none'}
-      style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]}
+      style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }, bandAvoid]}
     >
       <Animated.View style={[StyleSheet.absoluteFill, overlayStyle, { backgroundColor: 'rgba(0,0,0,0.4)' }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
@@ -641,6 +646,7 @@ function DonutSheet({
         </ScrollView>
       </Animated.View>
     </View>
+    </SheetModal>
   );
 }
 
@@ -654,7 +660,6 @@ const sheetStyles = StyleSheet.create({
   // ドーナツのシートの白い枠（学習の記録の数字の枠と同じ角丸）
   panel: { borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, width: '100%', alignSelf: 'center' },
   body: { paddingHorizontal: 16, paddingBottom: 16 },
-  doneBtn: { paddingVertical: 16, alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth },
 });
 
 function DeckPickerSheet({
@@ -678,6 +683,9 @@ function DeckPickerSheet({
   const { height: screenHeight } = useWindowDimensions();
   const sheetY = useSharedValue(screenHeight);
   const overlayOpacity = useSharedValue(0);
+  const bandAvoid = useBandAvoidingStyle();
+  // 見出し・✕・最大の高さ・下端の余白は検索／タグの選ぶシートと同じ（pickerStyles・usePickerSheetBottom）
+  const sheetBottom = usePickerSheetBottom();
 
   useEffect(() => {
     if (visible) {
@@ -716,20 +724,19 @@ function DeckPickerSheet({
   });
 
   return (
+    <SheetModal visible={visible} closeMs={250} onRequestClose={onClose}>
     <View
       pointerEvents={visible ? 'box-none' : 'none'}
-      style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]}
+      style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }, bandAvoid]}
     >
       <Animated.View style={[StyleSheet.absoluteFill, overlayStyle, { backgroundColor: 'rgba(0,0,0,0.4)' }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
-      <Animated.View style={[sheetStyle, sheetStyles.sheet, { backgroundColor: theme.colors.surface }]}>
-        <View style={sheetStyles.header}>
-          <Text style={[sheetStyles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
-            {t('stats.gradeRankingDeckTitle')}
-          </Text>
-        </View>
-        <View style={sheetStyles.closeBtn}>
+      <Animated.View style={[sheetStyle, pickerStyles.sheet, sheetBottom, { backgroundColor: theme.colors.surface }]}>
+        <Text style={[pickerStyles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
+          {t('stats.gradeRankingDeckTitle')}
+        </Text>
+        <View style={pickerStyles.closeBtn}>
           <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
         </View>
         <ScrollView
@@ -737,7 +744,7 @@ function DeckPickerSheet({
           onScroll={(e) => { scrollYRef.current = e.nativeEvent.contentOffset.y; }}
           onLayout={(e) => { viewportHRef.current = e.nativeEvent.layout.height; }}
           scrollEventThrottle={16}
-          style={{ maxHeight: 400 }}
+          style={{ flexShrink: 1 }}
           contentContainerStyle={sheetStyles.body}
         >
           {/* すべてのデッキ */}
@@ -802,7 +809,7 @@ function DeckPickerSheet({
           })}
         </ScrollView>
         <Pressable
-          style={[sheetStyles.doneBtn, { borderTopColor: theme.colors.border }]}
+          style={[pickerStyles.cancel, { borderTopColor: theme.colors.border }]}
           onPress={onClose}
         >
           <Text style={{ color: theme.colors.primary, fontSize: theme.fontSize.md, fontWeight: '600' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
@@ -812,6 +819,7 @@ function DeckPickerSheet({
         </Pressable>
       </Animated.View>
     </View>
+    </SheetModal>
   );
 }
 
@@ -832,6 +840,9 @@ function PeriodPickerSheet({
   const { height: screenHeight } = useWindowDimensions();
   const sheetY = useSharedValue(screenHeight);
   const overlayOpacity = useSharedValue(0);
+  const bandAvoid = useBandAvoidingStyle();
+  // 見出し・✕・最大の高さ・下端の余白は検索／タグの選ぶシートと同じ（pickerStyles・usePickerSheetBottom）
+  const sheetBottom = usePickerSheetBottom();
 
   useEffect(() => {
     if (visible) {
@@ -878,20 +889,19 @@ function PeriodPickerSheet({
   ], visible);
 
   return (
+    <SheetModal visible={visible} closeMs={250} onRequestClose={onClose}>
     <View
       pointerEvents={visible ? 'box-none' : 'none'}
-      style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]}
+      style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }, bandAvoid]}
     >
       <Animated.View style={[StyleSheet.absoluteFill, overlayStyle, { backgroundColor: 'rgba(0,0,0,0.4)' }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
-      <Animated.View style={[sheetStyle, sheetStyles.sheet, { backgroundColor: theme.colors.surface }]}>
-        <View style={sheetStyles.header}>
-          <Text style={[sheetStyles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
-            {t('stats.gradeRankingPeriodTitle')}
-          </Text>
-        </View>
-        <View style={sheetStyles.closeBtn}>
+      <Animated.View style={[sheetStyle, pickerStyles.sheet, sheetBottom, { backgroundColor: theme.colors.surface }]}>
+        <Text style={[pickerStyles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
+          {t('stats.gradeRankingPeriodTitle')}
+        </Text>
+        <View style={pickerStyles.closeBtn}>
           <HeaderGlassButton icon="close" color={theme.colors.textSecondary} onPress={onClose} />
         </View>
         <View style={sheetStyles.body}>
@@ -928,6 +938,7 @@ function PeriodPickerSheet({
         </View>
       </Animated.View>
     </View>
+    </SheetModal>
   );
 }
 

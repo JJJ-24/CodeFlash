@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { DoneFocusRing, useMultiSelectKeys } from '@/hooks/useMultiSelectKeys';
@@ -35,6 +36,7 @@ const ALL_ID = '__all__';
 export function MultiSelectPickerModal({ visible, title, allLabel, items, selectedIds, onToggle, onClearAll, onClose, onDismiss }: Props) {
   const theme = useTheme();
   const bandAvoid = useBandAvoidingStyle();
+  const sheetBottom = usePickerSheetBottom();
   const { t } = useTranslation();
   const allActive = selectedIds.length === 0;
 
@@ -59,7 +61,7 @@ export function MultiSelectPickerModal({ visible, title, allLabel, items, select
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={onDismiss}>
       <Pressable style={[pickerStyles.overlay, bandAvoid]} onPress={onClose}>
-        <Pressable style={[pickerStyles.sheet, { backgroundColor: theme.colors.surface }]} onPress={() => {}}>
+        <Pressable style={[pickerStyles.sheet, sheetBottom, { backgroundColor: theme.colors.surface }]} onPress={() => {}}>
           <Text style={[pickerStyles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
             {title}
           </Text>
@@ -112,7 +114,16 @@ export function MultiSelectPickerModal({ visible, title, allLabel, items, select
   );
 }
 
-/** 検索のデッキ絞り込みピッカー（`DeckMultiSelectPickerModal`）も同じ見た目で使う */
+/**
+ * 下からの選ぶシートの下端の余白＝端末の下の安全領域の分（Face ID の iPhone 34・iPad 20・ホームボタンの iPhone 0）。
+ * 一番下の「完了」「キャンセル」がホームインジケーターに重ならないように。選ぶシートは全部これでそろえる
+ * （かつて統計だけ 32 固定・ほかは 0 で、「完了」の下の高さが画面ごとに違った・2026-11-09）
+ */
+export function usePickerSheetBottom() {
+  return { paddingBottom: useSafeAreaInsets().bottom };
+}
+
+/** 検索のデッキ絞り込みピッカー（`DeckMultiSelectPickerModal`）・統計のデッキ／期間の選択も同じ見た目で使う */
 export const pickerStyles = StyleSheet.create({
   overlay: {
     flex: 1,

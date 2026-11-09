@@ -37,7 +37,7 @@ import { useTheme, MAX_FONT_MULTIPLIER, SHADOW, themedFrameBorder } from '@/lib/
 import { useResponsiveSize } from '@/lib/useResponsiveSize';
 import { resolveTagColor } from '@/lib/tagColors';
 import { DeckIcon } from '@/components/DeckIcon';
-import { MultiSelectPickerModal, pickerStyles, type PickerItem } from '@/components/MultiSelectPickerModal';
+import { MultiSelectPickerModal, pickerStyles, usePickerSheetBottom, type PickerItem } from '@/components/MultiSelectPickerModal';
 import { InfoModal } from '@/components/InfoModal';
 import { InfoContent } from '@/components/InfoContent';
 import { localizeSections, ShortcutsModal } from '@/components/study/ShortcutsModal';
@@ -109,6 +109,7 @@ interface DeckMultiSelectPickerProps {
 function DeckMultiSelectPickerModal({ visible, allLabel, decks, selectedIds, onToggle, onClearAll, onClose, onDismiss }: DeckMultiSelectPickerProps) {
   const theme = useTheme();
   const bandAvoid = useBandAvoidingStyle();
+  const sheetBottom = usePickerSheetBottom();
   const { t } = useTranslation();
   const deckSortOrder = useSettingsStore((s) => s.deckSortOrder);
   const sorted = useMemo(() => sortDecks(decks, deckSortOrder), [decks, deckSortOrder]);
@@ -134,7 +135,7 @@ function DeckMultiSelectPickerModal({ visible, allLabel, decks, selectedIds, onT
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={onDismiss}>
       <Pressable style={[pickerStyles.overlay, bandAvoid]} onPress={onClose}>
-        <Pressable style={[pickerStyles.sheet, { backgroundColor: theme.colors.surface }]} onPress={() => {}}>
+        <Pressable style={[pickerStyles.sheet, sheetBottom, { backgroundColor: theme.colors.surface }]} onPress={() => {}}>
           <Text style={[pickerStyles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
             {t('card.filterByDeck')}
           </Text>

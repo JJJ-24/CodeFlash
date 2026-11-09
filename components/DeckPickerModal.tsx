@@ -13,6 +13,8 @@ import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { useSettingsStore } from '@/store/settings';
 import type { Deck } from '@/types';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
+import { usePickerSheetBottom } from '@/components/MultiSelectPickerModal';
+import { isRemoteKeyboardEvent } from '@/lib/keyboardEvent';
 import { PickerFocusRing } from '@/components/settings/pickerRow';
 
 interface Props {
@@ -30,6 +32,15 @@ interface Props {
 export function DeckPickerModal({ visible, title, decks, onSelect, onClose, showCardCount = false, emptyMessage, onCreateDeck }: Props) {
   const theme = useTheme();
   const bandAvoid = useBandAvoidingStyle();
+  const sheetBottom = usePickerSheetBottom();
+  // 画面キーボードが出ている間（新しいデッキ名の入力中）は下端の余白を外す＝シートはキーボードの上に乗るので、
+  // ホームインジケーターの分を空けるとキーボードとの間に隙間ができる。ハードキーボードで入力中は画面キーボードが出ないので残す
+  const [softKeyboardShown, setSoftKeyboardShown] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardWillShow', (e) => { if (!isRemoteKeyboardEvent(e)) setSoftKeyboardShown(true); });
+    const hide = Keyboard.addListener('keyboardWillHide', (e) => { if (!isRemoteKeyboardEvent(e)) setSoftKeyboardShown(false); });
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const { t } = useTranslation();
   const deckSortOrder = useSettingsStore((s) => s.deckSortOrder);
   const sortedDecks = useMemo(() => sortDecks(decks, deckSortOrder), [decks, deckSortOrder]);
@@ -168,7 +179,7 @@ export function DeckPickerModal({ visible, title, decks, onSelect, onClose, show
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Pressable style={[styles.overlay, bandAvoid]} onPress={onClose}>
-          <Pressable style={[styles.sheet, { backgroundColor: theme.colors.surface }]} onPress={() => {}}>
+          <Pressable style={[styles.sheet, !softKeyboardShown && sheetBottom, { backgroundColor: theme.colors.surface }]} onPress={() => {}}>
             <Text style={[styles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
               {title}
             </Text>

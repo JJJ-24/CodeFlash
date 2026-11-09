@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   BackHandler,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +23,7 @@ import Animated, {
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 
 import { HeaderGlassButton } from '@/components/GlassBackButton';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 import { getCardPreview } from '@/lib/cardPreview';
 import { getCardById } from '@/lib/database/cards';
 import { getDeckById } from '@/lib/database/decks';
@@ -64,6 +66,7 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
   const visible = cardId !== null;
   const [mounted, setMounted] = useState(visible);
   const progress = useSharedValue(visible ? 1 : 0);
+  const bandAvoid = useBandAvoidingStyle();
 
   // 開いたら描画を始める（閉じるときはアニメーションの終わりで外す）（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
   if (visible && !mounted) setMounted(true);
@@ -162,12 +165,15 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
 
   if (!mounted) return null;
 
+  // RN Modal に載せる＝ヘッダー・タブバー・Duo の帯まで覆う（統計タブでは画面の中に重ねるとタブバーが押せた・2026-11-09）。
+  // 提示は animationType="none"＝開いた直後からタッチが届く。外すのはアニメーションの終わり（mounted）
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <Modal visible transparent animationType="none" onRequestClose={onClose}>
+    <View style={StyleSheet.absoluteFill} pointerEvents={visible ? 'box-none' : 'none'}>
       <Animated.View style={[styles.overlay, overlayStyle]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
-      <Animated.View style={[styles.sheetWrapper, sheetStyle]} pointerEvents="box-none">
+      <Animated.View style={[styles.sheetWrapper, bandAvoid, sheetStyle]} pointerEvents="box-none">
         {/* 学習の記録と同じ作り＝ヘッダーは chrome＋細い線・本文は background・統計は白い枠の中 */}
         <View style={[styles.sheet, { backgroundColor: theme.colors.background }]}>
         {/* Header（全幅・タイトル中央） */}
@@ -345,6 +351,7 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
         </View>
       </Animated.View>
     </View>
+    </Modal>
   );
 }
 

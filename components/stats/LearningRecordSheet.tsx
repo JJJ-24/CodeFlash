@@ -4,6 +4,7 @@
 // ドーナツグラフ側（正答率/学習日数/平均時間）と重複しない指標に絞っている。無料機能。
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { FontAwesome5, Ionicons, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +17,9 @@ import { useSettingsStore, type RecordSheetMode } from '@/store/settings';
 import { MAX_FONT_MULTIPLIER, FILTER_COLORS, themedFrameBorder, type AppTheme } from '@/lib/theme';
 import { useResponsiveSize } from '@/lib/useResponsiveSize';
 import { InfoContent } from '@/components/InfoContent';
+import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 import { InfoModal } from '@/components/InfoModal';
+import { SheetModal } from '@/components/SheetModal';
 import { localizeSections, ShortcutsModal } from '@/components/study/ShortcutsModal';
 import type { LifetimeStats } from '@/lib/database/reviews';
 import { formatDateLabel } from '@/lib/dateLabels';
@@ -86,6 +89,8 @@ export function LearningRecordSheet({ visible, onClose, stats, theme }: Props) {
   const { height: screenHeight } = useWindowDimensions();
   const sheetY = useSharedValue(screenHeight);
   const overlayOpacity = useSharedValue(0);
+  const bandAvoid = useBandAvoidingStyle();
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     if (visible) {
@@ -349,15 +354,18 @@ export function LearningRecordSheet({ visible, onClose, stats, theme }: Props) {
   const activeModeLabel = t(RECORD_MODES.find((m) => m.key === mode)?.labelKey ?? 'stats.recordModeTotal');
   const modeInfoRows = [...rightBlocks, ...(leftBottomBlock ? [leftBottomBlock] : [])];
 
+  // RN Modal に載せる＝ヘッダー・タブバー・Duo の帯まで覆う（`SheetModal`）。中の ⓘ・ショートカット一覧は children の中＝入れ子
   return (
+    <SheetModal visible={visible} closeMs={250} onRequestClose={onClose}>
     <View
       pointerEvents={visible ? 'box-none' : 'none'}
-      style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]}
+      style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }, bandAvoid]}
     >
       <Animated.View style={[StyleSheet.absoluteFill, overlayStyle, { backgroundColor: 'rgba(0,0,0,0.4)' }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
-      <Animated.View style={[sheetStyle, styles.sheet, { backgroundColor: theme.colors.background }]}>
+      {/* タブバーの上ではなく画面の下端まで来るので、ホームインジケーターの分は下げる（他のシートの 32 と同じくらい） */}
+      <Animated.View style={[sheetStyle, styles.sheet, { backgroundColor: theme.colors.background, paddingBottom: Math.max(24, insets.bottom) }]}>
         {/* ヘッダーはアプリのヘッダーと同じ chrome＋細い線（本文は background の上に白い枠） */}
         <View style={[styles.header, { backgroundColor: theme.colors.chrome, borderBottomColor: theme.colors.chromeBorder, borderBottomWidth: StyleSheet.hairlineWidth, borderTopLeftRadius: 16, borderTopRightRadius: 16 }]}>
           {/* 設定 ON のときはタイトル横にキーボードアイコンを出し、タップでショートカット一覧を開く（他画面と統一）。 */}
@@ -692,6 +700,7 @@ export function LearningRecordSheet({ visible, onClose, stats, theme }: Props) {
         sections={localizeSections(RECORD_SHEET_SHORTCUT_SECTIONS, t)}
       />
     </View>
+    </SheetModal>
   );
 }
 

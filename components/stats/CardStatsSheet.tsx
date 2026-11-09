@@ -24,6 +24,7 @@ import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 
 import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
+import { gradeCountGap, statsPanelWidth, STATS_PANEL_PADDING_H, useDigitEm, useGradeCountFontSize } from '@/components/stats/gradeCountSize';
 import { getCardPreview } from '@/lib/cardPreview';
 import { getCardById } from '@/lib/database/cards';
 import { getDeckById } from '@/lib/database/decks';
@@ -54,7 +55,8 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
   const theme = useTheme();
   const db = useSQLiteContext();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-  const sheetMaxWidth = Math.min(screenWidth * 0.92, 520);
+  // 中身の幅（左右の余白 16 込み）＝白い枠が画面の端から 16pt 内側・最大 488（ドーナツと同じ＝statsPanelWidth）
+  const sheetMaxWidth = statsPanelWidth(screenWidth) + 32;
 
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState<CardGradeStats | null>(null);
@@ -67,6 +69,11 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
   const [mounted, setMounted] = useState(visible);
   const progress = useSharedValue(visible ? 1 : 0);
   const bandAvoid = useBandAvoidingStyle();
+  // 評価の数字の大きさ＝ドーナツと同じ計算（components/stats/gradeCountSize.tsx）。フックなので早期 return より前で呼ぶ
+  const { digitEm, probe: digitProbe } = useDigitEm(styles.gradeCount);
+  const { fontSize: gradeCountFontSize, onRowLayout: onGradeRowLayout } = useGradeCountFontSize(
+    theme, [stats?.again ?? 0, stats?.hard ?? 0, stats?.good ?? 0, stats?.easy ?? 0], digitEm, 4,
+  );
 
   // 開いたら描画を始める（閉じるときはアニメーションの終わりで外す）（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
   if (visible && !mounted) setMounted(true);
@@ -248,10 +255,11 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
             <View style={[styles.sectionSeparator, { backgroundColor: theme.colors.border, marginTop: 12 }]} />
 
             {/* Grade counts */}
-            <View style={[styles.gradeGrid, { marginTop: 12 }]}>
+            <View style={[styles.gradeGrid, { marginTop: 12, gap: gradeCountGap(theme) }]} onLayout={onGradeRowLayout}>
+              {digitProbe}
               {GRADE_LABELS.map((labelKey, i) => (
                 <View key={i} style={styles.gradeCell}>
-                  <Text style={[styles.gradeCount, { color: GRADE_COLOR_LIST[i], fontSize: theme.fontSize.xl }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
+                  <Text style={[styles.gradeCount, { color: GRADE_COLOR_LIST[i], fontSize: gradeCountFontSize }]} numberOfLines={1} allowFontScaling={false}>
                     {counts[i]}
                   </Text>
                   <Text style={[styles.gradeLabel, { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
@@ -499,11 +507,11 @@ const styles = StyleSheet.create({
   // 統計の白い枠（学習の記録の数字の枠と同じ角丸）
   panel: {
     borderRadius: 12,
-    padding: 16,
+    paddingVertical: 16,
+    paddingHorizontal: STATS_PANEL_PADDING_H,
   },
   gradeGrid: {
     flexDirection: 'row',
-    gap: 8,
   },
   gradeCell: {
     flex: 1,
@@ -512,6 +520,7 @@ const styles = StyleSheet.create({
   },
   gradeCount: {
     fontWeight: '700',
+    fontVariant: ['tabular-nums'],
   },
   gradeLabel: {
     fontWeight: '600',

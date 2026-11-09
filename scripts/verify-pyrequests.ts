@@ -260,6 +260,9 @@ check('T8 本文の変更は違う', !sameCard({}, { content: 'y' }));
 check('T8 ブロック土台の変更は違う', !sameCard({}, { htmlInit: '<p></p>' }));
 check('T8 学習画面の表示の設定の変更は違う', !sameCard({}, { showDeckPages: true }));
 check('T8 タグの変更は違う', !isSameCardContent(cardWith({}), { ...cardWith({}), tagIds: ['t'] }, compareStages, compareStages));
+check('T8 削除済みの土台を指したまま A → 使わない と戻しても同じ', sameCard({ deckStageId: 'gone' }, { noDeckHtmlInit: true, deckStageId: 's1' }));
+check('T8 削除済みの土台を指したまま A にしたら違う', !sameCard({ deckStageId: 'gone' }, { noDeckHtmlInit: false, deckStageId: 's1' }));
+check('T8 削除済みの初期化SQLも同じ', sameCard({ deckSqlStageId: 'gone' }, { noDeckSqlInit: true, deckSqlStageId: 's2' }));
 check('T8 土台の無いデッキでも比べられる', isSameCardContent(cardWith({}), cardWith({ noDeckHtmlInit: false }), [], []));
 
 // ---- 4. ページの中のリンク（ページを見る画面）--------------------------------------

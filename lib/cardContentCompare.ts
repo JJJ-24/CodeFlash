@@ -1,3 +1,4 @@
+import { activeDeckStageId } from '@/lib/codeBlockStops';
 import type { Block, CodeBlock, DeckStage } from '@/types';
 
 interface CardContent {
@@ -8,19 +9,18 @@ interface CardContent {
 }
 
 /** 無いのと同じ意味の値（`false`・空文字）を持てる任意項目 */
-const OPTIONAL_FIELDS = ['noDeckHtmlInit', 'noDeckSqlInit', 'previewInit', 'sqlInit', 'htmlInit'] as const;
-
-/** 土台の選択を「実際に使う土台」でそろえる（未指定＝先頭。使わないブロックでは選択 id に意味が無い）。 */
-function canonicalStage(off: boolean | undefined, selectedId: string | undefined, stages: DeckStage[]): string | undefined {
-  return off ? undefined : selectedId ?? stages[0]?.id;
-}
+const OPTIONAL_FIELDS = ['previewInit', 'sqlInit', 'htmlInit'] as const;
 
 function canonicalBlock(block: Block, htmlStages: DeckStage[], sqlStages: DeckStage[]): unknown {
   if (block.type !== 'code') return block;
+  // 土台の選択は「実際に使う土台」1つでそろえる（「使わない」の印・選択 id は比べない）。
+  // 未指定＝先頭／使わない＝無し／**削除済みの土台の id＝無し**（積まない＝画面では「使わない」と同じ表示）。
+  // 削除済みの id を指したブロックで 土台A → 使わない と戻すと、保存データは「使わない＋A」に変わるが使う土台は同じく無し
+  const { noDeckHtmlInit: _h, noDeckSqlInit: _s, ...rest } = block;
   const code: Partial<CodeBlock> = {
-    ...block,
-    deckStageId: canonicalStage(block.noDeckHtmlInit, block.deckStageId, htmlStages),
-    deckSqlStageId: canonicalStage(block.noDeckSqlInit, block.deckSqlStageId, sqlStages),
+    ...rest,
+    deckStageId: activeDeckStageId(htmlStages, block.noDeckHtmlInit, block.deckStageId) ?? undefined,
+    deckSqlStageId: activeDeckStageId(sqlStages, block.noDeckSqlInit, block.deckSqlStageId) ?? undefined,
   };
   for (const field of OPTIONAL_FIELDS) if (!code[field]) delete code[field];
   // 項目の並びもそろえる（編集で足した項目は後ろに付く）

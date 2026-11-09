@@ -520,17 +520,20 @@ const styles = StyleSheet.create({
   sectionSeparator: {
     height: StyleSheet.hairlineWidth,
   },
+  // ドーナツのシートの「正答率・学習・平均」と同じ並べ方＝3つで幅を等分（各項目の中央寄せ）。
+  // かつては幅 100 固定＋間隔 32 で、白い枠より広く左右の項目が端に張り付き、真ん中との間が空いて見えた
   statRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 32,
+    justifyContent: 'space-around',
+    alignSelf: 'center',
+    width: '100%',
     paddingTop: 16,
     paddingBottom: 4,
   },
   statItem: {
     alignItems: 'center',
     gap: 4,
-    width: 100,
+    flex: 1,
   },
   statValue: { fontWeight: '700' },
   reviewDatesRow: {

@@ -270,7 +270,7 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
             <View style={styles.statRow}>
               <View style={styles.statItem}>
                 <Text
-                  style={[styles.statValue, { color: theme.colors.text, fontSize: theme.fontSize.md }]}
+                  style={[styles.statValue, { color: theme.colors.text, fontSize: theme.fontSize.xl }]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
@@ -286,7 +286,7 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
               </View>
               <View style={styles.statItem}>
                 <Text
-                  style={[styles.statValue, { color: theme.colors.text, fontSize: theme.fontSize.md }]}
+                  style={[styles.statValue, { color: theme.colors.text, fontSize: theme.fontSize.xl }]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
@@ -302,7 +302,7 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
               </View>
               <View style={styles.statItem}>
                 <Text
-                  style={[styles.statValue, { color: theme.colors.text, fontSize: theme.fontSize.md }]}
+                  style={[styles.statValue, { color: theme.colors.text, fontSize: theme.fontSize.xl }]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
@@ -535,7 +535,8 @@ const styles = StyleSheet.create({
     gap: 4,
     flex: 1,
   },
-  statValue: { fontWeight: '700' },
+  // ドーナツのシートの「正答率・学習・平均」と同じ大きさ（xl）・桁で幅が揺れない数字
+  statValue: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   reviewDatesRow: {
     flexDirection: 'row',
     justifyContent: 'center',

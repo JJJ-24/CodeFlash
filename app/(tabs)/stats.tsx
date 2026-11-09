@@ -220,6 +220,12 @@ function GradeDistPieChart({ dist, theme, extraStats, header, grayLabel, bottomS
 }) {
   const { t } = useTranslation();
   const { width: screenWidth } = useWindowDimensions();
+  const rs = useResponsiveSize();
+  // 評価の行の実際の幅（マスの幅から数字の大きさの上限を出す）。測るまでは白い枠の幅から見積もる
+  //（シートの中身 ≦ min(画面の92%, 520)・白い枠の左右の余白 16 ずつ・枠の内側 12 ずつ）
+  const [gradeGridWidth, setGradeGridWidth] = useState<number | null>(null);
+  // 数字1文字の実際の幅（大きさに対する比）。見えない「0000000000」を同じ書体で描いて測る。測るまでは広めの 0.7 で見る
+  const [digitEm, setDigitEm] = useState<number | null>(null);
   const total = dist.again + dist.hard + dist.normal + dist.easy + dist.unlearned;
   if (total === 0) return null;
 
@@ -253,11 +259,19 @@ function GradeDistPieChart({ dist, theme, extraStats, header, grayLabel, bottomS
     { value: extraStats.avgTimeMs != null ? (extraStats.avgTimeMs / 1000).toFixed(1) : '-', label: t('stats.avgResponseTime'), unit: t('stats.unitSeconds') },
   ] : null);
 
-  const maxCountDigits = Math.max(...slices.map(s => String(s.value).length));
-  const gradeCountScale = (Platform as any).isPad
-    ? (maxCountDigits >= 5 ? 1.0 : maxCountDigits >= 4 ? 1.2 : maxCountDigits >= 3 ? 1.3 : 1.3)
-    : (maxCountDigits >= 3 ? 1.3 : 1.0);
-  const gradeCountFontSize = fontSizeForDigits(theme, (Platform as any).isPad ? 1 : maxCountDigits, gradeCountScale);
+  // 評価の数字は**ドーナツの中の全マスで1つの大きさ**、かつ**3桁までならどのドーナツでも同じ大きさ**（2026-11-09）。
+  // 大きさ＝min(基準, 最大桁数が1マスに入る大きさ)。最大桁数は3桁未満でも3桁として数える＝2桁のドーナツと3桁のドーナツで
+  // 大きさが変わらない。4桁以上を含むドーナツだけ全マスが一緒に小さくなる。基準はこれまでの3桁の大きさ（iPhone 22×1.3・
+  // 窓幅で iPad はその 1.3 倍へ補間）。
+  // ⚠️ マスごとに縮める（adjustsFontSizeToFit）に頼らない＝入らないマスだけ縮んで大きさが混ざった（文字サイズ「大」の全体学習率で
+  // 3桁のマスだけ小さかった）。⚠️ 桁数だけで大きさを決めない＝マスの幅に入るかを見ていないと同じことが起きる。
+  // 数字1文字の幅は**実際に測る**（`DIGIT_PROBE`）。⚠️ 見積もり（大きさ × 0.6〜0.62）にしない＝太字の数字は実物のほうが広く、
+  // 4マスの3桁がぎりぎりで「3…」に省略された。測った幅にも 4% の余裕を足す
+  const gradeGap = Math.max(8, Math.round(theme.fontSize.xs * 0.9));
+  const gridWidth = gradeGridWidth ?? Math.min(screenWidth * 0.92, 520) - 32 - 24;
+  const cellWidth = (gridWidth - gradeGap * (slices.length - 1)) / slices.length;
+  const maxCountDigits = Math.max(3, ...slices.map((s) => String(s.value).length));
+  const gradeCountFontSize = Math.min(fontSizeForDigits(theme, 3, 1.3) * rs(1, 1.3), cellWidth / ((digitEm ?? 0.7) * 1.04 * maxCountDigits));
   const maxLabelLen = Math.max(...slices.map(s => s.label.length));
   const gradeLabelFontSize = maxLabelLen >= 3 ? theme.fontSize.xs : theme.fontSize.sm;
 
@@ -284,15 +298,26 @@ function GradeDistPieChart({ dist, theme, extraStats, header, grayLabel, bottomS
         </SvgText>
       </Svg>
       {/* グレード別横並びグリッド */}
-      <View style={[pieStyles.gradeGrid, {
-        maxWidth: Math.min(screenWidth * 0.92, 520),
-        gap: Math.max(8, Math.round(theme.fontSize.xs * 0.9)),
-      }]}>
+      <View
+        style={[pieStyles.gradeGrid, { maxWidth: Math.min(screenWidth * 0.92, 520), gap: gradeGap }]}
+        onLayout={(e) => setGradeGridWidth(e.nativeEvent.layout.width)}
+      >
+        {/* 数字1文字の幅を測る見えない文字（評価の数字と同じ太さ・同じ桁幅の書体） */}
+        <Text
+          style={[pieStyles.gradeGridCount, pieStyles.digitProbe, { fontSize: DIGIT_PROBE_SIZE }]}
+          allowFontScaling={false}
+          numberOfLines={1}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          onLayout={(e) => setDigitEm(e.nativeEvent.layout.width / (DIGIT_PROBE_SIZE * DIGIT_PROBE.length))}
+        >
+          {DIGIT_PROBE}
+        </Text>
         {slices.map((slice) => {
           const pct = Math.round((slice.value / total) * 100);
           return (
             <View key={slice.label} style={pieStyles.gradeGridItem}>
-              <Text numberOfLines={1} adjustsFontSizeToFit style={[pieStyles.gradeGridCount, { color: slice.color, fontSize: gradeCountFontSize }]} allowFontScaling={false}>
+              <Text numberOfLines={1} style={[pieStyles.gradeGridCount, { color: slice.color, fontSize: gradeCountFontSize }]} allowFontScaling={false}>
                 {slice.value}
               </Text>
               <Text numberOfLines={1} adjustsFontSizeToFit style={[pieStyles.gradeGridLabel, { color: theme.colors.textSecondary, fontSize: gradeLabelFontSize }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.label}>
@@ -322,12 +347,18 @@ function GradeDistPieChart({ dist, theme, extraStats, header, grayLabel, bottomS
   );
 }
 
+/** 評価の数字の幅を測る文字列と大きさ（10桁×20pt ≈ 130pt＝評価の行の幅に収まる） */
+const DIGIT_PROBE = '0000000000';
+const DIGIT_PROBE_SIZE = 20;
+
 const pieStyles = StyleSheet.create({
   container: { alignItems: 'center', gap: 16, paddingVertical: 8 },
   learnedHeader: { marginBottom: 4 },
   gradeGrid: { flexDirection: 'row', justifyContent: 'center', paddingTop: 4, paddingBottom: 4, alignSelf: 'center', width: '100%' },
   gradeGridItem: { flex: 1, alignItems: 'center', gap: 2 },
   gradeGridCount: { fontWeight: '700', fontVariant: ['tabular-nums'] },
+  // 幅の測定用。行の並びに入らないよう absolute・見えないように
+  digitProbe: { position: 'absolute', opacity: 0, left: 0, top: 0 },
   gradeGridLabel: { fontWeight: '600' },
   gradeGridPct: {},
   statRow: { flexDirection: 'row', justifyContent: 'space-around', alignSelf: 'center', width: '100%', paddingTop: 4 },

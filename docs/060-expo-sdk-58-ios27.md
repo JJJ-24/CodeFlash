@@ -161,7 +161,7 @@ DEVELOPER_DIR=$X27 xcrun simctl launch $DUO com.jjj24.codeflash
 - [x] 起動して真っ白にならない（UIScene）→ iPhone 18 Pro（iOS 27.0 シミュレータ）でホーム画面まで表示。⚠️ Duo（iOS 27.1）は `simctl` でヘッドレス起動すると画面写真が真っ黒だった（JS は動いていた）＝Device Hub で開いた状態で Phase 4 で確かめる
 - [x] **ハードウェアキーボードのショートカットが効く**（keyCommands の責任者チェーン）→ `?`（一覧）・Tab（タブ切替）・N（新規デッキ）が効いた＝UIScene でも AppDelegate の `keyCommands` が拾われる
 
-⚠️ **シミュレータで dev client を Metro へつなぐとき**：`simctl openurl` で `codeflashcard://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081` を開くと、iOS 27 は「"CodeFlash" で開きますか？」の確認を出す（コマンドからは押せない）。`simctl` で起動したシミュレータはヘッドレスなので、`open /Applications/Xcode-27.1.app/Contents/Applications/DeviceHub.app` で Device Hub を開いて画面を出して押す（または dev client の「Enter URL manually」）。（2026-11-10 に macOS 27 へ上げて Xcode 26.6 が起動できなくなったので、`xcode-select` を Xcode 27.1 へ切り替えた＝`npx expo run:ios` も Xcode 27 でビルドする。）
+⚠️ **シミュレータで dev client を Metro へつなぐとき**：`simctl openurl` で `codeflashcard://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081` を開くと、iOS 27 は「"CodeFlash" で開きますか？」の確認を出す（コマンドからは押せない）。`simctl` で起動したシミュレータはヘッドレスなので、`open /Applications/Xcode-27.1.app/Contents/Applications/DeviceHub.app` で Device Hub を開いて画面を出して押す（または dev client の「Enter URL manually」）。（2026-11-10 に macOS 27 へ上げて Xcode 26.6 が起動できなくなったので削除し、App Store の Xcode 27.2（`/Applications/Xcode.app`）を `xcode-select` で選んだ＝`npx expo run:ios` も Xcode 27 でビルドする。以下の `Xcode-27.1.app` のパスは当時のもの＝今は `DEVELOPER_DIR` は要らず、Device Hub は `/Applications/Xcode.app/Contents/Applications/DeviceHub.app`。）
 
 ⚠️ **このブランチで作った `ios/`・`node_modules` は SDK 58 のもの**。main（SDK 54）へ戻って作業するときは `npm install` → `npx expo prebuild --clean -p ios` をやり直す（`ios/` は gitignore の生成物）。
 

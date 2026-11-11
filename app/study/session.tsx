@@ -45,6 +45,7 @@ import { BandColumn } from '@/components/BandColumn';
 import { BAND_BUTTON_SIZE, BandContent, useVerticalBand } from '@/components/HorizontalSafeAreaLayout';
 import { useCodeBlockSelection } from "@/hooks/useCodeBlockSelection";
 import { useSpeech } from "@/hooks/useSpeech";
+import { useFabScrollInset } from "@/hooks/useFabScrollInset";
 import { useStudyTimer } from "@/hooks/useStudyTimer";
 import { blocksToSpeech } from "@/lib/blocksToSpeech";
 import { isRemoteKeyboardEvent } from "@/lib/keyboardEvent";
@@ -114,6 +115,8 @@ const BOTTOM_BAR_PADDING_V = 8 + BOTTOM_BAR_PADDING_BOTTOM;
  * **短いカードで内容が上へずれる**（中央寄せの箱が縮むため）。`contentInset` は
  * レイアウトを変えずスクロール可能範囲だけを伸ばすので、
  * 「長いカードでも最後の行がボタンに隠れない」だけを実現できる。
+ * ⚠️ 付けるのは中身の下端がボタンの位置まで来るときだけ（`useFabScrollInset`）＝常に付けると
+ * 画面に収まる短いカードまでこのぶんスクロールできてしまう（中身が `flexGrow:1` で枠いっぱいのため）。
  */
 const SPEAK_FAB_SCROLL_INSET = SPEAK_FAB_SIZE + SPEAK_FAB_GAP;
 /** 046: 目標達成ピルの表示時間。ArchivePill（2500ms）と同じ長さに揃える。 */
@@ -335,6 +338,10 @@ export default function StudySessionScreen() {
   // 052：デッキごとの OFF（`speechDisabled`）もここで畳む＝ボタン・S キー・自動読み上げが一括で消える。
   // ⚠️ 見るのは**いま読むカードの所属デッキ**（タグ学習は1セッションに複数デッキが混ざる）。
   const canSpeak = speechEnabled && !currentDeck?.speechDisabled && speechText.trim() !== "";
+  // 読み上げ FAB のぶんカード面のスクロールを伸ばす余白（表・裏で別に測る＝長さが違うため）。
+  // 中身の下端がボタンの位置まで来るときだけ付ける＝画面に収まる短いカードは動かない（useFabScrollInset）。
+  const frontFabInset = useFabScrollInset(SPEAK_FAB_SCROLL_INSET, canSpeak);
+  const backFabInset = useFabScrollInset(SPEAK_FAB_SCROLL_INSET, canSpeak);
   // 読み上げ FAB は下段（表面＝前後送り列／裏面＝評価ボタン列）の**すぐ上**に浮かせる。
   // 下段の高さは表裏で違うので固定値だとズレる＝実測して追従させる。
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
@@ -2183,9 +2190,7 @@ export default function StudySessionScreen() {
                       // 表面は下部左右隅のフローティングボタンが常に出るので、最下部の文字が
                       // 隠れないよう（ボタン高さ＋余白＋safe area 分）下に多めにスクロールできるようにする。
                       contentContainerStyle={[styles.fullscreenContent, timerContentPad && styles.fullscreenContentTimerPad, { paddingBottom: insets.bottom + 88 }, kbHeight > 0 && { paddingBottom: kbHeight + 20 }]}
-                      // 読み上げ FAB は ◀ の真上に重なるので、そのぶんスクロール範囲を伸ばす（通常モードと同じ理由）
-                      contentInset={canSpeak ? { bottom: SPEAK_FAB_SCROLL_INSET } : undefined}
-                      scrollIndicatorInsets={canSpeak ? { bottom: SPEAK_FAB_SCROLL_INSET } : undefined}
+                      {...frontFabInset.scrollProps}
                       showsVerticalScrollIndicator={false}
                       keyboardShouldPersistTaps="handled"
                       bounces={false}
@@ -2194,29 +2199,31 @@ export default function StudySessionScreen() {
                       }}
                       scrollEventThrottle={16}
                     >
-                      <BlocksView
-                        key={currentCard.id}
-                        blocks={currentCard.frontContent}
-                        editableCode
-                        editedContents={editedCodeBlocks[currentCard.id]}
-                        onCodeBlockChange={(i, text) =>
-                          handleCodeBlockChange(currentCard.id, i, text)
-                        }
-                        onEditFocus={handleCodeEditFocus}
-                        onEditBlur={handleCodeEditBlur}
-                        onForceKeyboardFocus={handleForceKeyboardFocus}
-                        onSelectCodeBlock={makeSelectHandler('frontOrBack')}
-                        runTrigger={!isFlipped ? cbs.runTrigger : undefined}
-                        outputTrigger={!isFlipped ? cbs.outputTrigger : undefined}
-                        runKeepEditTrigger={!isFlipped ? cbs.runKeepEditTrigger : undefined}
-                        editTrigger={!isFlipped ? cbs.editTrigger : undefined}
-                        selectedCodeBlockIdx={
-                          !isFlipped ? cbs.selectedCodeBlockIdx : null
-                        }
-                        scrollRef={frontScrollRef}
-                        scrollYRef={frontScrollYRef}
-                        deckSqlStages={currentDeckSqlStages} deckHtmlStages={currentDeckHtmlStages} deckHtmlImages={currentDeckHtmlImages}
-                      />
+                      <View onLayout={frontFabInset.onContentLayout}>
+                        <BlocksView
+                          key={currentCard.id}
+                          blocks={currentCard.frontContent}
+                          editableCode
+                          editedContents={editedCodeBlocks[currentCard.id]}
+                          onCodeBlockChange={(i, text) =>
+                            handleCodeBlockChange(currentCard.id, i, text)
+                          }
+                          onEditFocus={handleCodeEditFocus}
+                          onEditBlur={handleCodeEditBlur}
+                          onForceKeyboardFocus={handleForceKeyboardFocus}
+                          onSelectCodeBlock={makeSelectHandler('frontOrBack')}
+                          runTrigger={!isFlipped ? cbs.runTrigger : undefined}
+                          outputTrigger={!isFlipped ? cbs.outputTrigger : undefined}
+                          runKeepEditTrigger={!isFlipped ? cbs.runKeepEditTrigger : undefined}
+                          editTrigger={!isFlipped ? cbs.editTrigger : undefined}
+                          selectedCodeBlockIdx={
+                            !isFlipped ? cbs.selectedCodeBlockIdx : null
+                          }
+                          scrollRef={frontScrollRef}
+                          scrollYRef={frontScrollYRef}
+                          deckSqlStages={currentDeckSqlStages} deckHtmlStages={currentDeckHtmlStages} deckHtmlImages={currentDeckHtmlImages}
+                        />
+                      </View>
                     </ScrollView>
                   }
                   back={
@@ -2224,9 +2231,7 @@ export default function StudySessionScreen() {
                       ref={backScrollRef}
                       style={{ flex: 1 }}
                       contentContainerStyle={[styles.fullscreenContent, timerContentPad && styles.fullscreenContentTimerPad, kbHeight > 0 && { paddingBottom: kbHeight + 20 }]}
-                      // 読み上げ FAB のぶんスクロール範囲を伸ばす（通常モードと同じ理由）
-                      contentInset={canSpeak ? { bottom: SPEAK_FAB_SCROLL_INSET } : undefined}
-                      scrollIndicatorInsets={canSpeak ? { bottom: SPEAK_FAB_SCROLL_INSET } : undefined}
+                      {...backFabInset.scrollProps}
                       showsVerticalScrollIndicator={false}
                       keyboardShouldPersistTaps="handled"
                       bounces={false}
@@ -2235,44 +2240,46 @@ export default function StudySessionScreen() {
                       }}
                       scrollEventThrottle={16}
                     >
-                      <BlocksView
-                        key={currentCard.id}
-                        blocks={currentCard.backContent}
-                        editableCode
-                        editedContents={
-                          editedCodeBlocks[currentCard.id + "_back"]
-                        }
-                        onCodeBlockChange={(i, text) =>
-                          handleCodeBlockChange(currentCard.id, i, text, "back")
-                        }
-                        onEditFocus={handleCodeEditFocus}
-                        onEditBlur={handleCodeEditBlur}
-                        onForceKeyboardFocus={handleForceKeyboardFocus}
-                        onSelectCodeBlock={makeSelectHandler('frontOrBack', 'memoIfFlipped')}
-                        runTrigger={
-                          isFlipped && cbs.selectedCodeBlockSide === "back"
-                            ? cbs.runTrigger
-                            : undefined
-                        }
-                        outputTrigger={isFlipped && cbs.selectedCodeBlockSide === "back" ? cbs.outputTrigger : undefined}
-                        runKeepEditTrigger={isFlipped && cbs.selectedCodeBlockSide === "back" ? cbs.runKeepEditTrigger : undefined}
-                        editTrigger={
-                          isFlipped && cbs.selectedCodeBlockSide === "back"
-                            ? cbs.editTrigger
-                            : undefined
-                        }
-                        selectedCodeBlockIdx={
-                          isFlipped && cbs.selectedCodeBlockSide === "back"
-                            ? cbs.selectedCodeBlockIdx
-                            : null
-                        }
-                        exitAllEditTrigger={backExitAllEditTrigger}
-                        scrollRef={backScrollRef}
-                        scrollYRef={backScrollYRef}
-                        deckSqlStages={currentDeckSqlStages} deckHtmlStages={currentDeckHtmlStages} deckHtmlImages={currentDeckHtmlImages}
-                      />
-                      {memoBlock}
-                      {tagRow}
+                      <View onLayout={backFabInset.onContentLayout}>
+                        <BlocksView
+                          key={currentCard.id}
+                          blocks={currentCard.backContent}
+                          editableCode
+                          editedContents={
+                            editedCodeBlocks[currentCard.id + "_back"]
+                          }
+                          onCodeBlockChange={(i, text) =>
+                            handleCodeBlockChange(currentCard.id, i, text, "back")
+                          }
+                          onEditFocus={handleCodeEditFocus}
+                          onEditBlur={handleCodeEditBlur}
+                          onForceKeyboardFocus={handleForceKeyboardFocus}
+                          onSelectCodeBlock={makeSelectHandler('frontOrBack', 'memoIfFlipped')}
+                          runTrigger={
+                            isFlipped && cbs.selectedCodeBlockSide === "back"
+                              ? cbs.runTrigger
+                              : undefined
+                          }
+                          outputTrigger={isFlipped && cbs.selectedCodeBlockSide === "back" ? cbs.outputTrigger : undefined}
+                          runKeepEditTrigger={isFlipped && cbs.selectedCodeBlockSide === "back" ? cbs.runKeepEditTrigger : undefined}
+                          editTrigger={
+                            isFlipped && cbs.selectedCodeBlockSide === "back"
+                              ? cbs.editTrigger
+                              : undefined
+                          }
+                          selectedCodeBlockIdx={
+                            isFlipped && cbs.selectedCodeBlockSide === "back"
+                              ? cbs.selectedCodeBlockIdx
+                              : null
+                          }
+                          exitAllEditTrigger={backExitAllEditTrigger}
+                          scrollRef={backScrollRef}
+                          scrollYRef={backScrollYRef}
+                          deckSqlStages={currentDeckSqlStages} deckHtmlStages={currentDeckHtmlStages} deckHtmlImages={currentDeckHtmlImages}
+                        />
+                        {memoBlock}
+                        {tagRow}
+                      </View>
                     </ScrollView>
                   }
                 />
@@ -2560,8 +2567,7 @@ export default function StudySessionScreen() {
                   <ScrollView
                     ref={frontScrollRef}
                     style={{ flex: 1 }}
-                    contentInset={canSpeak ? { bottom: SPEAK_FAB_SCROLL_INSET } : undefined}
-                    scrollIndicatorInsets={canSpeak ? { bottom: SPEAK_FAB_SCROLL_INSET } : undefined}
+                    {...frontFabInset.scrollProps}
                     contentContainerStyle={[styles.faceContent, timerContentPad && styles.faceContentTimerPad, kbHeight > 0 && { paddingBottom: kbHeight + 20 }]}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
@@ -2571,37 +2577,38 @@ export default function StudySessionScreen() {
                     }}
                     scrollEventThrottle={16}
                   >
-                    <BlocksView
-                      key={currentCard.id}
-                      blocks={currentCard.frontContent}
-                      editableCode
-                      editedContents={editedCodeBlocks[currentCard.id]}
-                      onCodeBlockChange={(i, text) =>
-                        handleCodeBlockChange(currentCard.id, i, text)
-                      }
-                      onEditFocus={handleCodeEditFocus}
-                      onEditBlur={handleCodeEditBlur}
-                      onForceKeyboardFocus={handleForceKeyboardFocus}
-                      onSelectCodeBlock={makeSelectHandler(null)}
-                      runTrigger={!isFlipped ? cbs.runTrigger : undefined}
-                      outputTrigger={!isFlipped ? cbs.outputTrigger : undefined}
-                      runKeepEditTrigger={!isFlipped ? cbs.runKeepEditTrigger : undefined}
-                      editTrigger={!isFlipped ? cbs.editTrigger : undefined}
-                      selectedCodeBlockIdx={
-                        !isFlipped ? cbs.selectedCodeBlockIdx : null
-                      }
-                      scrollRef={frontScrollRef}
-                      scrollYRef={frontScrollYRef}
-                      deckSqlStages={currentDeckSqlStages} deckHtmlStages={currentDeckHtmlStages} deckHtmlImages={currentDeckHtmlImages}
-                    />
+                    <View onLayout={frontFabInset.onContentLayout}>
+                      <BlocksView
+                        key={currentCard.id}
+                        blocks={currentCard.frontContent}
+                        editableCode
+                        editedContents={editedCodeBlocks[currentCard.id]}
+                        onCodeBlockChange={(i, text) =>
+                          handleCodeBlockChange(currentCard.id, i, text)
+                        }
+                        onEditFocus={handleCodeEditFocus}
+                        onEditBlur={handleCodeEditBlur}
+                        onForceKeyboardFocus={handleForceKeyboardFocus}
+                        onSelectCodeBlock={makeSelectHandler(null)}
+                        runTrigger={!isFlipped ? cbs.runTrigger : undefined}
+                        outputTrigger={!isFlipped ? cbs.outputTrigger : undefined}
+                        runKeepEditTrigger={!isFlipped ? cbs.runKeepEditTrigger : undefined}
+                        editTrigger={!isFlipped ? cbs.editTrigger : undefined}
+                        selectedCodeBlockIdx={
+                          !isFlipped ? cbs.selectedCodeBlockIdx : null
+                        }
+                        scrollRef={frontScrollRef}
+                        scrollYRef={frontScrollYRef}
+                        deckSqlStages={currentDeckSqlStages} deckHtmlStages={currentDeckHtmlStages} deckHtmlImages={currentDeckHtmlImages}
+                      />
+                    </View>
                   </ScrollView>
                 }
                 back={
                   <ScrollView
                     ref={backScrollRef}
                     style={{ flex: 1 }}
-                    contentInset={canSpeak ? { bottom: SPEAK_FAB_SCROLL_INSET } : undefined}
-                    scrollIndicatorInsets={canSpeak ? { bottom: SPEAK_FAB_SCROLL_INSET } : undefined}
+                    {...backFabInset.scrollProps}
                     contentContainerStyle={[styles.faceContent, timerContentPad && styles.faceContentTimerPad, kbHeight > 0 && { paddingBottom: kbHeight + 20 }]}
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
@@ -2611,44 +2618,46 @@ export default function StudySessionScreen() {
                     }}
                     scrollEventThrottle={16}
                   >
-                    <BlocksView
-                      key={currentCard.id}
-                      blocks={currentCard.backContent}
-                      editableCode
-                      editedContents={
-                        editedCodeBlocks[currentCard.id + "_back"]
-                      }
-                      onCodeBlockChange={(i, text) =>
-                        handleCodeBlockChange(currentCard.id, i, text, "back")
-                      }
-                      onEditFocus={handleCodeEditFocus}
-                      onEditBlur={handleCodeEditBlur}
-                      onForceKeyboardFocus={handleForceKeyboardFocus}
-                      onSelectCodeBlock={makeSelectHandler('back', 'memo')}
-                      runTrigger={
-                        isFlipped && cbs.selectedCodeBlockSide === "back"
-                          ? cbs.runTrigger
-                          : undefined
-                      }
-                      outputTrigger={isFlipped && cbs.selectedCodeBlockSide === "back" ? cbs.outputTrigger : undefined}
-                      runKeepEditTrigger={isFlipped && cbs.selectedCodeBlockSide === "back" ? cbs.runKeepEditTrigger : undefined}
-                      editTrigger={
-                        isFlipped && cbs.selectedCodeBlockSide === "back"
-                          ? cbs.editTrigger
-                          : undefined
-                      }
-                      selectedCodeBlockIdx={
-                        isFlipped && cbs.selectedCodeBlockSide === "back"
-                          ? cbs.selectedCodeBlockIdx
-                          : null
-                      }
-                      exitAllEditTrigger={backExitAllEditTrigger}
-                      scrollRef={backScrollRef}
-                      scrollYRef={backScrollYRef}
-                      deckSqlStages={currentDeckSqlStages} deckHtmlStages={currentDeckHtmlStages} deckHtmlImages={currentDeckHtmlImages}
-                    />
-                    {memoBlock}
-                    {tagRow}
+                    <View onLayout={backFabInset.onContentLayout}>
+                      <BlocksView
+                        key={currentCard.id}
+                        blocks={currentCard.backContent}
+                        editableCode
+                        editedContents={
+                          editedCodeBlocks[currentCard.id + "_back"]
+                        }
+                        onCodeBlockChange={(i, text) =>
+                          handleCodeBlockChange(currentCard.id, i, text, "back")
+                        }
+                        onEditFocus={handleCodeEditFocus}
+                        onEditBlur={handleCodeEditBlur}
+                        onForceKeyboardFocus={handleForceKeyboardFocus}
+                        onSelectCodeBlock={makeSelectHandler('back', 'memo')}
+                        runTrigger={
+                          isFlipped && cbs.selectedCodeBlockSide === "back"
+                            ? cbs.runTrigger
+                            : undefined
+                        }
+                        outputTrigger={isFlipped && cbs.selectedCodeBlockSide === "back" ? cbs.outputTrigger : undefined}
+                        runKeepEditTrigger={isFlipped && cbs.selectedCodeBlockSide === "back" ? cbs.runKeepEditTrigger : undefined}
+                        editTrigger={
+                          isFlipped && cbs.selectedCodeBlockSide === "back"
+                            ? cbs.editTrigger
+                            : undefined
+                        }
+                        selectedCodeBlockIdx={
+                          isFlipped && cbs.selectedCodeBlockSide === "back"
+                            ? cbs.selectedCodeBlockIdx
+                            : null
+                        }
+                        exitAllEditTrigger={backExitAllEditTrigger}
+                        scrollRef={backScrollRef}
+                        scrollYRef={backScrollYRef}
+                        deckSqlStages={currentDeckSqlStages} deckHtmlStages={currentDeckHtmlStages} deckHtmlImages={currentDeckHtmlImages}
+                      />
+                      {memoBlock}
+                      {tagRow}
+                    </View>
                   </ScrollView>
                 }
               />

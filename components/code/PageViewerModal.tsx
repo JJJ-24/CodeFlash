@@ -400,7 +400,9 @@ export function PageViewerModal({ page, kind = 'page', pages, sqlBlockInit, sqlD
           onSave={() => void saveEdit()}
           saveDisabled={!draft?.trim()}
           restoreFocusTrigger={editorRefocus}
-          title={t(isSql ? 'editor.sqlStageEditTitle' : 'editor.pyPageEditTitle')}
+          // タイトルは土台の名前（アドレスバーと同じ）＝デッキ編集の編集面ではここが名前の欄なので、
+          // 名前を直せないこの入口でも同じ場所に名前を出す。デッキ全体に効くことは notice が伝える。
+          title={shown?.url ?? ''}
           notice={t(saveFailed ? 'editor.pyPageEditFailed' : 'editor.pyPageEditNotice')}
           placeholder={t(isSql ? 'deck.sqlInitPlaceholder' : 'deck.htmlInitPlaceholder')}
         >

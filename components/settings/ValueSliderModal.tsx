@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { constants as KeyCommand } from 'react-native-key-command';
@@ -8,6 +8,7 @@ import { constants as KeyCommand } from 'react-native-key-command';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { useKeyCommands } from '@/lib/useKeyCommands';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
+import { PickerFocusRing } from '@/components/settings/pickerRow';
 
 const isPad = (Platform as any).isPad;
 
@@ -40,8 +41,9 @@ export function nudgeStepValue(value: number, dir: 1 | -1, by: number, step: num
 }
 
 /**
- * 数値ひとつをスライダーで調整するダイアログ。学習設定の6箇所（目標枚数・読み上げ速度・
- * 目標保持率・学習時間・繰り返し回数・休憩時間）で使い回す。
+ * 数値ひとつをスライダーで調整するダイアログ。学習設定の3箇所（目標枚数・読み上げ速度・
+ * 目標保持率）で使い回す。学習タイマーの3つ（時間・セット数・休憩）は関係する値なので
+ * 1画面に並べる `TimerSliderModal` で調整する（枠 `SliderDialogFrame` と欄 `SliderField` は共用）。
  *
  * **なぜページ上のスライダーをやめてダイアログにしたか**：iOS の `UIScrollView` は
  * `touchesShouldCancelInContentView:` が **`UIControl` に対して NO を返す**（`UIButton` だけが例外）。
@@ -68,20 +70,6 @@ export function nudgeStepValue(value: number, dir: 1 | -1, by: number, step: num
  * （スクロールが無いのに上限を付けると、溢れたときに ✓ ボタンが切れて閉じられなくなる）。
  */
 export function ValueSliderModal({ visible, title, value, min, max, step, format, onChange, onClose, bigStep }: Props) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  const bandAvoid = useBandAvoidingStyle();
-
-  // 開くフェードは JS でやる（Modal は `animationType="none"`）。iOS は VC のトランジション中に
-  // タッチを配送しないため、`fade` のままだと開いた直後の操作が空振りする（CLAUDE.md の
-  // 「中央ダイアログ」の項）。閉じるときは即時。
-  const [fade] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    if (!visible) return;
-    fade.setValue(0);
-    Animated.timing(fade, { toValue: 1, duration: 150, useNativeDriver: true }).start();
-  }, [visible, fade]);
-
   // 表示中だけキーを担当する（親は `suspendKeys` でキーを手放す＝034 の住み分け）。
   // 053：H/L（,/.・←/→）＝1目盛り、⇧ つき＝`bigStep`。値が変わらない（端）ときは onChange を呼ばない。
   // 矢印は iPad でも登録する（このダイアログに入力欄は無い）。
@@ -108,22 +96,40 @@ export function ValueSliderModal({ visible, title, value, min, max, step, format
     { input: KeyCommand.keyInputRightArrow, modifierFlags: shift, handler: () => move(1, big) },
   ], visible);
 
-  const normalize = (v: number) => normalizeStepValue(v, step, min, max);
-
-  // ± は1刻みずつの微調整用。指で合わせにくい刻み（0.05 や 1%）を狙って出せるようにする。
-  const nudge = (dir: 1 | -1) => onChange(normalize(value + dir * step));
-  const atMin = value <= min;
-  const atMax = value >= max;
-
-  const nudgeButton = (dir: 1 | -1, disabled: boolean) => (
-    <Pressable onPress={() => nudge(dir)} disabled={disabled} hitSlop={8} style={disabled && styles.nudgeDisabled}>
-      <Ionicons
-        name={dir === 1 ? 'add-circle-outline' : 'remove-circle-outline'}
-        size={Math.max(theme.fontSize.xl, 28)}
-        color={theme.colors.primary}
+  return (
+    <SliderDialogFrame visible={visible} onClose={onClose}>
+      <SliderField
+        label={title}
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        format={format}
+        onChange={onChange}
       />
-    </Pressable>
+    </SliderDialogFrame>
   );
+}
+
+/**
+ * スライダーのダイアログの枠（Modal・フェード・背景タップで閉じる・「完了」ボタン）。
+ * 中身（`SliderField` を1つ／複数）は children。キー操作は使う側が持つ（中身で意味が変わるため）。
+ * ⚠️ 中身をスクロールさせない・`maxHeight` を付けない（理由は上の `ValueSliderModal` の説明）。
+ */
+export function SliderDialogFrame({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const bandAvoid = useBandAvoidingStyle();
+
+  // 開くフェードは JS でやる（Modal は `animationType="none"`）。iOS は VC のトランジション中に
+  // タッチを配送しないため、`fade` のままだと開いた直後の操作が空振りする（CLAUDE.md の
+  // 「中央ダイアログ」の項）。閉じるときは即時。
+  const [fade] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!visible) return;
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: 150, useNativeDriver: true }).start();
+  }, [visible, fade]);
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
@@ -133,45 +139,7 @@ export function ValueSliderModal({ visible, title, value, min, max, step, format
             届かず「ダイアログをタップしても閉じない」も成立する。 */}
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} />
         <View style={[styles.dialog, { backgroundColor: theme.colors.surface }, isPad && styles.dialogPad]}>
-          <Text
-            style={[styles.title, { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }]}
-            numberOfLines={2}
-            maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
-          >
-            {title}
-          </Text>
-          <Text
-            style={[styles.value, { color: theme.colors.primary, fontSize: theme.fontSize.xxl }]}
-            numberOfLines={1}
-            maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
-          >
-            {format(value)}
-          </Text>
-
-          <View style={styles.sliderRow}>
-            {nudgeButton(-1, atMin)}
-            <Slider
-              style={styles.slider}
-              minimumValue={min}
-              maximumValue={max}
-              step={step}
-              value={value}
-              onValueChange={(v) => onChange(normalize(v))}
-              minimumTrackTintColor={theme.colors.primary}
-              maximumTrackTintColor={theme.colors.iconSubtle}
-              thumbTintColor={theme.colors.primary}
-            />
-            {nudgeButton(1, atMax)}
-          </View>
-          <View style={styles.scale}>
-            <Text style={[{ color: theme.colors.textSecondary, fontSize: theme.fontSize.xs }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.label}>
-              {format(min)}
-            </Text>
-            <Text style={[{ color: theme.colors.textSecondary, fontSize: theme.fontSize.xs }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.label}>
-              {format(max)}
-            </Text>
-          </View>
-
+          {children}
           <View style={[styles.separator, { backgroundColor: theme.colors.border }]} />
           <Pressable style={styles.doneBtn} onPress={onClose}>
             <Text
@@ -184,6 +152,133 @@ export function ValueSliderModal({ visible, title, value, min, max, step, format
         </View>
       </Animated.View>
     </Modal>
+  );
+}
+
+interface FieldProps {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  format: (v: number) => string;
+  onChange: (v: number) => void;
+  /**
+   * `stacked`（既定）＝ラベル・大きな数値・スライダー・両端の目盛りを縦に（1つだけのダイアログ）。
+   * `inline`＝ラベルと数値を1行に・目盛りなし（複数を並べるダイアログ＝高さを詰める）。
+   */
+  layout?: 'stacked' | 'inline';
+  /** 触れない（淡く・注記を出す）。⚠️ 欄は消さない＝並べたダイアログで出たり消えたりすると指の下が動く。 */
+  disabled?: boolean;
+  /** `disabled` のときに出す「なぜ効かないか」。 */
+  disabledNote?: string;
+  /** キーのフォーカス（青枠）。ショートカット OFF では出さない（`PickerFocusRing`）。 */
+  focused?: boolean;
+  /** スライダー・± に触れたとき（並べたダイアログでフォーカスをその欄へ移す）。 */
+  onTouch?: () => void;
+}
+
+/** スライダー1つ分の欄（ラベル・数値・± つきスライダー）。 */
+export function SliderField({ label, value, min, max, step, format, onChange, layout = 'stacked', disabled, disabledNote, focused, onTouch }: FieldProps) {
+  const theme = useTheme();
+  const normalize = (v: number) => normalizeStepValue(v, step, min, max);
+
+  // ± は1刻みずつの微調整用。指で合わせにくい刻み（0.05 や 1%）を狙って出せるようにする。
+  const nudge = (dir: 1 | -1) => { onTouch?.(); onChange(normalize(value + dir * step)); };
+  const atMin = value <= min;
+  const atMax = value >= max;
+
+  const nudgeButton = (dir: 1 | -1, off: boolean) => (
+    <Pressable onPress={() => nudge(dir)} disabled={off || disabled} hitSlop={8} style={off && styles.nudgeDisabled}>
+      <Ionicons
+        name={dir === 1 ? 'add-circle-outline' : 'remove-circle-outline'}
+        size={Math.max(theme.fontSize.xl, 28)}
+        color={theme.colors.primary}
+      />
+    </Pressable>
+  );
+
+  const slider = (
+    <View style={styles.sliderRow}>
+      {nudgeButton(-1, atMin)}
+      <Slider
+        style={styles.slider}
+        minimumValue={min}
+        maximumValue={max}
+        step={step}
+        value={value}
+        disabled={disabled}
+        onSlidingStart={onTouch ? () => onTouch() : undefined}
+        onValueChange={(v) => onChange(normalize(v))}
+        minimumTrackTintColor={theme.colors.primary}
+        maximumTrackTintColor={theme.colors.iconSubtle}
+        thumbTintColor={theme.colors.primary}
+      />
+      {nudgeButton(1, atMax)}
+    </View>
+  );
+
+  if (layout === 'inline') {
+    return (
+      <View style={styles.inlineField}>
+        <PickerFocusRing focused={!!focused} />
+        <View style={disabled && styles.fieldDisabled}>
+          <View style={styles.inlineHead}>
+            <Text
+              style={[styles.inlineLabel, { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
+            >
+              {label}
+            </Text>
+            <Text
+              style={[styles.inlineValue, { color: theme.colors.primary, fontSize: theme.fontSize.lg }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
+            >
+              {format(value)}
+            </Text>
+          </View>
+          {slider}
+        </View>
+        {disabled && !!disabledNote && (
+          <Text
+            style={[styles.note, { color: theme.colors.textSecondary, fontSize: theme.fontSize.xs }]}
+            maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.label}
+          >
+            {disabledNote}
+          </Text>
+        )}
+      </View>
+    );
+  }
+
+  return (
+    <View>
+      <Text
+        style={[styles.title, { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }]}
+        numberOfLines={2}
+        maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
+      >
+        {label}
+      </Text>
+      <Text
+        style={[styles.value, { color: theme.colors.primary, fontSize: theme.fontSize.xxl }]}
+        numberOfLines={1}
+        maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
+      >
+        {format(value)}
+      </Text>
+      {slider}
+      <View style={styles.scale}>
+        <Text style={[{ color: theme.colors.textSecondary, fontSize: theme.fontSize.xs }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.label}>
+          {format(min)}
+        </Text>
+        <Text style={[{ color: theme.colors.textSecondary, fontSize: theme.fontSize.xs }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.label}>
+          {format(max)}
+        </Text>
+      </View>
+    </View>
   );
 }
 
@@ -204,4 +299,12 @@ const styles = StyleSheet.create({
   separator: { height: StyleSheet.hairlineWidth, marginHorizontal: -20, marginTop: 16 },
   doneBtn: { paddingVertical: 14, alignItems: 'center' },
   doneBtnText: { fontWeight: '600' },
+  // 並べたダイアログの欄。青枠（`PickerFocusRing`）が中身に重ならないよう内側に余白を取り、
+  // そのぶん外へ広げて中身の位置を1つだけのダイアログとそろえる。
+  inlineField: { paddingVertical: 8, paddingHorizontal: 10, marginHorizontal: -10 },
+  inlineHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  inlineLabel: { fontWeight: '600', flexShrink: 1 },
+  inlineValue: { fontWeight: '700' },
+  fieldDisabled: { opacity: 0.55 },
+  note: { marginTop: 2 },
 });

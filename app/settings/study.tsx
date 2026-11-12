@@ -14,6 +14,7 @@ import { SPEECH_AUTO_LABEL_KEYS, SpeechAutoModal } from '@/components/settings/S
 import { SPEECH_SCRIPT_LABEL_KEYS, SpeechLanguageModal } from '@/components/settings/SpeechLanguageModal';
 import { SpeechVoiceModal } from '@/components/settings/SpeechVoiceModal';
 import { nudgeStepValue, ValueSliderModal } from '@/components/settings/ValueSliderModal';
+import { TimerSliderModal, type TimerSliderKey } from '@/components/settings/TimerSliderModal';
 import {
   CONFIGURABLE_SCRIPTS,
   getConfigurableScriptLanguages,
@@ -235,12 +236,12 @@ export default function StudySettingsScreen() {
         percent: fsrsPercent,
       })
     : t('settings.fsrsSummaryCustom', { percent: fsrsPercent });
-  const timerSummary = !studyTimerEnabled
-    ? t('settings.sectionSummaryOff')
-    : studyTimerCycles < 2
-      ? t('settings.studyTimerSummary', { minutes: studyTimerMinutes })
-      : t(studyTimerBreakMinutes === 0 ? 'settings.studyTimerSummaryCyclesNoBreak' : 'settings.studyTimerSummaryCycles',
-          { minutes: studyTimerMinutes, cycles: studyTimerCycles, break: studyTimerBreakMinutes });
+  // 時間・セット数・休憩の組み合わせ（見出しの要約）
+  const timerPlanSummary = studyTimerCycles < 2
+    ? t('settings.studyTimerSummary', { minutes: studyTimerMinutes })
+    : t(studyTimerBreakMinutes === 0 ? 'settings.studyTimerSummaryCyclesNoBreak' : 'settings.studyTimerSummaryCycles',
+        { minutes: studyTimerMinutes, cycles: studyTimerCycles, break: studyTimerBreakMinutes });
+  const timerSummary = !studyTimerEnabled ? t('settings.sectionSummaryOff') : timerPlanSummary;
   // 見出しの文字は各カードの sectionLabel（sm・600）のまま＝共通部品の既定（lg・700）を上書きする。
   const sectionTitleStyle = [styles.sectionLabel, { fontSize: theme.fontSize.sm }];
 
@@ -384,6 +385,21 @@ export default function StudySettingsScreen() {
   };
   const sliderConfig = sliderModal ? sliderConfigFor(sliderModal) : null;
 
+  // 学習タイマーの3つ（時間・セット数・休憩）は1画面に並べて調整する（`TimerSliderModal`）。
+  // `cyclesAtOpen`＝開いたときのセット数。休憩終了の通知の許可は、ダイアログを**閉じたとき**に
+  // 1→2以上になっていれば求める（ドラッグ中に許可のダイアログが割り込まないように）。
+  const [timerModal, setTimerModal] = useState<{ focus: TimerSliderKey; cyclesAtOpen: number } | null>(null);
+  const isTimerKey = (key: SliderKey): key is TimerSliderKey =>
+    key === 'timerMinutes' || key === 'cycles' || key === 'breakMinutes';
+  const openSlider = (key: SliderKey) => {
+    if (isTimerKey(key)) setTimerModal({ focus: key, cyclesAtOpen: studyTimerCycles });
+    else setSliderModal(key);
+  };
+  const closeTimerModal = () => {
+    if (timerModal && timerModal.cyclesAtOpen <= 1 && studyTimerCycles >= 2) requestPermission().catch(() => {});
+    setTimerModal(null);
+  };
+
   // ---- 053：キーボード操作（1段のフォーカス。docs/053「学習画面」） ----
   /** スライダーの行：H/L＝1目盛り・⇧H/⇧L＝大きく・Return/Space＝ダイアログを開く。
    *  ⚠️ 基準は**保存値そのもの**（目標枚数はスライダーの上限 100 を超えて保存されうる＝
@@ -400,7 +416,7 @@ export default function StudySettingsScreen() {
       onRight: () => nudge(1, false),
       onLeftBig: () => nudge(-1, true),
       onRightBig: () => nudge(1, true),
-      onActivate: () => setSliderModal(key),
+      onActivate: () => openSlider(key),
     };
   };
   /** 3択の行：H/L（端で止める）・1〜3。値が変わらなければ何もしない。 */
@@ -421,7 +437,7 @@ export default function StudySettingsScreen() {
   const sliderRow = (key: SliderKey, label: ReactNode, valueText: string) => (
     <Pressable
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
-      onPress={() => setSliderModal(key)}
+      onPress={() => openSlider(key)}
     >
       {label}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -862,7 +878,8 @@ export default function StudySettingsScreen() {
 
   /** 数値スライダーのダイアログ。⚠️ **開いているときだけマウントする**＝閉じると config が
    *  null になるので、常時マウントだと閉じた瞬間に中身が空のダイアログを描くことになる。 */
-  const sliderModalEl = sliderConfig && (
+  const sliderModalEl = (<>
+    {sliderConfig && (
     <ValueSliderModal
       visible
       title={sliderConfig.title}
@@ -875,7 +892,26 @@ export default function StudySettingsScreen() {
       onChange={sliderConfig.onChange}
       onClose={() => setSliderModal(null)}
     />
-  );
+    )}
+    {timerModal && (
+      <TimerSliderModal
+        initialFocus={timerModal.focus}
+        summaryLines={studyTimerCycles < 2
+          ? [t('settings.studyTimerSummary', { minutes: studyTimerMinutes }), '']
+          : [t('settings.studyTimerPlanSets', { minutes: studyTimerMinutes, cycles: studyTimerCycles }),
+             studyTimerBreakMinutes === 0
+               ? t('settings.studyTimerPlanNoBreak')
+               : t('settings.studyTimerPlanBreak', { break: studyTimerBreakMinutes })]}
+        items={{
+          timerMinutes: sliderConfigFor('timerMinutes'),
+          // ⚠️ `handleCyclesChange` は通らない＝許可は閉じたときに求める（`closeTimerModal`）
+          cycles: { ...sliderConfigFor('cycles'), onChange: setStudyTimerCycles },
+          breakMinutes: sliderConfigFor('breakMinutes'),
+        }}
+        onClose={closeTimerModal}
+      />
+    )}
+  </>);
 
   const speechLangModalScript = speechLangModal ?? 'latin';
   const speechLangModalEl = (
@@ -912,7 +948,7 @@ export default function StudySettingsScreen() {
         title={t('settings.studySettings')}
         // 読み上げの言語/声のモーダルは自前で Esc を持つ＝開いている間はこの画面のキーを手放す
         // （両方が登録すると Esc でモーダルが閉じると同時に画面まで戻る）
-        suspendKeys={speechLangModal !== null || speechVoiceModal !== null || speechAutoModal || sliderModal !== null}
+        suspendKeys={speechLangModal !== null || speechVoiceModal !== null || speechAutoModal || sliderModal !== null || timerModal !== null}
         shortcutGroups={shortcutGroups}
         // 非 Pro でも目標枚数・読み上げ（ともに無料）の i アイコンが開けるので、
         // Pro 側と同じく「開いている説明があれば先に閉じる」を渡す
@@ -956,7 +992,7 @@ export default function StudySettingsScreen() {
     <SettingsDetail
       title={t('settings.studySettings')}
       // 上（非 Pro 分岐）と同じ理由でモーダル表示中はキーを手放す
-      suspendKeys={speechLangModal !== null || speechVoiceModal !== null || speechAutoModal || sliderModal !== null}
+      suspendKeys={speechLangModal !== null || speechVoiceModal !== null || speechAutoModal || sliderModal !== null || timerModal !== null}
       shortcutGroups={shortcutGroups}
       onBack={(direct) => {
         if (!direct && openInfos.size > 0) { setOpenInfos(new Set()); return; }

@@ -16,7 +16,7 @@ interface Props {
   /** タイトルの右に並べる要素（Pro バッジ等）。 */
   badge?: ReactNode;
   /**
-   * chevron の**左**に並べる操作（表示モードの切替ボタン等・統計「学習履歴」の学習量/目標達成）。
+   * 見出しの右端に並べる操作（表示モードの切替ボタン等・統計「学習履歴」の学習量/目標達成）。
    * 学習タブの「学習一覧」行のボタン群と同じ位置づけ。⚠️ 値や文言は置かない（下の注記）＝
    * アイコンボタンは幅が固定でタイトルが折り返すだけだが、値は押し出されて消える。
    */
@@ -28,7 +28,7 @@ interface Props {
   /** 外枠のスタイル。既定の `marginBottom: 8` を消したいとき（親が `gap` を持つカード等）に使う。 */
   wrapStyle?: StyleProp<ViewStyle>;
   /**
-   * タイトルと chevron の**間の余白**もタップで開閉する（既定 false）。
+   * タイトルと右端の**間の余白**もタップで開閉する（既定 false）。
    *
    * ⚠️ **祖先に余白タップの Pressable がある画面では有効にしない**（統計タブ）：あちらは余白の
    * タップをバブリングさせて J/K フォーカスを解除しており、ここで掴むとその解除が効かなくなる。
@@ -39,7 +39,23 @@ interface Props {
 }
 
 /**
+ * 見出しの先頭の開閉の印（`>`／`v`）の大きさと、タイトルの開始位置（印＋間）。
+ * 折りたためない見出し・行を同じ画面に並べるときは `indent` だけ左に空けて文字の開始位置をそろえる
+ * （学習設定の「全画面で開始」）。
+ */
+export function useCollapsibleChevron() {
+  const theme = useTheme();
+  const size = Math.max(theme.fontSize.md, 18);
+  return { size, indent: size + TITLE_GAP };
+}
+const TITLE_GAP = 8;
+
+/**
  * 折りたためるセクションの見出し行（統計タブと設定サブ画面で共用）。
+ *
+ * **開閉の印は先頭に置く**（2026-11-12）。末尾の `>` はこのアプリでは「押すと別の画面・ダイアログが
+ * 開く」行の印（設定の一覧・学習設定の値の行）で、見出しの `>` と並ぶと同じ形で動きが違った。
+ * 先頭＝たたむ／末尾＝開く、と位置で分ける（iCloud 同期の「データ復元」「詳細操作」と同じ）。
  *
  * ⚠️ **行の外枠は必ずレスポンダを持たない `View` にする**：横の空白をタップしたとき、祖先の
  * 余白タップ Pressable（統計タブの `styles.content` 等）へバブリングさせて J/K フォーカスを
@@ -53,10 +69,16 @@ export function CollapsibleSectionTitle({
   title, collapsed, onToggle, onInfo, infoLabel, infoOpen, badge, summary, titleStyle, wrapStyle, blankTapToggles, actions,
 }: Props) {
   const theme = useTheme();
+  const { size: chevronSize, indent } = useCollapsibleChevron();
   return (
     <View style={[styles.wrap, wrapStyle]}>
       <View style={styles.row}>
         <Pressable style={styles.titleTap} onPress={onToggle} hitSlop={{ top: 8, bottom: 8 }} accessibilityRole="button">
+          <Ionicons
+            name={collapsed ? 'chevron-forward' : 'chevron-down'}
+            size={chevronSize}
+            color={theme.colors.textTertiary}
+          />
           <Text
             style={[
               styles.title,
@@ -82,17 +104,10 @@ export function CollapsibleSectionTitle({
           ? <Pressable style={{ flex: 1, alignSelf: 'stretch' }} onPress={onToggle} accessibilityRole="button" accessibilityLabel={title} />
           : <View style={{ flex: 1 }} />}
         {actions}
-        <Pressable onPress={onToggle} hitSlop={8} accessibilityRole="button">
-          <Ionicons
-            name={collapsed ? 'chevron-forward' : 'chevron-down'}
-            size={Math.max(theme.fontSize.md, 18)}
-            color={theme.colors.textTertiary}
-          />
-        </Pressable>
       </View>
       {collapsed && !!summary && (
         <Text
-          style={{ color: theme.colors.textTertiary, fontSize: theme.fontSize.sm, marginTop: 2 }}
+          style={{ color: theme.colors.textTertiary, fontSize: theme.fontSize.sm, marginTop: 2, marginLeft: indent }}
           maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
         >
           {summary}
@@ -107,6 +122,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   // flexShrink: actions（切替ボタン）と chevron の幅を先に確保し、余った幅でタイトルを折り返す。
   // 無いとタイトルが行幅を超えたとき右側の要素ごと画面外へ押し出される。
-  titleTap: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  titleTap: { flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP, flexShrink: 1 },
   title: { fontWeight: '700', flexShrink: 1 },
 });

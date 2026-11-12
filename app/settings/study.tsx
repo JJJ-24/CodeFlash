@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 
 import { AppSwitch } from '@/components/AppSwitch';
-import { CollapsibleSectionTitle } from '@/components/CollapsibleSectionTitle';
+import { CollapsibleSectionTitle, useCollapsibleChevron } from '@/components/CollapsibleSectionTitle';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { InfoContent } from '@/components/InfoContent';
 import { SettingsDetail } from '@/components/settings/SettingsDetail';
@@ -68,6 +68,7 @@ const OTHER_SPEECH_SCRIPTS = CONFIGURABLE_SCRIPTS.filter((s) => s !== 'latin' &&
 export default function StudySettingsScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
+  const collapsibleIndent = useCollapsibleChevron().indent;
   const router = useRouter();
   const { isPro } = useProStore();
   const {
@@ -829,7 +830,13 @@ export default function StudySettingsScreen() {
             {visibleOtherScripts.length > 0 && (
               <>
                 <SettingsFocusRow onActivate={() => setSpeechOtherScriptsOpen((v) => !v)}>
-                <Pressable style={styles.dataRow} onPress={() => setSpeechOtherScriptsOpen((v) => !v)}>
+                <Pressable style={[styles.dataRow, { gap: 6 }]} onPress={() => setSpeechOtherScriptsOpen((v) => !v)}>
+                  {/* 開閉の印は先頭（末尾の `>` は「開く」行の印＝`CollapsibleSectionTitle` と同じ規則） */}
+                  <Ionicons
+                    name={speechOtherScriptsOpen ? 'chevron-down' : 'chevron-forward'}
+                    size={theme.fontSize.md}
+                    color={theme.colors.textSecondary}
+                  />
                   <View style={[styles.dataRowText, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
                     <Text style={[styles.dataRowTitle, { color: theme.colors.text, fontSize: theme.fontSize.md }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
                       {t('settings.speechScriptOthers')}
@@ -838,11 +845,6 @@ export default function StudySettingsScreen() {
                       {infoIcon('speechScriptOthers')}
                     </Pressable>
                   </View>
-                  <Ionicons
-                    name={speechOtherScriptsOpen ? 'chevron-down' : 'chevron-forward'}
-                    size={theme.fontSize.lg}
-                    color={theme.colors.iconSubtle}
-                  />
                 </Pressable>
                 </SettingsFocusRow>
                 {infoBox('speechScriptOthers', 'settings.speechScriptOthersHint')}
@@ -929,7 +931,8 @@ export default function StudySettingsScreen() {
   const fullscreenCard = (
     <SettingsFocusGroup frame style={[styles.card, { backgroundColor: theme.colors.surface }]}>
       <SettingsFocusRow style={styles.notificationRow} onToggle={() => setStudyStartFullscreen(!studyStartFullscreen)}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        {/* 折りたためるカードの見出しと文字の開始位置をそろえる（見出しは先頭に開閉の印がある） */}
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: collapsibleIndent }}>
           <Text style={[styles.notificationLabel, { flex: 0, flexShrink: 1, color: theme.colors.text, fontSize: theme.fontSize.md }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
             {t('settings.studyStartFullscreen')}
           </Text>

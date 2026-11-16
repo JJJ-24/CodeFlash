@@ -27,18 +27,20 @@ Duo の safe area（実測・2026-10-29）：
 
 ## Phase 0 の調査結果（2026-10-29）
 
-### 学習画面でステータスバーを隠しても、Duo の帯は消えない
+### 学習画面でステータスバーを隠すと、Duo の帯の時刻・Wi-Fi も消える（2026-11-16 に訂正）
 
-学習画面は開いた直後にステータスバーを隠す（`app/study/session.tsx` の `setStatusBarHidden(true)`。その後 060 で画面ごとの `statusBarHidden` に移した＝下の「普通の iPhone でも…」）。Duo でログを取ると、隠した後も safe area は変わらない（閉じた状態・開いた横＝右 84・開いた縦＝上 82）うえ、時刻・Wi-Fi も消えない。
+学習画面は開いた直後にステータスバーを隠す（`app/study/session.tsx`。060 で画面ごとの `statusBarHidden` に移した＝下の「普通の iPhone でも…」）。隠した後も safe area は変わらない（閉じた状態・開いた横＝右 84・開いた縦＝上 82）＝帯そのものは残り、本文は広がらない。
 
-原因は `expo-status-bar` 58.0.4 の型の説明に書いてある：**`hidden` は iPhone Duo では効かない**（ステータスバーが縦の帯にあるため）。帯を上へ戻すには **`verticalBarBehaviorIOS: 'disabled'`** を使う、とある。
+**時刻・Wi-Fi は消える**：シミュレータに Release ビルドを入れると、Duo（閉じた状態）でも iPhone 18 Pro でも学習画面で消えた（2026-11-16。開いた状態はシミュレータで切り替えられず未確認）。Duo 専用の実装は要らない。
+
+⚠️ **当初（2026-10-29）は「Duo では消えない」と書いていたが誤り**：見ていたのが開発ビルドだったため。開発ビルドは開発用ランチャー（expo-dev-launcher）が画面の VC を1段はさむので、画面ごとの `statusBarHidden` が iOS に届かず、**iPhone・iPad・Duo のどれでも消えない**（TestFlight＝Release では消える）。当時は `expo-status-bar` 58.0.4 の型の説明（「`hidden` は iPhone Duo では効かない＝ステータスバーが縦の帯にあるため」）も根拠にしたが、それは `expo-status-bar` の `hidden` の話で、今の画面ごとの指定には当てはまらなかった。**ステータスバーの表示はシミュレータでも Release ビルドで確かめる**（`npx expo run:ios --configuration Release --device <UDID> --no-bundler`。学習画面へは `xcrun simctl openurl <UDID> "codeflashcard://study/session?deckId=<id>&browse=1&order=1"`。終わったら `npx expo run:ios` で dev client を入れ直す）。
 
 ### `expo-status-bar` 58.0.4 の Duo 向け API（iOS 27.1 以降）
 
 - `<StatusBar verticalBarBehaviorIOS="disabled" />` ／ `StatusBar.setVerticalBarBehaviorIOS('disabled')`：ステータスバーとシステムのバーを**縦の帯に移さず、横（上端）のまま**にする（`UIViewController.preferredVerticalBarBehavior` を差し替える）。マウントしている間だけ効き、複数あれば最後にマウントしたものが勝つ。
 - `StatusBar.getVerticalBarEdgeIOS()` ／ `useVerticalBarEdgeIOS()`：縦の帯がどちらの辺にあるか（`'leading'` / `'trailing'` / `null`）。帯の変化はイベントで届く。
 
-→ **帯を消して画面を広げることは、`'disabled'` でできる見込み**（未検証）。その場合、時刻・Wi-Fi は普通の iPhone のように上端に戻り、上の safe area が増えるはず（値は要実測）。隠す（`hidden`）も効くようになるはず。
+→ **帯を消して画面を広げることは、`'disabled'` でできる見込み**（未検証）。その場合、時刻・Wi-Fi は普通の iPhone のように上端に戻り、上の safe area が増えるはず（値は要実測）。（→ 下の「`disabled` の実測」）
 → **Duo の判定は `useVerticalBarEdgeIOS()` に置き換えられる見込み**。今は「画面の短い辺が 450pt を超える iPhone」で判定し、時刻・Wi-Fi の位置も Safari の画面写真から測った決め打ち（`lib/useLockedTopInset.ts` の `useIsDuo`・`DUO_*`）。
 
 ### 普通の iPhone でも学習画面のステータスバーが消えていない（060 の退行の疑い）
@@ -55,7 +57,7 @@ iPhone 18 Pro（iOS 27.0 シミュレータ・SDK 58 のビルド）でも、学
 
 ### Phase 0：調べる（コードは変えない）
 
-- [x] 学習画面でステータスバーを隠したときの safe area → 変わらない（上記）
+- [x] 学習画面でステータスバーを隠したときの safe area → 変わらない（上記）。時刻・Wi-Fi は Release ビルドなら消える（2026-11-16 に訂正＝当初は開発ビルドで見て「消えない」としていた）
 - [x] `expo-status-bar` 58.0.4 の Duo 向け API を確認（上記）
 - [x] `verticalBarBehaviorIOS: 'disabled'` を一時的に付けて、3つの状態の safe area・時刻・Wi-Fi の位置・`hidden` が効くかを実測する → **今は使えない**（下の「`disabled` の実測」）
 - [x] `useVerticalBarEdgeIOS()` の値を3つの状態で実測する → 閉じた状態・開いた横＝`trailing`／開いた縦＝`null`。今の判定（右に safe area があるか）と一致するが、届く順番はそろわない（下）
@@ -79,7 +81,7 @@ iPhone 18 Pro（iOS 27.0 シミュレータ・SDK 58 のビルド）でも、学
 - ✅ 右の帯は消え、閉じた状態・開いた横向きでアプリが幅いっぱいに広がる（右の safe area が 0 になるのでタブは下のタブバーに戻る）
 - ❌ **時刻・Wi-Fi は上端に移らない**：右上に縦並び（上から時刻・Wi-Fi）の小窓として**本文の上に重なる**。閉じた状態のホームでは Wi-Fi がヘッダー（80pt）の下に出て、フィルターブロックの行の右端にかかった
 - ❌ **safe area がこの小窓を表さない**：どの状態でも `上 82・右 0` のまま（開いた縦向きの値）。避ける場所を iOS が教えないので、避けるには決め打ちの寸法に頼るしかない。学習画面ではアプリが「開いた縦向き」と判断して右端に時刻・Wi-Fi のぶん（128pt）を空け、ヘッダー右のボタンがタイトルに重なった
-- ❌ **`hidden` が効かない**：学習画面でも時刻・Wi-Fi は消えない
+- ❌ **`hidden` が効かない**：学習画面でも時刻・Wi-Fi は消えない（⚠️ 開発ビルドで見た結果＝開発ビルドは `disabled` でなくても消えないので、これは確かめられていない。上の「学習画面でステータスバーを隠すと…」）
 
 - ⚠️ 試すときの注意：この設定はネイティブ側（`UIViewController` の差し替え）に残るので、**JS のリロード（⌘R）では戻らない**＝アプリを完全に終了して起動し直す
 

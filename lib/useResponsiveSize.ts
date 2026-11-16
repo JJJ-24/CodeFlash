@@ -30,6 +30,11 @@ const WIDE_W = 744;
 /** 0（iPhone 寸法）〜 1（iPad 寸法）の連続値。 */
 export function usePadScale(): number {
   const { width } = useWindowDimensions();
+  return padScaleForWidth(width);
+}
+
+/** `usePadScale` と同じ値を幅から求める（フックを呼べない関数の中で使う） */
+export function padScaleForWidth(width: number): number {
   return Math.min(1, Math.max(0, (width - COMPACT_W) / (WIDE_W - COMPACT_W)));
 }
 

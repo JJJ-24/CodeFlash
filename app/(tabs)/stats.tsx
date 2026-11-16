@@ -225,7 +225,8 @@ function GradeDistPieChart({ dist, theme, extraStats, header, grayLabel, bottomS
   const { fontSize: gradeCountFontSize, onRowLayout: onGradeRowLayout } = useGradeCountFontSize(
     theme, [dist.unlearned, dist.again, dist.hard, dist.normal, dist.easy], digitEm, dist.unlearned > 0 ? 5 : 4,
   );
-  const gradeGap = gradeCountGap(theme);
+  const { width: gradeScreenWidth } = useWindowDimensions();
+  const gradeGap = gradeCountGap(theme, gradeScreenWidth);
   const total = dist.again + dist.hard + dist.normal + dist.easy + dist.unlearned;
   if (total === 0) return null;
 
@@ -584,7 +585,7 @@ function DonutSheet({
 }) {
   const { t } = useTranslation();
   const { height: screenHeight, width: screenWidth } = useWindowDimensions();
-  // 白い枠の幅はカードの統計と同じ（statsPanelWidth＝画面の端から 16pt 内側・最大 488）＝iPad・Duo の横向きで端まで伸ばさない
+  // 白い枠の幅はカードの統計と同じ（statsPanelWidth＝画面の端から 16pt 内側・最大 640）＝iPad・Duo の横向きで端まで伸ばさない
   const panelMaxWidth = statsPanelWidth(screenWidth);
   const sheetY = useSharedValue(screenHeight);
   const overlayOpacity = useSharedValue(0);

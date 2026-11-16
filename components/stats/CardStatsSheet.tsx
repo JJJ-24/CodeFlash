@@ -55,7 +55,7 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
   const theme = useTheme();
   const db = useSQLiteContext();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-  // 中身の幅（左右の余白 16 込み）＝白い枠が画面の端から 16pt 内側・最大 488（ドーナツと同じ＝statsPanelWidth）
+  // 中身の幅（左右の余白 16 込み）＝白い枠が画面の端から 16pt 内側・最大 640（ドーナツと同じ＝statsPanelWidth）
   const sheetMaxWidth = statsPanelWidth(screenWidth) + 32;
 
   const [loading, setLoading] = useState(false);
@@ -255,7 +255,7 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
             <View style={[styles.sectionSeparator, { backgroundColor: theme.colors.border, marginTop: 12 }]} />
 
             {/* Grade counts */}
-            <View style={[styles.gradeGrid, { marginTop: 12, gap: gradeCountGap(theme) }]} onLayout={onGradeRowLayout}>
+            <View style={[styles.gradeGrid, { marginTop: 12, gap: gradeCountGap(theme, screenWidth) }]} onLayout={onGradeRowLayout}>
               {digitProbe}
               {GRADE_LABELS.map((labelKey, i) => (
                 <View key={i} style={styles.gradeCell}>

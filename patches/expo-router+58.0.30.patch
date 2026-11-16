@@ -1,0 +1,22 @@
+diff --git a/node_modules/expo-router/build/global-state/router.js b/node_modules/expo-router/build/global-state/router.js
+index 4ccee86..a131879 100644
+--- a/node_modules/expo-router/build/global-state/router.js
++++ b/node_modules/expo-router/build/global-state/router.js
+@@ -168,7 +168,17 @@ function prefetchImpl(enqueue, href, options) {
+         event: 'PRELOAD'
+     });
+ }
++// [patch] 素早いダブルタップで同じ画面が2枚 push されるのを防ぐ（同じ href への push が 500ms 以内に続いたら2回目を捨てる）。
++// SDK 56 以降は useRouter() が画面ごとに別の router を作り、シングルトンの router も描画後に上書きされるので、
++// アプリ側で router.push をラップしても効かない＝全経路が通るここで止める（旧 lib/navigationGuard.ts の後継）。
++let lastPushHref = '';
++let lastPushAt = 0;
+ function pushImpl(enqueue, url, options) {
++    const pushHref = (0, _href.resolveHref)(url);
++    const pushNow = Date.now();
++    if (pushHref === lastPushHref && pushNow - lastPushAt < 500) return;
++    lastPushHref = pushHref;
++    lastPushAt = pushNow;
+     return linkToImpl(enqueue, (0, _href.resolveHref)(url), {
+         ...options,
+         event: 'PUSH'

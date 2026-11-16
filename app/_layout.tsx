@@ -12,7 +12,6 @@ import { horizontalSafeAreaLayout } from '@/components/HorizontalSafeAreaLayout'
 import { cleanupCacheLeftovers } from '@/lib/cacheCleanup';
 import { migrateDbIfNeeded } from '@/lib/database/schema';
 import { cleanupOrphanImages } from '@/lib/image';
-import { installNavigationGuard } from '@/lib/navigationGuard';
 import { cancelAllScheduledNotifications, cancelBreakEndNotification, scheduleFromDb, syncBreakEndNotification, updateBadgeCount } from '@/lib/notifications';
 import { refreshTrial } from '@/lib/proTrial';
 import { initializePurchases, restoreProStatus } from '@/lib/purchases';
@@ -25,7 +24,6 @@ import { useSyncStore } from '@/store/sync';
 import { useThemeStore } from '@/store/theme';
 
 initializePurchases();
-installNavigationGuard();
 
 function RootStack() {
   const theme = useTheme();

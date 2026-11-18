@@ -1,7 +1,7 @@
 # 064 設定の iCloud 同期（項目ごとに同期する/しないを選べる）
 
 **フェーズ:** Phase 0〜5
-**ステータス:** 未着手（2026-11-11 起票）
+**ステータス:** Phase 0 完了（2026-11-18）・Phase 1 未着手
 **要ネイティブ再ビルド:** 不要（JS だけ＝DB のテーブル追加と画面）
 **DB 変更:** あり（設定を入れるテーブルを追加し、同期のトリガーの対象にする）
 **依存:** 014（iCloud 同期）・021（JSON エクスポート/インポート＝`lib/settings-keys.ts`）
@@ -21,12 +21,11 @@
 
 ### 調べていて見つけた既存の問題（通知）
 
-通知のスケジュールは AsyncStorage ではなく **DB の `notification_schedules` テーブル**にある（大元の ON/OFF＝`notificationEnabled` は AsyncStorage）。このテーブルは同期のトリガー（`lib/database/schema.ts` の `SYNC_TRACKED_TABLES`）の**対象外**なので、
+通知のスケジュールは AsyncStorage ではなく **DB の `notification_schedules` テーブル**にある（大元の ON/OFF＝`notificationEnabled` は AsyncStorage）。このテーブルは同期のトリガー（`lib/database/schema.ts` の `SYNC_TRACKED_TABLES`）の対象外で、ダウンロードで入れ替えるテーブル（`lib/sync/syncEngine.ts` の `SYNC_TABLES`）にも入っていない。
 
-- 通知を変えただけでは同期が始まらない
-- それでも、ほかの変更で DB ファイルごと入れ替わると、**相手の端末の通知スケジュールが一緒に入ってくる**（`app/_layout.tsx` が `dataRevision` の変化で `scheduleFromDb` を呼び直すので、実際に鳴る通知も変わる）
+＝**今、通知は端末間で一切同期されていない**（アップロードする DB ファイルには入っているが、受け取る側がコピーしない）。本チケットで「ON なら同期・OFF なら自分の端末のスケジュールを保つ」にする。
 
-＝今は「同期されないはずなのに、ときどき同期される」。本チケットで「ON なら常に同期・OFF なら自分の端末のスケジュールを保つ」に整理する。
+> ⚠️ 起票時（2026-11-11）は「DB ファイルごと入れ替わるので相手の通知が入ってくる」と書いていたが誤り（2026-11-18 の Phase 0 で訂正）。ダウンロードはファイルの差し替えではなく、`replaceLocalDataFromDownloadedDb` が `SYNC_TABLES` のテーブルだけを ATTACH してコピーする。
 
 ---
 
@@ -116,17 +115,39 @@ OFF にした瞬間に今のスケジュールを AsyncStorage へ写し、以�
 
 - [x] 上の「未決」をユーザーと決める（2026-11-18＝決めたこと 4〜6）
 - [x] `store/settings.ts`・`store/theme.ts` の各キーを、上の表のどの項目に属するか（または同期しないか）に振り分けた表をこのチケットに書く（`lib/settings-keys.ts` の全キーを漏れなく）
-- [ ] `docs/db-migration-checklist.md` を読み、テーブル追加の確認項目を洗い出す
+- [x] `docs/db-migration-checklist.md` を読み、テーブル追加の確認項目を洗い出す（下の「Phase 0 で確かめたこと」）
+
+### Phase 0 で確かめたこと（2026-11-18・`docs/db-migration-checklist.md`＋同期の入れ替えの仕組み）
+
+**同期の仕組みで決まること**
+- ダウンロード（と自動バックアップからの「すべて置き換え」＝`restoreFromLocalBackup`）は、`SYNC_TABLES` に並んだテーブルだけを「DELETE → 相手の DB から INSERT」する。⚠️ **`app_settings`・`notification_schedules` は `SYNC_TRACKED_TABLES`（トリガー）だけでなく `SYNC_TABLES`（入れ替え）にも足す**。片方だけだと「変更で同期は始まるのに、受け取る側がコピーしない」になる。
+- **入れ替えは端末のトグルに関係なく常に行う**（DB は全端末共通の写しのまま保つ）。トグルが効くのは「DB に書くか」「DB から設定へ反映するか」だけ。OFF の端末が入れ替えを止めると、その端末の DB に古い値が残り、次のアップロードで ON の端末へ古い値が配られる。
+- ⚠️ **相手の DB にテーブルが無いとき**（064 より前のアプリが上げた版・古い自動バックアップ）、入れ替えは DELETE だけして INSERT を飛ばす（`shared.length === 0` で continue）＝`app_settings` が空になる。**反映では「DB に無いキー＝この端末の値を保つ」**にする（既定値に戻さない）。`notification_schedules` は 031 からあるので空にはならない。
+- 「すべて置き換え」（自動バックアップからの復元）では、同期する設定もバックアップの時点に戻る。バックアップは DB の写しなので自然な動き＝許容する（デッキ単位のマージ〈`deckMerge.ts`〉は設定に触れない）。復元の確認ダイアログの差分（`inspectBackupReplace`）に設定を足すかは Phase 5 で判断する。
+
+**チェックリスト ①（テーブル追加）**
+- `app_settings` は **JSON エクスポートに入れない**＝設定の値は既に AsyncStorage のキー（`lib/settings-keys.ts`）でエクスポートされており、`app_settings` はその写し。両方入れるとインポートでどちらを採るかの規則が要る。
+- 代わりに **インポートの後（merge・replace とも）、トグルが ON の項目を AsyncStorage の値で `app_settings` に書き直す**。⚠️ 書き直さないと、インポートした設定が他の端末に届かず、次のダウンロードで相手の値に戻される。`replace` の DELETE にも足さない（書き直しで上書きされる）。
+- ⚠️ 既存の漏れ：**`notification_schedules` は JSON エクスポートに入っていない**（チェックリスト ④ の「通知設定（時刻含む）」が復元されない）。064 とは別の問題なので、直すかは別に決める（AsyncStorage の `notification_enabled`/`hour`/`minute` は入っているが、031 からのスケジュール一覧は入らない）。
+
+**チェックリスト ②（カラム追加）**：無し。
+
+**チェックリスト ③（AsyncStorage キー追加）**
+- 端末ごとのトグル（項目 → boolean）と、通知を OFF にした端末の退避先（決めたこと 5）の2つを足す。
+- **どちらも `lib/settings-keys.ts` に入れない**＝JSON エクスポートは別の端末への引っ越しにも使われ、端末ごとの選択（同期の状態 `icloud_*`・`device_id` と同じ扱い）を持ち込むと、引っ越し先で意図しない項目が OFF になる。
+
+**検証（`npm run verify:db`）**
+- `replaceLocalDataFromDownloadedDb` は `lib/sync/syncEngine.ts` の中にあり、ハーネスから呼ぶには iCloud まわりのスタブが要る。Phase 1 で、入れ替えを別ファイルに切り出すか、スタブで syncEngine を読むかを決める（入れ替えの「テーブルが無い相手」の動きは必ずテストする）。
 
 ## Phase 1：DB と同期の土台
 
-- [ ] `app_settings` テーブルを追加し、`SYNC_TRACKED_TABLES` に足す（`migrateDbIfNeeded`）
+- [ ] `app_settings` テーブルを追加し、`SYNC_TRACKED_TABLES`（トリガー）と `lib/sync/syncEngine.ts` の `SYNC_TABLES`（入れ替え）の両方に足す（`migrateDbIfNeeded`）
 - [ ] 設定の項目（グループ）とキーの対応表を1か所に置く（例：`lib/settingsSync.ts`）＝キーを足したら表に足す、を CLAUDE.md に書く（`lib/settings-keys.ts` と同じ扱い）
 - [ ] 端末ごとのトグル（項目 → boolean）を AsyncStorage に保存する（既定 ON。FSRS・目標は常に ON で固定）
 - [ ] 設定を変えたとき、トグルが ON なら DB にも書く（値が同じなら書かない）
-- [ ] `dataRevision` が進んだら、トグルが ON の項目だけ DB から読んで反映する
+- [ ] `dataRevision` が進んだら、トグルが ON の項目だけ DB から読んで反映する（DB に無いキーはこの端末の値を保つ）
 - [ ] トグルを OFF → ON にしたら DB の値を採る（DB に値が無ければこの端末の値を書く）
-- [ ] JSON エクスポート/インポート・`replace` で `app_settings` が正しく往復することを確かめる
+- [ ] JSON インポートの後、トグルが ON の項目を AsyncStorage の値で `app_settings` に書き直す（`app_settings` 自体はエクスポートしない）
 - [ ] `npm run verify:db` にテストを足す（テーブル追加・値が同じなら書かない・トグル OFF の項目は反映しない）
 
 ## Phase 2：FSRS・目標枚数（常に同期）
@@ -138,7 +159,7 @@ OFF にした瞬間に今のスケジュールを AsyncStorage へ写し、以�
 ## Phase 3：通知
 
 - [ ] `notificationEnabled` と `notification_schedules` を「通知」の項目にする
-- [ ] ON：`notification_schedules` の変更でも同期が始まるようにする（トリガーの対象にする）
+- [ ] `notification_schedules` を `SYNC_TRACKED_TABLES` と `SYNC_TABLES` の両方に足す（入れ替えはトグルに関係なく常に）
 - [ ] OFF：DB が入れ替わっても自分の端末のスケジュールを保つ（決めたこと 5＝AsyncStorage に退避）
 - [ ] 同期で変わったら `scheduleFromDb` で組み直す（今の `app/_layout.tsx` の仕組みを使う）
 

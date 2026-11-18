@@ -33,6 +33,18 @@ function isWandboxTransient(data: WandboxData): boolean {
   return WANDBOX_TRANSIENT_PATTERN.test(text);
 }
 
+/**
+ * Wandbox が 5xx を返した（サーバ側の障害）。ユーザーのコードの問題ではないので、
+ * リトライしても直らなければ `Wandbox API error: 500` の数字ではなく `code.serverBusy` を出す。
+ * 実例：2026-11-19 にすべてのコンパイラが `Failed to get uid: status=exit status: 125` の 500 を返した。
+ */
+class WandboxServerError extends Error {
+  constructor(status: number) {
+    super(`Wandbox API error: ${status}`);
+    this.name = 'WandboxServerError';
+  }
+}
+
 // 自動リトライの待機（初回失敗後 → 800ms、次 → 1600ms）。
 const WANDBOX_RETRY_BACKOFFS = [800, 1600];
 
@@ -180,10 +192,11 @@ export function useCodeExecution(onResult?: () => void) {
             body: JSON.stringify({ code, compiler: 'gcc-13.2.0', 'compiler-option-raw': '-std=c++17\n-Wall' }),
             signal: controller.signal,
           });
+          if (resp.status >= 500) throw new WandboxServerError(resp.status);
           if (!resp.ok) throw new Error(`Wandbox API error: ${resp.status}`);
           data = (await resp.json()) as WandboxData;
         } catch (e: unknown) {
-          // タイムアウト/キャンセルは即終了。ネットワーク失敗はリトライ対象。
+          // タイムアウト/キャンセルは即終了。ネットワーク失敗・5xx はリトライ対象。
           if (e instanceof Error && e.name === 'AbortError') throw e;
           if (attempt <= WANDBOX_RETRY_BACKOFFS.length) {
             await abortableDelay(WANDBOX_RETRY_BACKOFFS[attempt - 1], controller.signal);
@@ -249,6 +262,10 @@ export function useCodeExecution(onResult?: () => void) {
       if (e instanceof Error && e.name === 'AbortError') {
         setStatus('timeout');
         setResult({ status: 'timeout', logs: [], limitMs: WANDBOX_TIMEOUT_MS });
+      } else if (e instanceof WandboxServerError) {
+        // リトライしてもサーバ側の障害が続いた＝混雑と同じ案内にする（コードの誤りと区別する）。
+        setStatus('error');
+        setResult({ status: 'error', logs: [], errorMessage: i18n.t('code.serverBusy') });
       } else {
         const msg = e instanceof Error ? e.message : String(e);
         setStatus('error');

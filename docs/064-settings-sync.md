@@ -38,7 +38,7 @@ iCloud 同期の画面（`app/settings/sync.tsx`）に「設定の同期」の�
 
 | 項目（一覧の行） | トグル | 含む設定 |
 |---|---|---|
-| 画面表示 | ON/OFF | テーマ・文字サイズ・カードテーマ・表示言語・初期フィルター（下の「未決」も参照） |
+| 画面表示 | ON/OFF | テーマ・文字サイズ・カードテーマ・表示言語・初期フィルター（キーボードショートカット・Liquid Glass は含めない＝決めたこと 4） |
 | 通知 | ON/OFF | `notificationEnabled`＋`notification_schedules`（スケジュール一覧） |
 | 学習タイマー | ON/OFF | `studyTimer*` の設定（有効・分数・休憩・回数・表示・終了時の動き） |
 | 全画面表示 | ON/OFF | `studyStartFullscreen` |
@@ -57,7 +57,7 @@ iCloud 同期の画面（`app/settings/sync.tsx`）に「設定の同期」の�
 
 - **OFF → ON に戻したとき**：**iCloud 側（DB）の値を採る**＝この端末の値は上書きされる。トグルの ⓘ に書く。⚠️ 逆（この端末の値で上書き）にすると、うっかり ON にしただけで他の全端末の設定が変わる。
 - **ON → OFF にしたとき**：今の値をこの端末の値として保ち、以後は DB の値を読まない・書かない。
-- **アップデート直後の最初の同期**：2台とも既に設定を持っているので、**先に同期した端末の値が全体に広がる**。リリースノートで知らせる（初回の案内ダイアログまでは出さない＝下の「未決」）。
+- **アップデート直後の最初の同期**：2台とも既に設定を持っているので、**先に同期した端末の値が全体に広がる**。リリースノートで知らせる（初回の案内ダイアログは出さない＝決めたこと 6）。
 
 ### 3. 保存の形
 
@@ -70,18 +70,52 @@ iCloud 同期の画面（`app/settings/sync.tsx`）に「設定の同期」の�
 
 ---
 
-## 未決（着手前に確認する）
+## 決めたこと（2026-11-18・旧「未決」）
 
-- [ ] **画面表示に「キーボードショートカット」「Liquid Glass」を含めるか**：どちらも端末に依存する（ハードキーボードの有無・iOS 26 以上か）ので、**含めない**案を推す。含めないなら一覧の説明に「キーボード・Liquid Glass は端末ごと」と書く。
-- [ ] 通知を OFF にした端末で、DB の入れ替えのたびに自分のスケジュールを書き戻す方法（下の Phase 3）。書き戻しで `localVersion` が進むと同期が往復するので、書き戻しはトリガーを止めて行うか、端末ごとのスケジュールを DB の外（AsyncStorage）に退避して `scheduleFromDb` がそちらを読むようにするか。
-- [ ] 最初の同期の知らせ方（リリースノートだけでよいか）。
+### 4. キーボードショートカット・Liquid Glass は同期しない
+
+どちらも端末で決まる設定（ハードキーボードの有無・iOS 26 以上か）で、同期すると片方で変えたときに他の端末まで変わる（iPhone で OFF にすると iPad のショートカットが消える）。「画面表示」に含めず、一覧の説明に「キーボードショートカット・Liquid Glass は端末ごと」と1行書く。
+
+### 5. 通知を OFF にした端末のスケジュールは AsyncStorage に退避する
+
+OFF にした瞬間に今のスケジュールを AsyncStorage へ写し、以後この端末はそちらだけを読み書きする（DB の `notification_schedules` には触らない）。OFF → ON に戻したら、2. の規則どおり DB（iCloud 側）の値を採り、退避分は捨てる。
+
+- 切り替えは `lib/database/notifications.ts` の関数の中で行う（「ON なら DB／OFF なら AsyncStorage」）。読み書きしているのは `lib/notifications.ts` の `scheduleFromDb`・`app/settings/notifications.tsx`・`app/settings/study.tsx` の3か所で、どれもこの関数を通るので画面側はほぼ無改造。
+- ⚠️ **不採用：トグルを止めて DB へ書き戻す案**＝iCloud 同期は DB ファイルを丸ごと運ぶので、書き戻したスケジュールはファイルに残り、次にこの端末で何かを変えたときに一緒にアップロードされる。通知を同期している（ON の）端末に、同期しないはずの端末のスケジュールが入っていく＝今の「同期されないはずなのに、ときどき同期される」が形を変えて残る。
+- ⚠️ **不採用：`notification_schedules` に端末の印の列を足す案**＝相手の端末の DB ファイルにはこの端末の行が無いので、DB の入れ替えで消える＝結局 DB の外への退避が要る。
+- ⚠️ `app/settings/notifications.tsx` の旧設定からの移行（スケジュールが空で `notificationEnabled` が true なら `notificationHour`/`notificationMinute` から1件作る）は、同期で空の `notification_schedules` が入ってきたときにも走りうる。Phase 3 で、移行は一度だけ（印を残す）にするか確かめる。
+
+### 6. 最初の同期はリリースノートで知らせる（ダイアログは出さない）
+
+消えるのは設定だけ（カード・学習記録は消えない・手で戻せる）。ダイアログは iCloud 同期を使っていない人・1台の人にも関係の無い説明を出すことになり、出し分けると作るものが増える。リリースノートに「先に同期した端末の設定が残る」「端末ごとに変えたい項目は iCloud 同期の画面で OFF にできる」を書く。
+
+---
+
+## 設定のキーの振り分け（2026-11-18・`lib/settings-keys.ts` の全キー）
+
+| 項目 | キー（`@codeflash_` を省略） |
+|---|---|
+| 画面表示 | `theme`・`font_size`・`card_theme`・`language_pref`・`initial_filter` |
+| 通知 | `notification_enabled`＋DB の `notification_schedules` |
+| 学習タイマー | `study_timer_enabled`・`study_timer_minutes`・`study_timer_ring_visible`・`study_timer_show_time`・`study_timer_end_behavior`・`study_timer_break_minutes`・`study_timer_cycles` |
+| 全画面表示 | `study_start_fullscreen` |
+| カード読み上げ | `speech_enabled`・`speech_rate`・`speech_script_langs`・`speech_no_mixed_switch`・`speech_auto` |
+| FSRS（常に同期） | `fsrs_retention` |
+| 目標枚数（常に同期） | `study_goal_enabled`・`study_goal_count`・`study_goal_reached_behavior` |
+| 同期しない（端末で決まる） | `keyboard_shortcuts`・`liquid_glass`・`speech_voices`（identifier は端末固有） |
+| 同期しない（移行元だけ） | `notification_hour`・`notification_minute`（旧1件通知→スケジュールの移行元）・`speech_latin_lang`・`speech_non_latin_lang`（049→050 の移行元） |
+| 同期しない（画面の記憶） | `last_code_language`・`last_deck_detail_filter`・`last_home_filter`・`last_tag_card_filter`・`last_search_field`・`deck_sort`・`deck_sort_locked`・`tag_sort`・`tag_sort_locked`・`card_sort`・`manual_sort_locked`・`shuffle`・`study_hide_empty`・`grade_ranking_by_time`・`grade_ranking_period`・`grade_ranking_deck_ids`・`grade_ranking_recordable_only`・`stats_collapsed_sections`・`study_collapsed_sections`・`record_sheet_mode`・`heatmap_mode`・`badge_lap_stage_seen` |
+
+- `settings-keys.ts` に無いもの（同期の状態 `icloud_*`・`device_id`・タイマーの動作中の状態 `study_timer_state`・Pro・体験）は同期しない。
+- ⚠️ `shuffle`（学習タブのシャッフル）・`study_hide_empty`（対象カードなしの行を隠す）は設定画面ではなく一覧のボタンで切り替えるので「画面の記憶」に入れた。
+- ⚠️ `badge_lap_stage_seen`（バッジ周回の案内の既読）は同期しない＝別の端末でもう一度案内が出るだけで害が無い。
 
 ---
 
 ## Phase 0：準備
 
-- [ ] 上の「未決」をユーザーと決める
-- [ ] `store/settings.ts`・`store/theme.ts` の各キーを、上の表のどの項目に属するか（または同期しないか）に振り分けた表をこのチケットに書く（`lib/settings-keys.ts` の全キーを漏れなく）
+- [x] 上の「未決」をユーザーと決める（2026-11-18＝決めたこと 4〜6）
+- [x] `store/settings.ts`・`store/theme.ts` の各キーを、上の表のどの項目に属するか（または同期しないか）に振り分けた表をこのチケットに書く（`lib/settings-keys.ts` の全キーを漏れなく）
 - [ ] `docs/db-migration-checklist.md` を読み、テーブル追加の確認項目を洗い出す
 
 ## Phase 1：DB と同期の土台
@@ -105,7 +139,7 @@ iCloud 同期の画面（`app/settings/sync.tsx`）に「設定の同期」の�
 
 - [ ] `notificationEnabled` と `notification_schedules` を「通知」の項目にする
 - [ ] ON：`notification_schedules` の変更でも同期が始まるようにする（トリガーの対象にする）
-- [ ] OFF：DB が入れ替わっても自分の端末のスケジュールを保つ（「未決」の方法で）
+- [ ] OFF：DB が入れ替わっても自分の端末のスケジュールを保つ（決めたこと 5＝AsyncStorage に退避）
 - [ ] 同期で変わったら `scheduleFromDb` で組み直す（今の `app/_layout.tsx` の仕組みを使う）
 
 ## Phase 4：画面表示・学習タイマー・全画面表示・カード読み上げ

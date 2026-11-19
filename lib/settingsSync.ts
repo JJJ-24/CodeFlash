@@ -4,9 +4,11 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 
 import { getAppSettings, seedAppSettingsSilently, upsertAppSetting } from '@/lib/database/appSettings';
+import { cancelAllScheduledNotifications, scheduleFromDb, syncBreakEndNotification } from '@/lib/notifications';
 import { onSettingWritten } from '@/lib/settingsWriteHook';
 import {
   groupOfKey,
+  SETTINGS_SYNC_GROUPS,
   isGroupSynced,
   planApplyFromDb,
   planSeed,
@@ -14,7 +16,7 @@ import {
   type SettingsSyncGroupId,
   type SettingsSyncToggles,
 } from '@/lib/settingsSyncGroups';
-import { hydrateSettings, initialSettingsHydration, resetSettingsToDefault } from '@/store/settings';
+import { hydrateSettings, initialSettingsHydration, resetSettingsToDefault, useSettingsStore } from '@/store/settings';
 import { useSyncStore } from '@/store/sync';
 import { hydrateTheme, initialThemeHydration } from '@/store/theme';
 
@@ -70,6 +72,24 @@ onSettingWritten((key, raw) => {
   enqueue(() => upsertAppSetting(db, key, raw));
 });
 
+// 同期で変わったら通知を組み直す設定（Phase 2：目標＝未達成リマインダーの予約が目標の ON/OFF・枚数で変わる）
+const RESCHEDULE_KEYS = new Set(SETTINGS_SYNC_GROUPS.find((g) => g.id === 'studyGoal')?.keys ?? []);
+
+/**
+ * 通知を組み直す（app/_layout.tsx のフォアグラウンド復帰・dataRevision と同じ組み合わせ＝cancel-all を
+ * 含むので、直後に syncBreakEndNotification() で休憩終了通知を戻す）。
+ * ⚠️ app/_layout.tsx の dataRevision の組み直しは、ここで設定を反映するより先に走る（古い目標で予約する）
+ * ので、設定を反映した後にもう一度組み直す必要がある。
+ */
+function rescheduleNotifications(db: SQLiteDatabase): void {
+  const reschedule = useSettingsStore.getState().notificationEnabled
+    ? scheduleFromDb(db)
+    : cancelAllScheduledNotifications();
+  reschedule
+    .catch(() => {})
+    .finally(() => { syncBreakEndNotification().catch(() => {}); });
+}
+
 async function readLocal(keys: readonly string[]): Promise<Map<string, string | null>> {
   const pairs = await AsyncStorage.multiGet(keys);
   return new Map(pairs.map(([k, v]) => [k, v ?? null]));
@@ -89,6 +109,7 @@ async function applyAndSeed(db: SQLiteDatabase, only?: SettingsSyncGroupId): Pro
     if (remove.length > 0) await AsyncStorage.multiRemove(remove);
     await Promise.all([hydrateTheme(), hydrateSettings()]);
     if (remove.length > 0) resetSettingsToDefault(remove);
+    if ([...set.map(([k]) => k), ...remove].some((k) => RESCHEDULE_KEYS.has(k))) rescheduleNotifications(db);
   }
 
   await seedAppSettingsSilently(db, planSeed(dbValues, local, keys));

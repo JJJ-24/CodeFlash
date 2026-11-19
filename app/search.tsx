@@ -21,7 +21,9 @@ import { constants as KeyCommand } from 'react-native-key-command';
 import { BackFab, HeaderBackButton, HeaderGlassButton } from '@/components/GlassBackButton';
 import { useLatestRef } from '@/hooks/useLatestRef';
 import { searchCards, SEARCH_DATE_RESULT_LIMIT, SEARCH_RESULT_LIMIT } from '@/lib/database/cards';
-import type { SearchField } from '@/lib/database/cards';
+import type { SearchDateFilter, SearchDateKind, SearchField } from '@/lib/database/cards';
+import { sortCardsForStudy } from '@/lib/cardSort';
+import { SEARCH_DATE_KIND_LABEL_KEYS, SearchDateKindModal } from '@/components/SearchDateKindModal';
 import { getAllDecks } from '@/lib/database/decks';
 import { localDateStr } from '@/lib/database/utils';
 import { getAllTags } from '@/lib/database/tags';
@@ -85,9 +87,11 @@ const SEARCH_SHORTCUT_SECTIONS = [
   ] },
 ];
 
-/** 学習日フィルターを n 日ずらす。**UTC 換算ではなくローカルの Date で日を足す**
+const SEARCH_DATE_KINDS: readonly SearchDateKind[] = ['studied', 'due', 'created'];
+
+/** 日付の絞り込みを n 日ずらす。**UTC 換算ではなくローカルの Date で日を足す**
  *  （`new Date(y, m-1, d + days)` は月またぎ・年またぎを自動で吸収する）。 */
-function shiftStudiedDate(date: string, days: number): string {
+function shiftDate(date: string, days: number): string {
   const [y, m, d] = date.split('-').map(Number);
   return localDateStr(new Date(y, m - 1, d + days));
 }
@@ -223,19 +227,23 @@ export default function SearchScreen() {
   const inputRef = useRef<TextInputInstance>(null);
   useDismissKeyboardOnLeave();
 
-  // 030: 統計の「済み」の棒からは `studiedDate` 付きで push される。このときは
-  // **セッションの復元をせず、その日付だけの素の状態**で開く（文字クエリ・デッキ/タグをクリア）。
-  // 前回の絞り込みが残ると「棒の数字」と「結果の件数」が食い違い、原因が画面から読めないため。
-  const params = useLocalSearchParams<{ studiedDate?: string }>();
-  const openedDate = typeof params.studiedDate === 'string' && params.studiedDate.length > 0
-    ? params.studiedDate
-    : null;
+  // 030/065: 統計の棒からは日付の種類と日付（`dateKind` + `date`）付きで push される（旧形式の
+  // `studiedDate` も受け取る＝学習した日）。このときは**セッションの復元をせず、その日付だけの素の状態**で
+  // 開く（文字クエリ・デッキ/タグをクリア）。前回の絞り込みが残ると「棒の数字」と「結果の件数」が食い違い、
+  // 原因が画面から読めないため。
+  const params = useLocalSearchParams<{ studiedDate?: string; dateKind?: string; date?: string }>();
+  const openedFilter: SearchDateFilter | null =
+    typeof params.date === 'string' && params.date.length > 0 && (SEARCH_DATE_KINDS as readonly string[]).includes(params.dateKind ?? '')
+      ? { kind: params.dateKind as SearchDateKind, date: params.date }
+      : typeof params.studiedDate === 'string' && params.studiedDate.length > 0
+        ? { kind: 'studied', date: params.studiedDate }
+        : null;
 
   // セッション保持した直前の検索を初期値として復元する（再起動では消える）。
   const savedSearch = useSearchSessionStore.getState();
-  const initialSearch: { query: string; deckIds: string[]; tagIds: string[]; studiedDate: string | null } =
-    openedDate != null
-      ? { query: '', deckIds: [], tagIds: [], studiedDate: openedDate }
+  const initialSearch: { query: string; deckIds: string[]; tagIds: string[]; dateFilter: SearchDateFilter | null } =
+    openedFilter != null
+      ? { query: '', deckIds: [], tagIds: [], dateFilter: openedFilter }
       : savedSearch;
   const [query, setQuery] = useState(initialSearch.query);
   const [results, setResults] = useState<Card[]>([]);
@@ -244,7 +252,7 @@ export default function SearchScreen() {
   //    ままだと開いた瞬間に絞られ、「棒の数字＝結果の件数」が崩れる）。
   //    `setLastSearchField` は呼ばない＝ユーザーの記憶値は潰さない。
   const [searchField, setSearchField] = useState<SearchField>(
-    openedDate != null ? 'all' : (lastSearchField as SearchField)
+    openedFilter != null ? 'all' : (lastSearchField as SearchField)
   );
   // いま一覧に出ている結果を**検索したときの面**。行のプレビュー・編集で開く面はこちらを見る。
   // ⚠️ `searchField` を直接見ない：面を切り替えた瞬間は結果がまだ前の面の検索のままなので、
@@ -260,10 +268,11 @@ export default function SearchScreen() {
 
   const [selectedDeckIds, setSelectedDeckIds] = useState<string[]>(initialSearch.deckIds);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>(initialSearch.tagIds);
-  // 学習日フィルター（ローカル YYYY-MM-DD・null = 未指定）。**1日単位**にしているのは、
-  // ①1日ぶんなら件数が自然に収まる ②統計の棒グラフは1本＝1日なので後から導線を繋げられる
-  // ③ユーザーの言い方（「昨日学習したカード」）がそもそも1日単位、の3点から。
-  const [studiedDate, setStudiedDate] = useState<string | null>(initialSearch.studiedDate);
+  // 日付の絞り込み（065：種類＝学習した日・復習予定日・作成日＋ローカル YYYY-MM-DD・null = 未指定）。
+  // **1日単位**にしているのは、①1日ぶんなら件数が自然に収まる ②統計の棒グラフは1本＝1日
+  // ③ユーザーの言い方（「昨日学習したカード」「明日復習するカード」）がそもそも1日単位、の3点から。
+  const [dateFilter, setDateFilter] = useState<SearchDateFilter | null>(initialSearch.dateFilter);
+  const [kindPickerVisible, setKindPickerVisible] = useState(false);
   const [deckPickerVisible, setDeckPickerVisible] = useState(false);
   const [tagPickerVisible, setTagPickerVisible] = useState(false);
   const [showSearchInfo, setShowSearchInfo] = useState(false);
@@ -300,7 +309,7 @@ export default function SearchScreen() {
     // 復元した検索があるときは結果を見せたいので自動フォーカス（＝キーボード表示）しない。
     // 学習日フィルターが入っているときも同じ（文字が空でも結果は出ている）＝統計の棒から
     // 開いた直後にキーボードが結果を覆わないようにする。
-    if (query.trim().length > 0 || studiedDate !== null) return;
+    if (query.trim().length > 0 || dateFilter !== null) return;
     const timer = setTimeout(() => {
       inputRef.current?.focus();
     }, 100);
@@ -311,24 +320,25 @@ export default function SearchScreen() {
   }, []);
 
   // 文字も学習日も無ければ結果を空にする（062 Phase 4：effect の先頭で同期的に空にすると lint の set-state-in-effect＋描画の後に1コマ古い値が見える。レンダー中に直す）
-  if (query.trim().length === 0 && studiedDate === null && (results.length > 0 || searched)) {
+  if (query.trim().length === 0 && dateFilter === null && (results.length > 0 || searched)) {
     setResults([]);
     setSearched(false);
   }
 
   // 入力内容をセッションへ保存し、再オープン時に復元できるようにする。
   useEffect(() => {
-    useSearchSessionStore.getState().setSearch({ query, deckIds: selectedDeckIds, tagIds: selectedTagIds, studiedDate });
-  }, [query, selectedDeckIds, selectedTagIds, studiedDate]);
+    useSearchSessionStore.getState().setSearch({ query, deckIds: selectedDeckIds, tagIds: selectedTagIds, dateFilter });
+  }, [query, selectedDeckIds, selectedTagIds, dateFilter]);
 
   // 依存は中身（join）で見る＝同じ選択の配列を作り直しても検索し直さない
   const deckIdsKey = selectedDeckIds.join(',');
   const tagIdsKey = selectedTagIds.join(',');
+  const dateFilterKey = dateFilter ? `${dateFilter.kind}:${dateFilter.date}` : '';
   const runSearch = useEffectEvent(() => {
     // **文字が無くても学習日が指定されていれば検索する**（「昨日学習した一覧」は文字を打たない）。
     // デッキ/タグだけでは検索しない＝それは「デッキの全カード」でデッキ詳細画面の役目だが、
     // 学習日は1日ぶんに限られるので、それ単体で意味のある有限の結果になる。
-    if (query.trim().length === 0 && studiedDate === null) return; // 結果を空にするのは下（レンダー中）
+    if (query.trim().length === 0 && dateFilter === null) return; // 結果を空にするのは下（レンダー中）
     // 追い越し対策：前の検索が後から返ってきても捨てる（面の連打・素早い入力で古い結果が残らないように）
     let cancelled = false;
     searchCards(
@@ -337,10 +347,15 @@ export default function SearchScreen() {
       searchField,
       selectedDeckIds.length > 0 ? selectedDeckIds : undefined,
       selectedTagIds.length > 0 ? selectedTagIds : undefined,
-      // 065 Phase 2 で日付の種類を選べるようにする（今は学習した日だけ）
-      studiedDate ? { kind: 'studied', date: studiedDate } : undefined,
-    ).then((cards) => {
+      dateFilter ?? undefined,
+    ).then((found) => {
       if (cancelled) return;
+      // 復習予定日は学習するときの順（065 C）：デッキは学習タブと同じ「デッキの並べ替え」、デッキの中は
+      // カード一覧・学習画面と同じ「カードの並べ替え」（設定はストアにあるので DB 層ではなくここで並べ直す）
+      const { deckSortOrder, cardSortOrder } = useSettingsStore.getState();
+      const cards = dateFilter?.kind === 'due'
+        ? sortCardsForStudy(found, sortDecks(decks, deckSortOrder).map((d) => d.id), cardSortOrder)
+        : found;
       // 日付モードではフィールド選択が「**どの面を見るか**」になる（結果行のプレビューもその面）。
       // 裏面/メモを選んだときに、その面が空のカードで「テキストなし」の行が並ばないよう落とす。
       // ⚠️ SQL でやらない：`card_contents` は JSON 文字列なので `[{"type":"text","content":""}]`
@@ -349,7 +364,7 @@ export default function SearchScreen() {
       // ⚠️ キーワード検索では絞らない：LIKE がすでに「その面に記載がある」を含意するうえ、
       //    LIMIT 100 の**後**で落とすと件数が減って上限表示の意味が狂う。
       // ⚠️ すべて/表面は落とさない：表面は必須なので全件が出る＝棒の数字と一致する状態を保つ。
-      const filtered = studiedDate !== null && (searchField === 'back' || searchField === 'memo')
+      const filtered = dateFilter !== null && (searchField === 'back' || searchField === 'memo')
         ? cards.filter((c) => hasBlockContent(searchField === 'back' ? c.backContent : c.memoContent))
         : cards;
       setResults(filtered);
@@ -360,42 +375,50 @@ export default function SearchScreen() {
   });
   useEffect(() => {
     return runSearch();
-  }, [query, searchField, deckIdsKey, tagIdsKey, studiedDate]);
+  }, [query, searchField, deckIdsKey, tagIdsKey, dateFilterKey]);
 
   const deckMap = useMemo(() => Object.fromEntries(decks.map((d) => [d.id, d])), [decks]);
   const tagMap = useMemo(() => Object.fromEntries(tags.map((t) => [t.id, t])), [tags]);
   const tagPickerItems: PickerItem[] = tags.map((tag) => ({ id: tag.id, name: tag.name, color: resolveTagColor(tag.color, theme) }));
 
-  const hasFilter = selectedDeckIds.length > 0 || selectedTagIds.length > 0 || studiedDate !== null;
+  const hasFilter = selectedDeckIds.length > 0 || selectedTagIds.length > 0 || dateFilter !== null;
 
-  // ---- 学習日フィルター ----
+  // ---- 日付の絞り込み（065） ----
   const todayStr = localDateStr(new Date());
-  // 未指定なら今日から始める（◀ を1回で昨日）。指定中にもう一度押したら解除。
-  const toggleStudiedDate = () => setStudiedDate((cur) => (cur === null ? todayStr : null));
-  // 未来の日付は学習記録が存在しえないので進めない。
-  const stepStudiedDate = (days: number) =>
-    setStudiedDate((cur) => {
-      if (cur === null) return cur;
-      const next = shiftStudiedDate(cur, days);
-      return next > todayStr ? cur : next;
+  /** 種類ごとの日付の範囲：学習した日・作成日は未来に記録が無いので今日まで／復習予定日は今日から先
+   *  （過去の予定は「学習した日」で見る＝今日の復習予定は期限切れも含む）。 */
+  const dateInRange = (kind: SearchDateKind, date: string) => (kind === 'due' ? date >= todayStr : date <= todayStr);
+  /** 種類を選ぶ（null＝絞り込まない）。同じ種類なら日付はそのまま、別の種類で日付が範囲外なら今日にする。 */
+  const selectDateKind = (kind: SearchDateKind | null) =>
+    setDateFilter((cur) => {
+      if (kind === null) return null;
+      const date = cur && dateInRange(kind, cur.date) ? cur.date : todayStr;
+      return { kind, date };
     });
-  /** 学習日フィルターの値を Date に（カレンダーピッカー用）。未指定なら今日。 */
-  const studiedDateAsDate = studiedDate === null
+  const stepDate = (days: number) =>
+    setDateFilter((cur) => {
+      if (cur === null) return cur;
+      const next = shiftDate(cur.date, days);
+      return dateInRange(cur.kind, next) ? { ...cur, date: next } : cur;
+    });
+  const canStepBack = dateFilter !== null && dateInRange(dateFilter.kind, shiftDate(dateFilter.date, -1));
+  const canStepForward = dateFilter !== null && dateInRange(dateFilter.kind, shiftDate(dateFilter.date, 1));
+  const openKindPicker = () => { setKindPickerVisible(true); };
+  /** 日付の絞り込みの値を Date に（カレンダーピッカー用）。未指定なら今日。 */
+  const dateFilterAsDate = dateFilter === null
     ? new Date()
-    : new Date(Number(studiedDate.slice(0, 4)), Number(studiedDate.slice(5, 7)) - 1, Number(studiedDate.slice(8, 10)));
-  const studiedDateLabel = studiedDate === null
+    : new Date(Number(dateFilter.date.slice(0, 4)), Number(dateFilter.date.slice(5, 7)) - 1, Number(dateFilter.date.slice(8, 10)));
+  const dateFilterLabel = dateFilter === null
     ? ''
-    : studiedDate === todayStr
+    : dateFilter.date === todayStr
       ? t('card.searchDateToday')
-      : studiedDate === shiftStudiedDate(todayStr, -1)
+      : dateFilter.date === shiftDate(todayStr, -1)
         ? t('card.searchDateYesterday')
-        : new Date(
-            Number(studiedDate.slice(0, 4)),
-            Number(studiedDate.slice(5, 7)) - 1,
-            Number(studiedDate.slice(8, 10))
-          ).toLocaleDateString(i18n.language, { month: 'numeric', day: 'numeric' });
-  // 件数表示の上限は検索の種類で違う（学習日は「その日の全部」が答えなので大きい）。
-  const resultLimit = studiedDate !== null ? SEARCH_DATE_RESULT_LIMIT : SEARCH_RESULT_LIMIT;
+        : dateFilter.date === shiftDate(todayStr, 1)
+          ? t('card.searchDateTomorrow')
+          : dateFilterAsDate.toLocaleDateString(i18n.language, { month: 'numeric', day: 'numeric' });
+  // 件数表示の上限は検索の種類で違う（日付は「その日の全部」が答えなので大きい）。
+  const resultLimit = dateFilter !== null ? SEARCH_DATE_RESULT_LIMIT : SEARCH_RESULT_LIMIT;
 
   // ---- ハードキーボードショートカット（034） ----
   const editingRef = useRef(false);
@@ -437,6 +460,7 @@ export default function SearchScreen() {
   };
   // カレンダー：開いたら検索欄のカーソルを外し、日付を変えずに閉じたら戻す
   const datePickerShown = useOverlayFocus(datePickerVisible, { keepEditing: true });
+  const kindPickerShown = useOverlayFocus(kindPickerVisible, { keepEditing: true });
 
   const dismissFocus = () => {
     setFocusedIndex(null);
@@ -461,7 +485,7 @@ export default function SearchScreen() {
 
   // ピッカー/シート表示中は親キーを無効化（Esc は階層処理するので個別に判定）。
   // 情報モーダル（アラート）は表示中にキーを独占する（054）ので含めない。
-  const overlayOpen = () => deckPickerVisible || tagPickerVisible || statsCardId !== null || showShortcutsModal || datePickerVisible;
+  const overlayOpen = () => deckPickerVisible || tagPickerVisible || statsCardId !== null || showShortcutsModal || datePickerVisible || kindPickerVisible;
   // 検索結果を、そのカードから一覧の末尾まで**閲覧モード（記録なし）**で開く（右スワイプ・⇧Space）。
   // ⚠️ 記録する学習にはしない＝検索結果は複数デッキにまたがるその場の集まりで、並び（更新日・学習日）も
   //    学習の順番ではない。評価を付けると意図せず FSRS の予定が動く。閲覧なら読み上げ（S・自動）も使え、
@@ -485,11 +509,11 @@ export default function SearchScreen() {
     // （規約：横方向は `,`/`.` ＝ `←`/`→` ＝ `H`/`L` を同義にする）。
     // ⚠️ `⇧←`/`⇧→` は足さない：この画面の矢印は検索欄があるため **iPhone でしか登録していない**
     //    ので iPad で効かず不揃いになるうえ、⇧+矢印は「範囲選択」と強く結びついた操作のため。
-    { input: 'r', handler: () => { if (overlayOpen()) return; toggleStudiedDate(); } },
-    { input: ',', modifierFlags: KeyCommand.keyModifierShift, handler: () => { if (overlayOpen()) return; stepStudiedDate(-1); } },
-    { input: '.', modifierFlags: KeyCommand.keyModifierShift, handler: () => { if (overlayOpen()) return; stepStudiedDate(1); } },
-    { input: 'h', modifierFlags: KeyCommand.keyModifierShift, handler: () => { if (overlayOpen()) return; stepStudiedDate(-1); } },
-    { input: 'l', modifierFlags: KeyCommand.keyModifierShift, handler: () => { if (overlayOpen()) return; stepStudiedDate(1); } },
+    { input: 'r', handler: () => { if (overlayOpen()) return; openKindPicker(); } },
+    { input: ',', modifierFlags: KeyCommand.keyModifierShift, handler: () => { if (overlayOpen()) return; stepDate(-1); } },
+    { input: '.', modifierFlags: KeyCommand.keyModifierShift, handler: () => { if (overlayOpen()) return; stepDate(1); } },
+    { input: 'h', modifierFlags: KeyCommand.keyModifierShift, handler: () => { if (overlayOpen()) return; stepDate(-1); } },
+    { input: 'l', modifierFlags: KeyCommand.keyModifierShift, handler: () => { if (overlayOpen()) return; stepDate(1); } },
     { input: 'h', handler: () => { if (overlayOpen()) return; cycleField(-1); } },
     { input: 'l', handler: () => { if (overlayOpen()) return; cycleField(1); } },
     { input: 'j', handler: () => { if (overlayOpen()) return; moveResultFocus('next'); } },
@@ -530,7 +554,7 @@ export default function SearchScreen() {
     },
   // ピッカー/ショートカット一覧 表示中はメインのキー登録を外す（同じ j/k/Space 等の二重登録による
   // 多重発火・モーダル側スクロールキーとの相互削除を防ぐ。一覧の Esc 閉じは ShortcutsModal が担当）。
-  ], !deckPickerVisible && !tagPickerVisible && !showShortcutsModal);
+  ], !deckPickerVisible && !tagPickerVisible && !showShortcutsModal && !kindPickerVisible);
 
   // ⌘W = Esc と同じ（いちばん上を閉じる→戻る）。上のフックはピッカー表示中に外れるので、常時有効の別フックに置く
   //（外れている間は iPadOS がアプリの窓を閉じてしまう）。ピッカー表示中は handleEsc がピッカーへ委ねる＝何もしない。
@@ -543,7 +567,7 @@ export default function SearchScreen() {
     // カレンダーは自前のキーを持たない（ネイティブの UI なのでキー操作を渡せない）ため
     // ここで閉じる。デッキ/タグのピッカーは自分で Esc を処理するので委ねる。
     if (datePickerVisible) { setDatePickerVisible(false); return; }
-    if (deckPickerVisible || tagPickerVisible) return; // ピッカー側の Esc に委ねる
+    if (deckPickerVisible || tagPickerVisible || kindPickerVisible) return; // ピッカー側の Esc に委ねる
     if (editingRef.current) { Keyboard.dismiss(); return; }
     router.back();
   }
@@ -636,22 +660,22 @@ export default function SearchScreen() {
             color={selectedTagIds.length > 0 ? theme.colors.primary : theme.colors.textSecondary}
           />
         </Pressable>
-        {/* 学習日フィルター。デッキ/タグと違いピッカーは開かず、押すと今日で ON（もう一度で解除）。
-            日を遡るのは下のチップの ◀ ＝「昨日」が1タップで出せる。 */}
+        {/* 日付の絞り込み（065）。押すと種類の一覧（絞り込まない／学習した日／復習予定日／作成日）。
+            選ぶと今日で ON。日を送るのは下のチップの ◀ ▶。 */}
         <Pressable
-          onPress={toggleStudiedDate}
+          onPress={openKindPicker}
           style={[
             styles.filterBtn,
-            { borderColor: studiedDate !== null ? theme.colors.primary : themedFrameBorder(theme) },
+            { borderColor: dateFilter !== null ? theme.colors.primary : themedFrameBorder(theme) },
             { paddingHorizontal: rs(8, 32) },
           ]}
           hitSlop={4}
-          accessibilityLabel={t('card.searchStudiedDate')}
+          accessibilityLabel={t('card.searchDateLabel')}
         >
           <Ionicons
-            name={studiedDate !== null ? 'calendar' : 'calendar-outline'}
+            name={dateFilter !== null ? 'calendar' : 'calendar-outline'}
             size={filterIconSize}
-            color={studiedDate !== null ? theme.colors.primary : theme.colors.textSecondary}
+            color={dateFilter !== null ? theme.colors.primary : theme.colors.textSecondary}
           />
         </Pressable>
       </View>
@@ -763,11 +787,26 @@ export default function SearchScreen() {
               </Pressable>
             );
           })}
-          {/* 学習日チップ。デッキ/タグのチップと違い、中に日送りの ◀ ▶ を持つ（チップ全体の
-              タップで解除ではなく、右端の × で解除する）。▶ は今日で止める。 */}
-          {studiedDate !== null && (
+          {/* 日付のチップ。種類（タップで種類の一覧）＋日送りの ◀ ▶＋右端の × で解除。
+              学習した日・作成日は ▶ が今日で、復習予定日は ◀ が今日で止まる。 */}
+          {dateFilter !== null && (
             <View style={[styles.chip, { backgroundColor: theme.colors.surface, borderColor: theme.colors.primary }]}>
-              <Pressable onPress={() => stepStudiedDate(-1)} hitSlop={6} accessibilityLabel={t('card.searchDatePrev')}>
+              <Pressable onPress={openKindPicker} hitSlop={6}>
+                <Text
+                  style={[styles.chipText, { color: theme.colors.primary, fontSize: theme.fontSize.sm, textDecorationLine: 'underline' }]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
+                >
+                  {t(SEARCH_DATE_KIND_LABEL_KEYS[dateFilter.kind])}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => stepDate(-1)}
+                hitSlop={6}
+                disabled={!canStepBack}
+                style={!canStepBack ? { opacity: 0.3 } : undefined}
+                accessibilityLabel={t('card.searchDatePrev')}
+              >
                 <Ionicons name="chevron-back" size={16} color={theme.colors.primary} />
               </Pressable>
               {/* 日付部分のタップでカレンダーを開く（◀▶ で届かない日を1発で指す）。 */}
@@ -777,19 +816,19 @@ export default function SearchScreen() {
                   numberOfLines={1}
                   maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
                 >
-                  {studiedDateLabel}
+                  {dateFilterLabel}
                 </Text>
               </Pressable>
               <Pressable
-                onPress={() => stepStudiedDate(1)}
+                onPress={() => stepDate(1)}
                 hitSlop={6}
-                disabled={studiedDate === todayStr}
-                style={studiedDate === todayStr ? { opacity: 0.3 } : undefined}
+                disabled={!canStepForward}
+                style={!canStepForward ? { opacity: 0.3 } : undefined}
                 accessibilityLabel={t('card.searchDateNext')}
               >
                 <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />
               </Pressable>
-              <Pressable onPress={() => setStudiedDate(null)} hitSlop={6}>
+              <Pressable onPress={() => setDateFilter(null)} hitSlop={6}>
                 <Ionicons name="close" size={14} color={theme.colors.primary} />
               </Pressable>
             </View>
@@ -943,21 +982,32 @@ export default function SearchScreen() {
           ⚠️ 未来の日付には学習記録が存在しえないので `maximumDate` で today に止める
           （チップの ▶ が今日で止まるのと同じ制限をピッカー側にも掛ける）。
           ⚠️ 色は `themeVariant` で渡す（`Appearance.setColorScheme()` は使わない方針）。 */}
+      {/* 日付の種類（065） */}
+      <SearchDateKindModal
+        visible={kindPickerShown}
+        value={dateFilter?.kind ?? null}
+        onSelect={(kind) => { forgetAfterAlert(); selectDateKind(kind); }}
+        onClose={() => setKindPickerVisible(false)}
+        onDismiss={restoreAfterAlert}
+      />
+
       <Modal visible={datePickerShown} transparent animationType="slide" onRequestClose={() => setDatePickerVisible(false)} onDismiss={restoreAfterAlert}>
         <Pressable style={[pickerStyles.overlay, bandAvoid]} onPress={() => setDatePickerVisible(false)}>
           <Pressable style={[pickerStyles.sheet, { backgroundColor: theme.colors.surface, paddingBottom: 16 }]} onPress={() => {}}>
             <Text style={[pickerStyles.title, { color: theme.colors.text, fontSize: theme.fontSize.lg }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
-              {t('card.searchStudiedDate')}
+              {t(dateFilter ? SEARCH_DATE_KIND_LABEL_KEYS[dateFilter.kind] : 'card.searchStudiedDate')}
             </Text>
             <DateTimePicker
-              value={studiedDateAsDate}
+              value={dateFilterAsDate}
               mode="date"
               display="inline"
-              maximumDate={new Date()}
+              // 種類ごとの範囲（学習した日・作成日＝今日まで／復習予定日＝今日から）＝チップの ◀ ▶ と同じ制限
+              maximumDate={dateFilter?.kind === 'due' ? undefined : new Date()}
+              minimumDate={dateFilter?.kind === 'due' ? new Date() : undefined}
               locale={i18n.language}
               themeVariant={theme.dark ? 'dark' : 'light'}
               onChange={(_, date) => {
-                if (date) { forgetAfterAlert(); setStudiedDate(localDateStr(date)); }
+                if (date) { forgetAfterAlert(); setDateFilter((cur) => (cur ? { ...cur, date: localDateStr(date) } : cur)); }
                 setDatePickerVisible(false);
               }}
               style={{ marginHorizontal: 8 }}

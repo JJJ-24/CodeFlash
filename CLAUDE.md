@@ -31,6 +31,9 @@ npm run verify:i18n
 # Python の requests の代役の検証（059：デッキの URL 名の土台がページとして答える。代役のソースをローカルの python3 で直接動かす＋生成 HTML の構文）
 npm run verify:pyrequests
 
+# C++ の実行先（Wandbox と予備の Compiler Explorer）が今動いているかを確かめる（リリースの前に流す。Compiler Explorer はアプリの実コードをそのまま呼ぶ。どちらも無償の公開サービスなので続けて何度も流さない）
+npm run check:cpp
+
 # テキストブロックの Markdown 拡張の検証（==ハイライト==・++下線++・CJK-friendly な flanking 規則。markdown-it を上げたときの退行検知）
 npm run verify:markdown
 ```

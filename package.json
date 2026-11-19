@@ -10,6 +10,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "process-icon": "bash scripts/process-icon.sh",
+    "check:cpp": "sucrase-node scripts/check-cpp.ts",
     "verify:db": "sucrase-node scripts/verify-db.ts",
     "verify:i18n": "sucrase-node scripts/verify-i18n.ts",
     "verify:speech": "sucrase-node scripts/verify-speech.ts",

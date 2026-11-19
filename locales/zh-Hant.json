@@ -900,7 +900,11 @@
     "mergeConfirmOrderNote": "選擇「同時恢復排列順序」後，也會恢復卡片的排列（覆蓋當前的排列）。",
     "mergeConfirmMessage": "將追加或覆蓋「{{name}}」的資料。現有資料不會被刪除。",
     "mergeConfirm": "追加・覆蓋",
-    "mergeSuccess": "已追加或覆蓋「{{name}}」"
+    "mergeSuccess": "已追加或覆蓋「{{name}}」",
+    "settingsSyncTitle": "設定同步",
+    "settingsSyncInfo": "開啟的項目會透過 iCloud 與其他裝置保持相同的設定。想在每台裝置上分別設定的項目，請關閉。\n從關閉改回開啟時，會替換為 iCloud 上的設定（本裝置的設定將被覆寫）。\n關閉「通知」後，當時的通知時間表只在本裝置上繼續使用。\n目標記憶保持率和每日目標張數決定學習記錄的意義，因此一律同步。\n鍵盤快速鍵、Liquid Glass、朗讀聲音、列表順序等是每台裝置各自的設定。",
+    "settingsSyncAlways": "一律同步",
+    "settingsSyncOffNote": "iCloud 同步已關閉，因此不會生效"
   },
   "pro": {
     "badge": "Pro",

@@ -900,7 +900,11 @@
     "mergeConfirmOrderNote": "「並び順も戻す」を選ぶと、カードの並びも復元します（現在の並びは上書き）。",
     "mergeConfirmMessage": "「{{name}}」のデータを追加・上書きします。既存データは削除されません。",
     "mergeConfirm": "追加・上書き",
-    "mergeSuccess": "「{{name}}」を追加・上書きしました"
+    "mergeSuccess": "「{{name}}」を追加・上書きしました",
+    "settingsSyncTitle": "設定の同期",
+    "settingsSyncInfo": "ON の項目は、iCloud を通してほかの端末と同じ設定になります。端末ごとに変えたい項目は OFF にしてください。\nOFF から ON に戻すと、iCloud 側の設定に置き換わります（この端末の設定は上書きされます）。\n通知を OFF にすると、その時点のスケジュールをこの端末だけで使い続けます。\n目標保持率と1日の目標枚数は、学習記録の意味を決めるので常に同期します。\nキーボードショートカット・Liquid Glass・読み上げの声・一覧の並び順などは端末ごとの設定です。",
+    "settingsSyncAlways": "常に同期",
+    "settingsSyncOffNote": "iCloud 同期が OFF のため動作しません"
   },
   "pro": {
     "badge": "Pro",

@@ -944,7 +944,11 @@
     "mergeConfirmOrderNote": "«Restaurar orden» recupera también el orden de las tarjetas (se sobrescribe el orden actual).",
     "mergeConfirmMessage": "Se agregará o sobrescribirá «{{name}}» en tus datos actuales. No se elimina nada.",
     "mergeConfirm": "Combinar",
-    "mergeSuccess": "«{{name}}» combinado"
+    "mergeSuccess": "«{{name}}» combinado",
+    "settingsSyncTitle": "Sincronización de ajustes",
+    "settingsSyncInfo": "Los elementos activados usan los mismos ajustes en tus otros dispositivos a través de iCloud. Desactiva un elemento para mantenerlo distinto en cada dispositivo.\nAl volver a activarlo, se reemplaza por los ajustes de iCloud (se sobrescriben los de este dispositivo).\nSi desactivas Notificaciones, las programaciones actuales se mantienen solo en este dispositivo.\nLa retención deseada y el objetivo diario de tarjetas siempre se sincronizan, porque definen el significado de tus registros de estudio.\nLos atajos de teclado, Liquid Glass, las voces de lectura, el orden de las listas y ajustes similares son de cada dispositivo.",
+    "settingsSyncAlways": "Siempre sincronizado",
+    "settingsSyncOffNote": "No funciona porque la sincronización con iCloud está desactivada"
   },
   "pro": {
     "badge": "Pro",

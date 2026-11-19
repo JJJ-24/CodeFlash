@@ -9,6 +9,7 @@ import { AppSwitch } from "@/components/AppSwitch";
 import { ConfirmModal, type ModalAction } from "@/components/ConfirmModal";
 import { InfoModal } from "@/components/InfoModal";
 import { SettingsDetail } from "@/components/settings/SettingsDetail";
+import { SettingsSyncCard } from "@/components/settings/SettingsSyncCard";
 import { SettingsFocusCard, SettingsFocusGroup, SettingsFocusRow } from "@/components/settings/settingsFocus";
 import { settingsStyles as styles } from "@/components/settings/styles";
 
@@ -67,6 +68,8 @@ export default function SyncSettingsScreen() {
   const [showResetInfo, setShowResetInfo] = useState(false);
   const [showRestoreInfo, setShowRestoreInfo] = useState(false);
   const [showMergeInfo, setShowMergeInfo] = useState(false);
+  // 064 Phase 5：「設定の同期」の ⓘ
+  const [showSettingsSyncInfo, setShowSettingsSyncInfo] = useState(false);
 
   function describeSyncError(e: unknown): string {
     return syncErrorText(toSyncErrorCode(e), t);
@@ -510,7 +513,8 @@ export default function SyncSettingsScreen() {
           showDownloadInfo ||
           showResetInfo ||
           showRestoreInfo ||
-          showMergeInfo
+          showMergeInfo ||
+          showSettingsSyncInfo
           )
         ) {
           setShowTagline(false);
@@ -522,6 +526,7 @@ export default function SyncSettingsScreen() {
           setShowResetInfo(false);
           setShowRestoreInfo(false);
           setShowMergeInfo(false);
+          setShowSettingsSyncInfo(false);
           return;
         }
         router.back();
@@ -1139,6 +1144,13 @@ export default function SyncSettingsScreen() {
           </>
         )}
       </SettingsFocusGroup>
+
+      {/* セクション2: 設定の同期（064・項目ごとに同期する/しない） */}
+      <SettingsSyncCard
+        syncEnabled={syncEnabled}
+        infoOpen={showSettingsSyncInfo}
+        onToggleInfo={() => setShowSettingsSyncInfo((v) => !v)}
+      />
     </SettingsDetail>
   );
 }

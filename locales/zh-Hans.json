@@ -900,7 +900,11 @@
     "mergeConfirmOrderNote": "选择“同时恢复排列顺序”后，也会恢复卡片的排列（覆盖当前的排列）。",
     "mergeConfirmMessage": "将追加或覆盖“{{name}}”的数据。现有数据不会被删除。",
     "mergeConfirm": "追加・覆盖",
-    "mergeSuccess": "已追加或覆盖“{{name}}”"
+    "mergeSuccess": "已追加或覆盖“{{name}}”",
+    "settingsSyncTitle": "设置同步",
+    "settingsSyncInfo": "开启的项目会通过 iCloud 与其他设备保持相同的设置。想在每台设备上分别设置的项目，请关闭。\n从关闭改回开启时，会替换为 iCloud 上的设置（本设备的设置将被覆盖）。\n关闭“通知”后，当时的通知时间表只在本设备上继续使用。\n目标记忆保持率和每日目标张数决定学习记录的含义，因此始终同步。\n键盘快捷键、Liquid Glass、朗读声音、列表顺序等是每台设备各自的设置。",
+    "settingsSyncAlways": "始终同步",
+    "settingsSyncOffNote": "iCloud 同步已关闭，因此不会生效"
   },
   "pro": {
     "badge": "Pro",

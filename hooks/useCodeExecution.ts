@@ -2,6 +2,7 @@ import { transform } from 'sucrase';
 import { useEffect, useRef, useState } from 'react';
 
 import { buildSandboxHtml, EXEC_TIMEOUT_BASE_MS, EXEC_TIMEOUT_MAX_MS, SQL_SANDBOX_BASE_URL } from '@/lib/code-execution/sandbox';
+import { CPP_FALLBACK_ENABLED, runCppViaCompilerExplorer, type CppRunData } from '@/lib/code-execution/cppFallback';
 import type { PyPage } from '@/lib/code-execution/pyRequestsShim';
 import type { ExecResult, ExecStatus, LogEntry, SqlTableResult } from '@/lib/code-execution/types';
 import { hasImageRefs, resolveHtmlImageRefs } from '@/lib/htmlImages';
@@ -12,12 +13,7 @@ export type { ExecResult, ExecStatus, LogEntry, SqlTableResult };
 
 const WANDBOX_URL = 'https://wandbox.org/api/compile.json';
 
-type WandboxData = {
-  status?: string;
-  compiler_error?: string;
-  program_output?: string;
-  program_error?: string;
-};
+type WandboxData = CppRunData;
 
 // Wandbox（公開無料インスタンス）の一時的なサーバ側障害のシグネチャ。
 // 例: "OCI runtime error: crun: clone: Resource temporarily unavailable"（混雑でプロセス生成に失敗）。
@@ -180,6 +176,18 @@ export function useCodeExecution(onResult?: () => void) {
     // 全リトライ込みの全体タイムアウト（30秒）。これを超えたら timeout 扱いで打ち切る。
     const timer = setTimeout(() => controller.abort(), WANDBOX_TIMEOUT_MS);
 
+    // Wandbox がリトライしても失敗したときの予備（Compiler Explorer）。使えなければ null
+    // ＝呼び出し元は Wandbox の失敗のまま扱う（serverBusy など）。abort だけはそのまま伝える。
+    const viaFallback = async (): Promise<WandboxData | null> => {
+      if (!CPP_FALLBACK_ENABLED) return null;
+      try {
+        return await runCppViaCompilerExplorer(code, controller.signal);
+      } catch (e: unknown) {
+        if (e instanceof Error && e.name === 'AbortError') throw e;
+        return null;
+      }
+    };
+
     // 初回 + リトライ。混雑（一時障害）やネットワーク失敗のときだけ再試行する。
     const maxAttempts = WANDBOX_RETRY_BACKOFFS.length + 1;
     try {
@@ -202,7 +210,9 @@ export function useCodeExecution(onResult?: () => void) {
             await abortableDelay(WANDBOX_RETRY_BACKOFFS[attempt - 1], controller.signal);
             continue;
           }
-          throw e;
+          const fallback = await viaFallback();
+          if (!fallback) throw e;
+          data = fallback;
         }
 
         // サーバ側の一時障害（混雑）はバックオフを挟んで再試行する。
@@ -210,6 +220,7 @@ export function useCodeExecution(onResult?: () => void) {
           await abortableDelay(WANDBOX_RETRY_BACKOFFS[attempt - 1], controller.signal);
           continue;
         }
+        if (isWandboxTransient(data)) data = (await viaFallback()) ?? data;
 
         clearTimeout(timer);
         if (cppAbortRef.current !== controller) return; // 中止/リセット済み＝結果は捨てる

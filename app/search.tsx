@@ -337,7 +337,8 @@ export default function SearchScreen() {
       searchField,
       selectedDeckIds.length > 0 ? selectedDeckIds : undefined,
       selectedTagIds.length > 0 ? selectedTagIds : undefined,
-      studiedDate ?? undefined,
+      // 065 Phase 2 で日付の種類を選べるようにする（今は学習した日だけ）
+      studiedDate ? { kind: 'studied', date: studiedDate } : undefined,
     ).then((cards) => {
       if (cancelled) return;
       // 日付モードではフィールド選択が「**どの面を見るか**」になる（結果行のプレビューもその面）。

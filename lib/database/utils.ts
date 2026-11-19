@@ -32,6 +32,16 @@ export function todayLocalRange(): { start: string; end: string } {
 }
 
 /**
+ * ローカル日付（YYYY-MM-DD）の1日の範囲を、保存の形（`toISOString()`＝UTC の日時）で返す。
+ * 保存された日時をその日に絞る SQL は `>= start AND < end` で挟む（日付だけの古い行 `YYYY-MM-DD` も
+ * 文字列の大小で正しくその日に入る）。
+ */
+export function localDayRange(date: string): { start: string; end: string } {
+  const [y, m, d] = date.split('-').map(Number);
+  return { start: new Date(y, m - 1, d).toISOString(), end: new Date(y, m - 1, d + 1).toISOString() };
+}
+
+/**
  * アクティブ（非アーカイブ）カードの SQL 条件式を返す。
  * カード自身が非アーカイブ かつ 所属デッキが非アーカイブ のものだけが「学習対象」。
  * 「将来指標」（due・新規・未学習・習熟度・学習キュー）のクエリで使う。

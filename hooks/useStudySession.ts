@@ -4,6 +4,7 @@ import { useLatestRef } from '@/hooks/useLatestRef';
 import { useSettingsStore } from '@/store/settings';
 
 import { getCardById, getCardsByIds, getUnlearnedCardIdsByDeckId, getUnlearnedCardIdsByTagId } from '@/lib/database/cards';
+import { cardSortComparator } from '@/lib/cardSort';
 import { isGradeRecordable, todayISO } from '@/lib/database/utils';
 import {
   getAllCardIdsByDeckId,
@@ -89,12 +90,9 @@ export function useStudySession() {
           // カード一覧（deck/[id]/index.tsx の displayedCards）と完全に同じ比較子を使う。
           // createdAt 同値時の tie-break（sortOrder）まで一致させないと、一括複製などで
           // createdAt が同一ミリ秒に揃ったカード群の並びが一覧と逆になりズレる。
-          const cardSort = useSettingsStore.getState().cardSortOrder;
-          if (cardSort === 'newest') {
-            cards.sort((a, b) => (b.createdAt > a.createdAt ? 1 : b.createdAt < a.createdAt ? -1 : 0) || b.sortOrder - a.sortOrder);
-          } else if (cardSort === 'oldest') {
-            cards.sort((a, b) => (a.createdAt > b.createdAt ? 1 : a.createdAt < b.createdAt ? -1 : 0) || a.sortOrder - b.sortOrder);
-          }
+          // 比較子は lib/cardSort.ts（カード一覧・検索の復習予定日と共有）
+          const comparator = cardSortComparator(useSettingsStore.getState().cardSortOrder);
+          if (comparator) cards.sort(comparator);
         }
 
         gradedCardsRef.current = new Map();

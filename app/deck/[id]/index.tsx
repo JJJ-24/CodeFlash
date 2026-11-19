@@ -4,6 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { memo, useCallback, useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BackFab, GlassFab, HeaderBackButton } from '@/components/GlassBackButton';
 import { useLastNonNull } from '@/hooks/useLastNonNull';
+import { cardSortComparator } from '@/lib/cardSort';
 import { useSafeScrollsToTop } from '@/lib/useSafeScrollsToTop';
 import { useTranslation } from 'react-i18next';
 import {
@@ -719,14 +720,11 @@ export default function DeckDetailScreen() {
       : deckCards.filter((c) => filterCardIds[deferredFilter].has(c.id)),
     [deckCards, deferredFilter, filterCardIds],
   );
-  const displayedCards = useMemo(
-    () => deferredSort === 'newest'
-      ? [...filteredCards].sort((a, b) => (b.createdAt > a.createdAt ? 1 : b.createdAt < a.createdAt ? -1 : 0) || b.sortOrder - a.sortOrder)
-      : deferredSort === 'oldest'
-      ? [...filteredCards].sort((a, b) => (a.createdAt > b.createdAt ? 1 : a.createdAt < b.createdAt ? -1 : 0) || a.sortOrder - b.sortOrder)
-      : filteredCards,
-    [filteredCards, deferredSort],
-  );
+  // 比較子は lib/cardSort.ts（学習画面・検索の復習予定日と共有＝並びが食い違わないように）
+  const displayedCards = useMemo(() => {
+    const comparator = cardSortComparator(deferredSort);
+    return comparator ? [...filteredCards].sort(comparator) : filteredCards;
+  }, [filteredCards, deferredSort]);
 
   // フィルターを切り替えたら先頭へ戻す。
   //

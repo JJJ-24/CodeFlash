@@ -38,7 +38,9 @@ const { shouldFireStudyGoal, isStudyGoalUnmet, computeGoalLookaheadDays, compute
   require('@/lib/studyGoal');
 const { getLifetimeStats } = require('@/lib/database/reviews');
 const { searchCards, SEARCH_RESULT_LIMIT, SEARCH_DATE_RESULT_LIMIT } = require('@/lib/database/cards');
-const { getActiveCardCount, getTopCardsByGrade, getGradeLogTotals, getUpcomingSchedule, dueLocalDate } = require('@/lib/database/reviews');
+const { getActiveCardCount, getTopCardsByGrade, getGradeLogTotals, getUpcomingSchedule, dueLocalDate, getTodayDueCount, getPast7DaysReviewedCount } = require('@/lib/database/reviews');
+const { getPast7DaysCreatedCount } = require('@/lib/database/cards');
+const { sortCardsForStudy } = require('@/lib/cardSort');
 const { localDateStr, isGradeRecordable } = require('@/lib/database/utils');
 const { getAllSchedules, createSchedule, updateSchedule, MAX_SCHEDULES, deleteSchedule, toggleScheduleEnabled, countSchedules,
   stashSchedulesLocally, discardLocalSchedules, migrateLegacyScheduleOnce, importSchedules } = require('@/lib/database/notifications');
@@ -805,22 +807,23 @@ async function main() {
   for (const [cardId, date] of [['c1', '2026-08-24'], ['c2', '2026-08-24'], ['c3', '2026-08-24'], ['c4', '2026-08-23']] as [string, string][]) {
     await db20.runAsync('INSERT OR IGNORE INTO review_logs (cardId, reviewedDate) VALUES (?,?)', [cardId, date]);
   }
-  // 学習時刻（並び順の元）。⚠️ `date(reviewedAt,'localtime')` で判定されるので、UTC-11〜+11 の
-  // どのタイムゾーンで実行しても 8/24 になる昼の時刻を使う。c2 のほうが後 ＝ 先に並ぶ。
-  for (const [cardId, at] of [['c1', '2026-08-24T12:00:00.000Z'], ['c2', '2026-08-24T13:00:00.000Z']] as [string, string][]) {
+  // 学習時刻（並び順の元）。⚠️ `date(reviewedAt,'localtime')` で判定されるので、**ローカルの 8/24 の昼**で作る
+  // （かつては UTC の昼＝`2026-08-24T12:00:00.000Z` で作っていて、UTC+12 以上〈8月のニュージーランド〉では
+  // 8/25 になりテストが落ちた・065 Phase 1 で修正）。c2 のほうが後 ＝ 先に並ぶ。
+  for (const [cardId, at] of [['c1', new Date(2026, 7, 24, 12).toISOString()], ['c2', new Date(2026, 7, 24, 13).toISOString()]] as [string, string][]) {
     await db20.runAsync('INSERT INTO grade_logs (cardId, grade, reviewedAt, responseTimeMs) VALUES (?,2,?,1000)', [cardId, at]);
   }
 
-  const byDate = await searchCards(db20, '', 'all', undefined, undefined, '2026-08-24');
+  const byDate = await searchCards(db20, '', 'all', undefined, undefined, { kind: 'studied', date: '2026-08-24' });
   eq('文字クエリが空でも学習日だけで検索できる', byDate.map((c: { id: string }) => c.id).sort().join(','), 'c1,c2,c3');
   eq('別の日のカードは入らない', byDate.some((c: { id: string }) => c.id === 'c4'), false);
   // 並び順：grade_logs があるものが新しい順、無いものは末尾（SQLite は NULL が最小＝DESC で最後）
   eq('その日の学習が新しい順に並ぶ（記録の無いものは末尾）', byDate.map((c: { id: string }) => c.id).join(','), 'c2,c1,c3');
 
-  const byDateDeck = await searchCards(db20, '', 'all', [deckA.id], undefined, '2026-08-24');
+  const byDateDeck = await searchCards(db20, '', 'all', [deckA.id], undefined, { kind: 'studied', date: '2026-08-24' });
   eq('学習日とデッキを掛け合わせられる', byDateDeck.map((c: { id: string }) => c.id).join(','), 'c2,c1');
 
-  const byDateText = await searchCards(db20, 'さん', 'all', undefined, undefined, '2026-08-24');
+  const byDateText = await searchCards(db20, 'さん', 'all', undefined, undefined, { kind: 'studied', date: '2026-08-24' });
   eq('文字クエリとも併用できる', byDateText.map((c: { id: string }) => c.id).join(','), 'c3');
 
   eq('条件が何も無ければ空（全件返さない）', (await searchCards(db20, '', 'all')).length, 0);
@@ -828,7 +831,7 @@ async function main() {
 
   // アーカイブ済みも出す（過去実績なので activeCardCond は掛けない規約）
   await db20.runAsync('UPDATE cards SET archived = 1 WHERE id = ?', ['c1']);
-  eq('アーカイブ済みカードも学習日検索には出る', (await searchCards(db20, '', 'all', undefined, undefined, '2026-08-24')).length, 3);
+  eq('アーカイブ済みカードも学習日検索には出る', (await searchCards(db20, '', 'all', undefined, undefined, { kind: 'studied', date: '2026-08-24' })).length, 3);
 
   check(
     `学習日の上限は文字検索より大きい（${SEARCH_DATE_RESULT_LIMIT} > ${SEARCH_RESULT_LIMIT}）`,
@@ -1441,6 +1444,78 @@ async function main() {
     sched31, [{ date: day31(2), count: 2 }, { date: day31(3), count: 1 }, { date: day31(6), count: 1 }]);
   eq('日付だけの古い行はその日付のまま', dueLocalDate('2026-11-21'), '2026-11-21');
   eq('日時はローカルの日付に直す', dueLocalDate(at31(2, 7).toISOString()), day31(2));
+
+  // ===========================================================================
+  console.log('\n[T32] 065 Phase 1 統計の7日間の棒の数字と、検索の件数が一致する（学習した日・復習予定日・作成日）');
+  // ===========================================================================
+  const db32 = makeDb();
+  await migrateDbIfNeeded(db32);
+  const deckA32 = await createDeck(db32, { name: 'A', description: '', language: 'ja' });
+  const deckB32 = await createDeck(db32, { name: 'B', description: '', language: 'ja' });
+  await db32.runAsync('UPDATE decks SET archived = 1 WHERE id = ?', [deckB32.id]); // デッキごとアーカイブ
+  const at32 = (days: number, hour: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 30, 0, 0); return d.toISOString(); };
+  const day32 = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return localDateStr(d); };
+  // [id, デッキ, 作成, 次回の予定（null＝未学習）, 学習した日（null＝なし）, カード自身のアーカイブ]
+  const spec32: [string, string, string, string | null, number | null, boolean][] = [
+    ['u1', deckA32.id, at32(0, 7), null, null, false],          // 未学習（今朝作成）→ 今日の復習
+    ['u2', deckB32.id, at32(0, 8), null, null, false],          // 未学習・デッキがアーカイブ → 復習に入らない（作成には入る）
+    ['o1', deckA32.id, at32(-5, 12), at32(-3, 12), -4, false],  // 期限切れ → 今日の復習
+    ['t1', deckA32.id, at32(-5, 12), at32(0, 23), -2, false],   // 予定が今日の夜 → 今日
+    ['t2', deckA32.id, at32(-1, 23), at32(0, 7), -1, false],    // 予定が今日の朝・昨日の夜に作成
+    ['m1', deckA32.id, at32(-6, 12), at32(1, 7), 0, false],     // 予定が明日の朝（UTC の日付では今日になりうる）・今日学習
+    ['m2', deckA32.id, at32(-6, 12), at32(1, 23), -3, false],   // 予定が明日の夜
+    ['m3', deckA32.id, at32(-6, 12), at32(1, 12), -3, true],    // 予定が明日・カードがアーカイブ → 入らない（作成・学習には入る）
+    ['d6', deckA32.id, at32(-2, 7), at32(6, 7), 0, false],      // 7日目の朝・今日学習
+  ];
+  for (const [id, deckId, createdAt, next, studied, archived] of spec32) {
+    await db32.runAsync(`INSERT INTO cards (id,deckId,sortOrder,archived,createdAt,updatedAt) VALUES (?,?,0,?,?,?)`, [id, deckId, archived ? 1 : 0, createdAt, createdAt]);
+    if (next) {
+      await db32.runAsync(
+        `INSERT INTO reviews (cardId, easeFactor, interval, repetitions, nextReviewDate, lastReviewDate) VALUES (?, 2.5, 1, 1, ?, ?)`,
+        [id, next, at32(studied ?? -10, 12)],
+      );
+    }
+    if (studied !== null) await db32.runAsync('INSERT INTO review_logs (cardId, reviewedDate) VALUES (?, ?)', [id, day32(studied)]);
+  }
+  const n32 = async (kind: string, date: string) => (await searchCards(db32, '', 'all', undefined, undefined, { kind, date })).length;
+  const bars32 = async () => {
+    const upcoming = await getUpcomingSchedule(db32);
+    const reviewed = await getPast7DaysReviewedCount(db32);
+    const created = await getPast7DaysCreatedCount(db32);
+    const at = (rows: { date: string; count: number }[], date: string) => rows.find((r) => r.date === date)?.count ?? 0;
+    const due = [await getTodayDueCount(db32), ...[1, 2, 3, 4, 5, 6].map((i) => at(upcoming, day32(i)))];
+    const past = [-6, -5, -4, -3, -2, -1, 0].map(day32);
+    return { due, studied: past.map((d) => at(reviewed, d)), created: past.map((d) => at(created, d)) };
+  };
+  const search32 = async () => ({
+    due: await Promise.all([0, 1, 2, 3, 4, 5, 6].map((i) => n32('due', day32(i)))),
+    studied: await Promise.all([-6, -5, -4, -3, -2, -1, 0].map((i) => n32('studied', day32(i)))),
+    created: await Promise.all([-6, -5, -4, -3, -2, -1, 0].map((i) => n32('created', day32(i)))),
+  });
+  const b32 = await bars32();
+  eq('棒の数字（復習：今日〜6日後）', b32.due, [4, 2, 0, 0, 0, 0, 1]);
+  eq('復習予定日：棒と検索の件数が一致', (await search32()).due, b32.due);
+  eq('学習した日：棒と検索の件数が一致', (await search32()).studied, b32.studied);
+  eq('作成日：棒と検索の件数が一致（アーカイブも数える）', (await search32()).created, b32.created);
+  eq('作成日の今日にアーカイブのデッキのカードも入る', (await searchCards(db32, '', 'all', undefined, undefined, { kind: 'created', date: day32(0) })).map((c: { id: string }) => c.id), ['u2', 'u1']);
+
+  // 今日の復習のカードを学習すると、復習予定から外れて学習した日の今日に出る（数字と件数はずっと一致）
+  await db32.runAsync('UPDATE reviews SET nextReviewDate = ?, lastReviewDate = ? WHERE cardId = ?', [at32(1, 21), new Date().toISOString(), 't1']);
+  await db32.runAsync('INSERT OR IGNORE INTO review_logs (cardId, reviewedDate) VALUES (?, ?)', ['t1', day32(0)]);
+  const after32 = await bars32();
+  eq('学習した後：今日の復習が1減り・明日が1増え・今日学習が1増える', [after32.due[0], after32.due[1], after32.studied[6]], [b32.due[0] - 1, b32.due[1] + 1, b32.studied[6] + 1]);
+  eq('学習した後も棒と検索の件数が一致', await search32(), after32);
+
+  // 並び順：作成日は新しい順・復習予定日は学習するときの順（デッキ → カード）
+  await db32.runAsync('UPDATE cards SET sortOrder = ? WHERE id = ?', [5, 'o1']);
+  await db32.runAsync('UPDATE cards SET sortOrder = ? WHERE id = ?', [1, 't2']);
+  const dueToday32 = await searchCards(db32, '', 'all', undefined, undefined, { kind: 'due', date: day32(0) });
+  eq('復習予定日の SQL の並び＝デッキ → カードの手動の並び（sortOrder）', dueToday32.map((c: { id: string }) => c.id), ['u1', 't2', 'o1']);
+  eq('「新しい順」の設定なら作った時刻の新しい順に並べ直す（sortCardsForStudy）',
+    sortCardsForStudy(dueToday32, [deckA32.id], 'newest').map((c: { id: string }) => c.id), ['u1', 't2', 'o1']);
+  eq('「古い順」なら古い順', sortCardsForStudy(dueToday32, [deckA32.id], 'oldest').map((c: { id: string }) => c.id), ['o1', 't2', 'u1']);
+  const twoDecks32 = sortCardsForStudy([{ id: 'x', deckId: 'D2', sortOrder: 0, createdAt: 'a' }, { id: 'y', deckId: 'D1', sortOrder: 9, createdAt: 'b' }], ['D1', 'D2'], 'manual');
+  eq('デッキは渡した順（学習タブのデッキの並び）が先', twoDecks32.map((c: { id: string }) => c.id), ['y', 'x']);
 
   report();
 }

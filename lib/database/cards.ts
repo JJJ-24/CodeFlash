@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { deleteImagesInBlocks } from '@/lib/image';
 import type { Block, Card } from '@/types';
-import { activeCardCond, generateId, isSameSortOrder, localDateStr, todayLocalRange } from './utils';
+import { activeCardCond, generateId, isSameSortOrder, localDateStr, localDayRange, todayISO, todayLocalRange } from './utils';
 import { addTagToCard, getTagsByCardId } from './tags';
 
 type RawCard = {
@@ -74,6 +74,18 @@ export async function getCardsByTagId(db: SQLiteDatabase, tagId: string): Promis
 
 export type SearchField = 'all' | 'front' | 'back' | 'memo';
 
+/**
+ * 065：検索の日付の絞り込み。種類ごとの定義は**統計の7日間の棒の集計と同じ**（棒から検索へ移ったとき、
+ * 棒の数字と検索の件数が一致するように＝`verify:db` T32 が突き合わせる）：
+ * - `studied`（学習した日）：`review_logs.reviewedDate`。過去実績＝アーカイブを含める（030 Phase 2）
+ * - `due`（復習予定日）：次回の予定日がその日（ローカル）・アーカイブを除く（`getUpcomingSchedule`）。
+ *   **今日だけは「今日学習するカード」**＝予定日が今日まで（期限切れを含む）＋未学習（上部ブロックの「復習」と
+ *   今日の棒＝`getTodayDueCount`）。学習したカードは次回が最短で翌日になるので外れ、`studied` の今日に出る
+ * - `created`（作成日）：`cards.createdAt` がその日（ローカル）。作成実績＝アーカイブを含める（`getPast7DaysCreatedCount`）
+ */
+export type SearchDateKind = 'studied' | 'due' | 'created';
+export type SearchDateFilter = { kind: SearchDateKind; date: string };
+
 // 検索結果の取得上限。これに達したら UI では「N件以上」と表示する。
 export const SEARCH_RESULT_LIMIT = 100;
 
@@ -129,9 +141,9 @@ export async function searchCards(
   field: SearchField = 'all',
   deckIds?: string[],
   tagIds?: string[],
-  /** 学習日（ローカル YYYY-MM-DD）。指定するとその日に学習したカードだけに絞る。
+  /** 日付の絞り込み（日付はローカル YYYY-MM-DD・種類の定義は `SearchDateFilter`）。
    *  **文字クエリが空でもこれだけで検索が成立する**（「昨日学習した一覧」は文字を打たないため）。 */
-  studiedDate?: string,
+  dateFilter?: SearchDateFilter,
 ): Promise<Card[]> {
   // クエリを空白（半角/全角スペース）で区切って複数キーワードの AND 検索にする。
   // 各キーワードが（選択フィールド内に）すべて含まれるカードだけがヒットする。
@@ -153,11 +165,29 @@ export async function searchCards(
     extraConditions.push(`c.id IN (SELECT cardId FROM card_tags WHERE tagId IN (${tagIds.map(() => '?').join(',')}))`);
     extraParams.push(...tagIds);
   }
-  if (studiedDate) {
+  if (dateFilter?.kind === 'studied') {
     // review_logs は (cardId, reviewedDate) が PK ＝その日に学習したカードがそのまま並ぶ。
     // ⚠️ 過去実績なので activeCardCond は掛けない（アーカイブしても実績は消さない規約）。
     extraConditions.push(`c.id IN (SELECT cardId FROM review_logs WHERE reviewedDate = ?)`);
-    extraParams.push(studiedDate);
+    extraParams.push(dateFilter.date);
+  } else if (dateFilter?.kind === 'due') {
+    if (dateFilter.date === todayISO()) {
+      // 今日＝今日学習するカード（期限切れ・未学習を含む）＝getTodayDueCount と同じ条件
+      extraConditions.push(
+        `(NOT EXISTS (SELECT 1 FROM reviews r WHERE r.cardId = c.id) OR c.id IN (SELECT cardId FROM reviews WHERE nextReviewDate < ?))`,
+      );
+      extraParams.push(todayLocalRange().end);
+    } else {
+      // ほかの日＝次回の予定日がその日（ローカル）＝getUpcomingSchedule と同じ範囲
+      const { start, end } = localDayRange(dateFilter.date);
+      extraConditions.push(`c.id IN (SELECT cardId FROM reviews WHERE nextReviewDate >= ? AND nextReviewDate < ?)`);
+      extraParams.push(start, end);
+    }
+    extraConditions.push(activeCardCond('c'));
+  } else if (dateFilter?.kind === 'created') {
+    const { start, end } = localDayRange(dateFilter.date);
+    extraConditions.push(`c.createdAt >= ? AND c.createdAt < ?`);
+    extraParams.push(start, end);
   }
 
   const conditions = [...(fieldClause ? [`(${fieldClause})`] : []), ...extraConditions];
@@ -172,13 +202,21 @@ export async function searchCards(
   // 024 より前の記録には行が無く NULL になるが、SQLite は NULL が最小＝DESC で末尾に回る。
   const orderParams: string[] = [];
   let orderBy = 'c.updatedAt DESC';
-  if (studiedDate) {
+  if (dateFilter?.kind === 'studied') {
     orderBy =
       `(SELECT MAX(g.reviewedAt) FROM grade_logs g
          WHERE g.cardId = c.id AND date(g.reviewedAt, 'localtime') = ?) DESC, c.updatedAt DESC`;
-    orderParams.push(studiedDate);
+    orderParams.push(dateFilter.date);
+  } else if (dateFilter?.kind === 'created') {
+    // 作成日＝作った時刻の新しい順（同じミリ秒は並びの後ろのものを先に＝カード一覧の「新しい順」と同じ）
+    orderBy = 'c.createdAt DESC, c.sortOrder DESC';
+  } else if (dateFilter?.kind === 'due') {
+    // 復習予定日＝学習するときの順。ここではデッキの手動の並び → カードの手動の並びにしておき、
+    // 「デッキの並べ替え」「カードの並べ替え」の設定に合わせた並べ直しは画面側（lib/cardSort.ts の
+    // sortCardsForStudy）が行う（設定はストアにあり DB 層からは読まない）
+    orderBy = '(SELECT d.sortOrder FROM decks d WHERE d.id = c.deckId), c.deckId, c.sortOrder';
   }
-  const limit = studiedDate ? SEARCH_DATE_RESULT_LIMIT : SEARCH_RESULT_LIMIT;
+  const limit = dateFilter ? SEARCH_DATE_RESULT_LIMIT : SEARCH_RESULT_LIMIT;
 
   const rows = await db.getAllAsync<RawCard>(
     `${CARD_SELECT} WHERE ${conditions.join(' AND ')} ORDER BY ${orderBy} LIMIT ${limit}`,

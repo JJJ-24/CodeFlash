@@ -16,7 +16,7 @@ import {
   type SettingsSyncGroupId,
 } from '@/lib/settingsSyncGroups';
 import { initialTogglesHydration, saveSettingsSyncToggle, useSettingsSyncStore } from '@/lib/settingsSyncToggles';
-import { hydrateSettings, initialSettingsHydration, resetSettingsToDefault, useSettingsStore } from '@/store/settings';
+import { hydrateSettings, initialSettingsHydration, resetSettingsToDefault, stopStudyTimerIfActive, useSettingsStore } from '@/store/settings';
 import { useSyncStore } from '@/store/sync';
 import { hydrateTheme, initialThemeHydration } from '@/store/theme';
 
@@ -73,6 +73,8 @@ function rescheduleNotifications(db: SQLiteDatabase): void {
     .finally(() => { syncBreakEndNotification().catch(() => {}); });
 }
 
+const STUDY_TIMER_ENABLED_KEY = '@codeflash_study_timer_enabled';
+
 async function readLocal(keys: readonly string[]): Promise<Map<string, string | null>> {
   const pairs = await AsyncStorage.multiGet(keys);
   return new Map(pairs.map(([k, v]) => [k, v ?? null]));
@@ -92,7 +94,11 @@ async function applyAndSeed(db: SQLiteDatabase, only?: SettingsSyncGroupId): Pro
     if (remove.length > 0) await AsyncStorage.multiRemove(remove);
     await Promise.all([hydrateTheme(), hydrateSettings()]);
     if (remove.length > 0) resetSettingsToDefault(remove);
-    if ([...set.map(([k]) => k), ...remove].some((k) => RESCHEDULE_KEYS.has(k))) rescheduleNotifications(db);
+    const changed = [...set.map(([k]) => k), ...remove];
+    if (changed.some((k) => RESCHEDULE_KEYS.has(k))) rescheduleNotifications(db);
+    // Phase 4：学習タイマーを OFF にしたのが届いたら、動いているタイマーを止める（store/settings.ts の
+    // stopStudyTimerIfActive。分数などの変更では止めない＝開始時の値で動くので壊れない）
+    if (changed.includes(STUDY_TIMER_ENABLED_KEY) && !useSettingsStore.getState().studyTimerEnabled) stopStudyTimerIfActive();
   }
 
   await seedAppSettingsSilently(db, planSeed(dbValues, local, keys));

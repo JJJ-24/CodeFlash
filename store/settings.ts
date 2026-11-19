@@ -326,6 +326,17 @@ const resetStudyTimerIfActive = (_v?: unknown, hydrating?: boolean) => {
   }
 };
 
+/**
+ * 064 Phase 4：iCloud の同期で「学習タイマーを使わない」が届いたときに、動いているタイマーを止める。
+ * 同期の反映は hydrate と同じ扱い（`hydrating`）なので `onApply` の `resetStudyTimerIfActive` が弾かれる。
+ * ⚠️ OFF だけは止める＝止めないと、休憩中なら OFF なのに休憩終了の通知が届く（「オンに見えるのに
+ * 効いていない」の裏返し）。分数・休憩・回数の変更では止めない＝動いているタイマーは開始時の値をコピーして
+ * 動くので壊れず、別の端末で変えただけでこの端末の作業中のタイマーが計り直されないように（次の開始から効く）。
+ */
+export function stopStudyTimerIfActive(): void {
+  resetStudyTimerIfActive();
+}
+
 const DEFS: { [K in keyof SettingsValues]: SettingDef<SettingsValues[K]> } = {
   keyboardShortcutsEnabled: { key: '@codeflash_keyboard_shortcuts', default: true, parse: asBool },
   liquidGlassEnabled: { key: '@codeflash_liquid_glass', default: true, parse: asBool },

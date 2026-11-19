@@ -13,7 +13,7 @@
  * UI（トグル↔チップの切替、既定バッジ、プレビューの見え方）は実機で確認する。
  */
 /* eslint-disable @typescript-eslint/no-require-imports */
-import { createAsserts, fsFiles, installModuleStubs, makeDb } from './db-harness';
+import { asyncStorageData, createAsserts, fsFiles, installModuleStubs, makeDb } from './db-harness';
 
 // ⚠️ アプリのモジュールを読む前にスタブを入れる（import は巻き上げられるので require で読むこと）
 installModuleStubs({
@@ -40,7 +40,9 @@ const { getLifetimeStats } = require('@/lib/database/reviews');
 const { searchCards, SEARCH_RESULT_LIMIT, SEARCH_DATE_RESULT_LIMIT } = require('@/lib/database/cards');
 const { getActiveCardCount, getTopCardsByGrade, getGradeLogTotals } = require('@/lib/database/reviews');
 const { localDateStr } = require('@/lib/database/utils');
-const { getAllSchedules, createSchedule, updateSchedule, MAX_SCHEDULES } = require('@/lib/database/notifications');
+const { getAllSchedules, createSchedule, updateSchedule, MAX_SCHEDULES, deleteSchedule, toggleScheduleEnabled, countSchedules,
+  stashSchedulesLocally, discardLocalSchedules, migrateLegacyScheduleOnce } = require('@/lib/database/notifications');
+const { saveSettingsSyncToggle } = require('@/lib/settingsSyncToggles');
 const { createCard, updateCardSortOrders, deleteCard } = require('@/lib/database/cards');
 const { createTag, addTagToCard, updateTagSortOrders } = require('@/lib/database/tags');
 const { updateDeckSortOrders } = require('@/lib/database/decks');
@@ -1275,6 +1277,70 @@ async function main() {
     allGroupKeys28.filter((k) => !(SETTINGS_ASYNC_STORAGE_KEYS as readonly string[]).includes(k)), []);
   eq('端末で決まる設定（ショートカット・Liquid Glass・声）は同期しない',
     ['@codeflash_keyboard_shortcuts', '@codeflash_liquid_glass', '@codeflash_speech_voices'].map((k) => groupOfKey(k)), [undefined, undefined, undefined]);
+
+  // ===========================================================================
+  console.log('\n[T29] 064 Phase 3 通知のスケジュールの同期（同期しない端末は AsyncStorage に退避）');
+  // ===========================================================================
+  const db29 = makeDb();
+  await migrateDbIfNeeded(db29);
+  const ver29 = async () => ((await db29.getFirstAsync('SELECT localVersion FROM sync_state WHERE id = 1')) as { localVersion: number }).localVersion;
+  const sched = (hour: number, label = '') => ({ hour, minute: 0, weekdays: [], label, enabled: true, onlyIfGoalUnmet: false });
+  const hours29 = async () => (await getAllSchedules(db29)).map((x: { hour: number }) => x.hour);
+
+  const v29a = await ver29();
+  const a29 = await createSchedule(db29, sched(8, 'A の朝'));
+  check('スケジュールの変更は同期の変更として数える（トリガーの対象）', (await ver29()) > v29a);
+  eq('「通知」の項目に大元の ON/OFF が入っている', groupOfKey('@codeflash_notification_enabled')?.id, 'notifications');
+
+  // 入れ替え：相手のスケジュールで置き換わる
+  const remote29 = `${require('node:os').tmpdir()}/verify-db-sched-${Date.now()}.db`;
+  require('node:fs').rmSync(remote29, { force: true });
+  const other29 = makeDb();
+  await migrateDbIfNeeded(other29);
+  await createSchedule(other29, sched(21, 'B の夜'));
+  other29.raw.exec(`VACUUM INTO '${remote29}'`);
+  await replaceLocalDataFromDownloadedDb(db29, remote29);
+  eq('入れ替えで相手のスケジュールになる', await hours29(), [21]);
+
+  // 同期を OFF にする前に退避 → 以後はこの端末だけのスケジュール
+  await stashSchedulesLocally(db29);
+  saveSettingsSyncToggle('notifications', false);
+  eq('OFF にした直後は退避した一覧が見える', await hours29(), [21]);
+  const v29b = await ver29();
+  const local29 = await createSchedule(db29, sched(7, 'この端末だけ'));
+  await updateSchedule(db29, { ...local29, minute: 30 });
+  await toggleScheduleEnabled(db29, local29.id, false);
+  const got29 = (await getAllSchedules(db29)).find((x: { id: string }) => x.id === local29.id);
+  eq('OFF の端末の追加・変更は退避先に入る', [await hours29(), got29.minute, got29.enabled, await countSchedules(db29)], [[7, 21], 30, false, 2]);
+  eq('OFF の端末の変更は DB に書かない（同期の変更にも数えない）', await ver29(), v29b);
+  eq('DB の一覧は他の端末と共通のまま', ((await db29.getAllAsync('SELECT hour FROM notification_schedules')) as { hour: number }[]).map((r) => r.hour), [21]);
+
+  // OFF の間に相手のスケジュールが入ってきても、この端末の一覧は変わらない
+  // 相手の端末（ON）の追加。⚠️ トグルはモジュール共通＝ここで createSchedule を呼ぶとこの端末の退避先に入るので DB へ直接書く
+  other29.raw.exec("INSERT INTO notification_schedules (id, hour, minute, weekdays, label, enabled) VALUES ('b-noon', 12, 0, '[]', 'B の昼', 1)");
+  require('node:fs').rmSync(remote29, { force: true });
+  other29.raw.exec(`VACUUM INTO '${remote29}'`);
+  await replaceLocalDataFromDownloadedDb(db29, remote29);
+  eq('OFF の間は DB が入れ替わってもこの端末の一覧のまま', await hours29(), [7, 21]);
+  await deleteSchedule(db29, local29.id);
+  eq('OFF の端末の削除も退避先だけ', await hours29(), [21]);
+
+  // ON に戻す：退避分を捨てて DB（iCloud 側）を採る
+  await discardLocalSchedules();
+  saveSettingsSyncToggle('notifications', true);
+  eq('ON に戻すと DB（iCloud 側）の一覧になる', await hours29(), [12, 21]);
+  check('退避先は消える', !('@codeflash_notification_schedules_local' in asyncStorageData));
+  require('node:fs').rmSync(remote29, { force: true });
+
+  // 旧1件通知からの移行は一度だけ
+  const db29m = makeDb();
+  await migrateDbIfNeeded(db29m);
+  delete asyncStorageData['@codeflash_notification_legacy_migrated'];
+  const mig1 = await migrateLegacyScheduleOnce(db29m, { enabled: true, hour: 9, minute: 15 });
+  eq('空で通知 ON なら旧設定の時刻で1件作る', [mig1?.hour, mig1?.minute, (await getAllSchedules(db29m)).length], [9, 15, 1]);
+  await deleteSchedule(db29m, mig1.id);
+  eq('全部消した後に開き直しても復活しない', [await migrateLegacyScheduleOnce(db29m, { enabled: true, hour: 9, minute: 15 }), (await getAllSchedules(db29m)).length], [null, 0]);
+  void a29;
 
   report();
 }

@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useEffect } from 'react';
-import { create } from 'zustand';
 
 import { getAppSettings, seedAppSettingsSilently, upsertAppSetting } from '@/lib/database/appSettings';
+import { discardLocalSchedules, stashSchedulesLocally } from '@/lib/database/notifications';
 import { cancelAllScheduledNotifications, scheduleFromDb, syncBreakEndNotification } from '@/lib/notifications';
 import { onSettingWritten } from '@/lib/settingsWriteHook';
 import {
@@ -14,8 +14,8 @@ import {
   planSeed,
   syncedKeys,
   type SettingsSyncGroupId,
-  type SettingsSyncToggles,
 } from '@/lib/settingsSyncGroups';
+import { initialTogglesHydration, saveSettingsSyncToggle, useSettingsSyncStore } from '@/lib/settingsSyncToggles';
 import { hydrateSettings, initialSettingsHydration, resetSettingsToDefault, useSettingsStore } from '@/store/settings';
 import { useSyncStore } from '@/store/sync';
 import { hydrateTheme, initialThemeHydration } from '@/store/theme';
@@ -27,33 +27,13 @@ import { hydrateTheme, initialThemeHydration } from '@/store/theme';
  *   iCloud に乗る（`lib/database/appSettings.ts`）。
  * - 設定を変えたとき：その項目を同期するなら DB にも書く（`emitSettingWritten` → ここ）。
  * - DB が入れ替わったとき（`dataRevision`）と起動時：同期する項目だけ DB から読んで反映する。
- * - 項目ごとのトグルは**端末ごと**（AsyncStorage・JSON エクスポートにも入れない）。既定は全部 ON。
+ * - 項目ごとのトグルは**端末ごと**（`lib/settingsSyncToggles.ts`）。既定は全部 ON。
  *   OFF → ON に戻したら iCloud 側（DB）の値を採る。
+ * - 通知（Phase 3）は `notification_enabled` に加えて DB の `notification_schedules` を同期する。
+ *   同期しない端末はスケジュールを AsyncStorage に退避して、そちらだけを読み書きする（lib/database/notifications.ts）。
  *
  * 何がどの項目かは `lib/settingsSyncGroups.ts`。詳細は docs/064。
  */
-
-const TOGGLES_KEY = '@codeflash_settings_sync_groups';
-
-interface SettingsSyncState {
-  toggles: SettingsSyncToggles;
-  hydrated: boolean;
-}
-
-export const useSettingsSyncStore = create<SettingsSyncState>(() => ({ toggles: {}, hydrated: false }));
-
-const initialTogglesHydration = AsyncStorage.getItem(TOGGLES_KEY)
-  .then((raw) => {
-    let toggles: SettingsSyncToggles = {};
-    try {
-      const parsed = raw ? JSON.parse(raw) : null;
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) toggles = parsed;
-    } catch {
-      // 壊れた値は既定（全部 ON）に倒す
-    }
-    useSettingsSyncStore.setState({ toggles, hydrated: true });
-  })
-  .catch(() => useSettingsSyncStore.setState({ hydrated: true }));
 
 let attachedDb: SQLiteDatabase | null = null;
 
@@ -72,8 +52,11 @@ onSettingWritten((key, raw) => {
   enqueue(() => upsertAppSetting(db, key, raw));
 });
 
-// 同期で変わったら通知を組み直す設定（Phase 2：目標＝未達成リマインダーの予約が目標の ON/OFF・枚数で変わる）
-const RESCHEDULE_KEYS = new Set(SETTINGS_SYNC_GROUPS.find((g) => g.id === 'studyGoal')?.keys ?? []);
+// 同期で変わったら通知を組み直す設定（Phase 2：目標＝未達成リマインダーの予約が目標の ON/OFF・枚数で変わる／
+// Phase 3：通知の大元の ON/OFF）。スケジュールの入れ替えは app/_layout.tsx の dataRevision が組み直す。
+const RESCHEDULE_KEYS = new Set(
+  SETTINGS_SYNC_GROUPS.filter((g) => g.id === 'studyGoal' || g.id === 'notifications').flatMap((g) => g.keys),
+);
 
 /**
  * 通知を組み直す（app/_layout.tsx のフォアグラウンド復帰・dataRevision と同じ組み合わせ＝cancel-all を
@@ -135,14 +118,25 @@ export function useSettingsSyncBridge(db: SQLiteDatabase): void {
 /**
  * 項目のトグルを切り替える（端末ごと）。ON にしたら iCloud 側（DB）の値を採り、DB に無いキーは
  * この端末の値を置く。OFF にしたら今の値をそのまま保ち、以後は DB を読まない・書かない。
+ *
+ * 通知は、OFF にする**前に**今のスケジュールを AsyncStorage に退避する（以後この端末はそちらだけを使う
+ * ＝DB の入れ替えで消えない）。ON に戻したら退避分は捨てて DB（iCloud 側）のスケジュールを採り、組み直す。
  */
 export function setSettingsSyncGroupEnabled(id: SettingsSyncGroupId, enabled: boolean): Promise<void> {
-  const toggles = { ...useSettingsSyncStore.getState().toggles, [id]: enabled };
-  useSettingsSyncStore.setState({ toggles });
-  AsyncStorage.setItem(TOGGLES_KEY, JSON.stringify(toggles)).catch(() => {});
   const db = attachedDb;
+  if (id === 'notifications' && !enabled) {
+    return enqueue(async () => {
+      if (db) await stashSchedulesLocally(db);
+      saveSettingsSyncToggle(id, false);
+    });
+  }
+  saveSettingsSyncToggle(id, enabled);
   if (!enabled || !db) return Promise.resolve();
-  return enqueue(() => applyAndSeed(db, id));
+  return enqueue(async () => {
+    if (id === 'notifications') await discardLocalSchedules();
+    await applyAndSeed(db, id);
+    if (id === 'notifications') rescheduleNotifications(db);
+  });
 }
 
 /**

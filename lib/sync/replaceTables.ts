@@ -22,6 +22,9 @@ export const SYNC_TABLES = [
   "review_logs",
   "grade_logs",
   "app_settings",
+  // 064 Phase 3：通知のスケジュール。通知を同期しない端末はスケジュールを AsyncStorage に退避して
+  // そちらを使うので、ここでは常に入れ替える（lib/database/notifications.ts）。
+  "notification_schedules",
 ] as const;
 
 async function tableColumns(

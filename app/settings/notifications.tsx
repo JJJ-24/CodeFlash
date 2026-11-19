@@ -22,7 +22,7 @@ import { SettingsFocusCard, SettingsFocusGroup, SettingsFocusRow, TAP_SLOP } fro
 import { settingsStyles as styles } from '@/components/settings/styles';
 import {
   MAX_SCHEDULES,
-  countSchedules, createSchedule, deleteSchedule, getAllSchedules,
+  countSchedules, createSchedule, deleteSchedule, getAllSchedules, migrateLegacyScheduleOnce,
   toggleScheduleEnabled, updateSchedule,
 } from '@/lib/database/notifications';
 import { popEscDismiss, pushEscDismiss, removeEscDismiss } from '@/lib/escStack';
@@ -32,6 +32,7 @@ import {
 import { EDITING_BORDER, useTheme, MAX_FONT_MULTIPLIER, themedFrameBorder } from '@/lib/theme';
 import { KEY_DELETE_ANY, useKeyCommands } from '@/lib/useKeyCommands';
 import { useSettingsStore } from '@/store/settings';
+import { useSyncStore } from '@/store/sync';
 import type { NotificationSchedule } from '@/types';
 
 const WEEKDAY_COUNT = 7;
@@ -542,19 +543,12 @@ export default function NotificationSettingsScreen() {
 
 
   const loadSchedules = useCallback(async () => {
-    const rows = await getAllSchedules(db);
-
-    // 旧設定からの移行: schedules が空かつ notificationEnabled が true なら1件作成
-    if (rows.length === 0 && notificationEnabled) {
-      const created = await createSchedule(db, {
-        hour: notificationHour, minute: notificationMinute,
-        weekdays: [], label: '', enabled: true, onlyIfGoalUnmet: false,
-      });
-      setSchedules([created]);
-      scheduleFromDb(db).catch(() => {});
-    } else {
-      setSchedules(rows);
-    }
+    // 旧設定（1件だけの通知）からの移行。一度だけ＝全部消したスケジュールが開くたびに復活しないように
+    const created = await migrateLegacyScheduleOnce(db, {
+      enabled: notificationEnabled, hour: notificationHour, minute: notificationMinute,
+    });
+    if (created) scheduleFromDb(db).catch(() => {});
+    setSchedules(await getAllSchedules(db));
   }, [db, notificationEnabled, notificationHour, notificationMinute]);
 
   useFocusEffect(useCallback(() => {
@@ -562,6 +556,13 @@ export default function NotificationSettingsScreen() {
     // OS 設定アプリで許可を変えて戻ってきた場合も拾えるよう、フォーカスのたびに確認する
     isPermissionGranted().then(setPermissionGranted).catch(() => setPermissionGranted(null));
   }, [loadSchedules]));
+
+  // 064 Phase 3：iCloud の同期でスケジュールが入れ替わったら、開いている一覧も読み直す
+  const dataRevision = useSyncStore((s) => s.dataRevision);
+  useEffect(() => {
+    if (dataRevision === 0) return;
+    getAllSchedules(db).then(setSchedules).catch(() => {});
+  }, [dataRevision, db]);
 
   // グローバルトグル
   async function handleGlobalToggle(value: boolean) {

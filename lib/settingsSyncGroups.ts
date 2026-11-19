@@ -35,9 +35,10 @@ export const SETTINGS_SYNC_GROUPS: readonly SettingsSyncGroup[] = [
   },
   {
     id: 'notifications',
-    // Phase 3 で notification_enabled と notification_schedules（DB のテーブル）を足す。
-    // 大元の ON/OFF だけを先に同期すると、スケジュールが付いてこないまま通知が ON/OFF される。
-    keys: [],
+    // 大元の ON/OFF。スケジュールの一覧は DB の notification_schedules そのもの（app_settings ではない）で、
+    // 同期しない端末は AsyncStorage に退避する（lib/database/notifications.ts）。
+    // ⚠️ 旧1件通知の時刻（notification_hour/minute）は移行元だけなので入れない。
+    keys: ['@codeflash_notification_enabled'],
   },
   {
     id: 'studyTimer',

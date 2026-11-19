@@ -284,6 +284,8 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
   const SYNC_TRACKED_TABLES = [
     'decks', 'cards', 'card_contents', 'tags', 'card_tags', 'reviews', 'review_logs', 'grade_logs',
     'app_settings',
+    // 064 Phase 3：通知のスケジュール（031 からあるが、それまで同期の対象外だった）
+    'notification_schedules',
   ];
   const bumpBody =
     "UPDATE sync_state SET localVersion = localVersion + 1, " +

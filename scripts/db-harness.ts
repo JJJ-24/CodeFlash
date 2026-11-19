@@ -44,6 +44,20 @@ const fileSystemStub = {
   },
 };
 
+/** スタブした AsyncStorage の中身（キー → 文字列）。検証から直接のぞいたり消したりできる。 */
+export const asyncStorageData: Record<string, string> = {};
+
+const asyncStorageStub = {
+  async getItem(key: string) { return key in asyncStorageData ? asyncStorageData[key] : null; },
+  async setItem(key: string, value: string) { asyncStorageData[key] = value; },
+  async removeItem(key: string) { delete asyncStorageData[key]; },
+  async multiGet(keys: string[]) {
+    return keys.map((k) => [k, k in asyncStorageData ? asyncStorageData[k] : null] as [string, string | null]);
+  },
+  async multiSet(pairs: [string, string][]) { for (const [k, v] of pairs) asyncStorageData[k] = v; },
+  async multiRemove(keys: string[]) { for (const k of keys) delete asyncStorageData[k]; },
+};
+
 /**
  * expo/RN モジュールをスタブに差し替え、`@/` を repo ルートに解決する require フックを入れる。
  * **アプリのモジュールを require する前に一度だけ呼ぶこと。**
@@ -66,11 +80,8 @@ export function installModuleStubs(extraStubs: Record<string, unknown> = {}): vo
     // 発話そのものは検証対象外＝何もしないスタブでよい（テキスト処理は verify-speech が見る）。
     'expo-speech': { speak() {}, stop() {}, async getAvailableVoicesAsync() { return []; } },
     'react-native': { Platform: { OS: 'ios' }, Appearance: { getColorScheme: () => 'light' } },
-    '@react-native-async-storage/async-storage': {
-      async multiGet() { return [] as [string, string | null][]; },
-      async getItem() { return null; },
-      async setItem() {},
-    },
+    // 064：中身を持つ（`asyncStorageData`）＝通知を同期しない端末のスケジュール退避などを検証するため
+    '@react-native-async-storage/async-storage': asyncStorageStub,
   };
   // エイリアス（`@/...`）指定のスタブは実パスへ寄せておく（フックが解決後の名前で引くため）
   for (const [key, value] of Object.entries(extraStubs)) {

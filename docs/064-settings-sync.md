@@ -1,7 +1,7 @@
 # 064 設定の iCloud 同期（項目ごとに同期する/しないを選べる）
 
 **フェーズ:** Phase 0〜5
-**ステータス:** Phase 0 完了（2026-11-18）・Phase 1 完了（2026-11-19）・Phase 2 完了（2026-11-19）・Phase 3 未着手
+**ステータス:** Phase 0 完了（2026-11-18）・Phase 1 完了（2026-11-19）・Phase 2 完了（2026-11-19）・Phase 3 完了（2026-11-19）・Phase 4 未着手
 **要ネイティブ再ビルド:** 不要（JS だけ＝DB のテーブル追加と画面）
 **DB 変更:** あり（設定を入れるテーブルを追加し、同期のトリガーの対象にする）
 **依存:** 014（iCloud 同期）・021（JSON エクスポート/インポート＝`lib/settings-keys.ts`）
@@ -21,7 +21,7 @@
 
 ### 調べていて見つけた既存の問題（通知）
 
-通知のスケジュールは AsyncStorage ではなく **DB の `notification_schedules` テーブル**にある（大元の ON/OFF＝`notificationEnabled` は AsyncStorage）。このテーブルは同期のトリガー（`lib/database/schema.ts` の `SYNC_TRACKED_TABLES`）の対象外で、ダウンロードで入れ替えるテーブル（`lib/sync/syncEngine.ts` の `SYNC_TABLES`）にも入っていない。
+通知のスケジュールは AsyncStorage ではなく **DB の `notification_schedules` テーブル**にある（→ Phase 3 で同期の対象にした）（大元の ON/OFF＝`notificationEnabled` は AsyncStorage）。このテーブルは同期のトリガー（`lib/database/schema.ts` の `SYNC_TRACKED_TABLES`）の対象外で、ダウンロードで入れ替えるテーブル（`lib/sync/syncEngine.ts` の `SYNC_TABLES`）にも入っていない。
 
 ＝**今、通知は端末間で一切同期されていない**（アップロードする DB ファイルには入っているが、受け取る側がコピーしない）。本チケットで「ON なら同期・OFF なら自分の端末のスケジュールを保つ」にする。
 
@@ -166,10 +166,16 @@ OFF にした瞬間に今のスケジュールを AsyncStorage へ写し、以�
 
 ## Phase 3：通知
 
-- [ ] `notificationEnabled` と `notification_schedules` を「通知」の項目にする
-- [ ] `notification_schedules` を `SYNC_TRACKED_TABLES` と `SYNC_TABLES` の両方に足す（入れ替えはトグルに関係なく常に）
-- [ ] OFF：DB が入れ替わっても自分の端末のスケジュールを保つ（決めたこと 5＝AsyncStorage に退避）
-- [ ] 同期で変わったら `scheduleFromDb` で組み直す（今の `app/_layout.tsx` の仕組みを使う）
+- [x] `notificationEnabled` と `notification_schedules` を「通知」の項目にする（対応表の `keys` は `notification_enabled`。スケジュールはテーブルごと）
+- [x] `notification_schedules` を `SYNC_TRACKED_TABLES` と `SYNC_TABLES` の両方に足す（入れ替えはトグルに関係なく常に）
+- [x] OFF：DB が入れ替わっても自分の端末のスケジュールを保つ（決めたこと 5＝AsyncStorage `@codeflash_notification_schedules_local` に退避）。切り替えは `lib/database/notifications.ts` の関数の中＝画面と `scheduleFromDb` は無改造。OFF にする**前に**退避し、ON に戻したら退避分を捨てて DB を採り、組み直す（`setSettingsSyncGroupEnabled`）
+- [x] 同期で変わったら組み直す：スケジュールの入れ替えは今の `app/_layout.tsx` の `dataRevision` の組み直しがそのまま拾う（`getAllSchedules` が DB を読むので）。大元の ON/OFF が同期で変わったときは、設定を反映した後にもう一度組み直す（Phase 2 と同じ `rescheduleNotifications`）
+- [x] 旧設定からの移行（決めたこと 5 の宿題）：**一度だけ**にした（`migrateLegacyScheduleOnce`・端末ごとの印 `@codeflash_notification_legacy_migrated`）。以前は通知画面を開くたびに「空で ON なら1件作る」を判定していたため、全部消して ON のままにすると開くたびに復活していた（064 以前からの不具合）。同期で空の一覧を受け取った端末でも同じことが起き、作った1件が他の端末へ配られうる
+- [x] 通知画面を開いたまま同期でスケジュールが入れ替わったら、一覧を読み直す
+- [x] `npm run verify:db` に T29（トリガー・入れ替え・OFF の端末の退避と読み書き・OFF の間の入れ替え・ON に戻す・移行は一度だけ）。検証ハーネスの AsyncStorage のスタブに中身を持たせた（`asyncStorageData`）
+- [x] 実機で確かめる（2台・2026-11-19）
+
+⚠️ **アップデート直後の最初の同期で、各端末のスケジュールは先に同期した端末のものに入れ替わる**（064 より前は端末ごとで一度も同期されていなかった）。リリースノートに書く（決めたこと 6）。端末ごとに変えたい人は、iCloud 同期の画面で通知を OFF にすれば、その時点のスケジュールを保てる（Phase 5 の画面ができてから）。
 
 ## Phase 4：画面表示・学習タイマー・全画面表示・カード読み上げ
 

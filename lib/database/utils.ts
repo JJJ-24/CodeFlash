@@ -45,6 +45,36 @@ export function activeCardCond(alias = 'c'): string {
 }
 
 /** Date オブジェクトをローカル日付の YYYY-MM-DD 文字列に変換する */
+/**
+ * 保存された日時（`toISOString()`＝UTC）のローカル日付。⚠️ 先頭10文字を切り出すと **UTC の日付**になり、
+ * 日本では 0:00〜9:00 の日時が前の日に化ける（065 で見つけた不具合の原因）。
+ * 日付だけの値（`YYYY-MM-DD`・SM-2 時代の古い行）はその日付のまま＝`new Date('YYYY-MM-DD')` は UTC の0時に
+ * なり、日本より西のタイムゾーンでは前の日にずれるため。
+ */
+export function localDateOfStored(value: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  return localDateStr(new Date(value));
+}
+
+/**
+ * 評価したときに学習の記録（FSRS・`reviews`・ログ）が更新されるカードか。
+ * 未学習・次回の予定日が今日以前・今日学習済み（同じ日の評価し直し）のどれか（すべて**ローカルの日付**）。
+ * それ以外（予定日より前の先取り）は評価しても記録しない＝学習画面の結果にだけ残る。
+ *
+ * ⚠️ **判定の定義元はここだけ**：学習画面の評価（`hooks/useStudySession.ts` の `submitGrade`）と、
+ * 評価別ランキングの「学習履歴が残るカードのみ」（`getTopCardsByGrade` の `recordableOnly`・SQL で同じ条件）が
+ * 同じ判定であること。かつて両方が UTC の日付で判定していて、日本では明日の朝に予定のカードを今夜評価すると
+ * 記録が進み、朝に学習したカードを（アプリを開き直した後に）同じ日に評価し直すと記録されなかった（2026-11-19 修正）。
+ */
+export function isGradeRecordable(
+  review: { nextReviewDate: string; lastReviewDate: string | null } | null,
+  today: string = todayISO(),
+): boolean {
+  if (review === null) return true;
+  if (localDateOfStored(review.nextReviewDate) <= today) return true;
+  return review.lastReviewDate !== null && localDateOfStored(review.lastReviewDate) === today;
+}
+
 export function localDateStr(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');

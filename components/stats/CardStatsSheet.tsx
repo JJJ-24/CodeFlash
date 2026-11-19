@@ -31,7 +31,7 @@ import { getDeckById } from '@/lib/database/decks';
 import { resolveDeckIconColors } from '@/lib/deckIconColors';
 import { GRADE_COLORS, MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import { getCardGradeHistory, getCardGradeStats, getCardNextReviewDate } from '@/lib/database/reviews';
-import { localDateStr } from '@/lib/database/utils';
+import { localDateDiffDays, localDateOfStored, localDateStr } from '@/lib/database/utils';
 import type { CardGradeStats } from '@/lib/database/reviews';
 import type { Card, Deck } from '@/types';
 
@@ -153,14 +153,9 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
     : 0;
 
   // 次回学習日までの日数
+  // ⚠️ 予定日はローカルの日付で数える（先頭10文字は UTC の日付＝日本では明日の朝の予定が「今日」と出ていた・2026-11-19 修正）
   const nextReviewDiffDays = nextReviewDate
-    ? (() => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const target = new Date(nextReviewDate.slice(0, 10));
-        target.setHours(0, 0, 0, 0);
-        return Math.round((target.getTime() - today.getTime()) / 86400000);
-      })()
+    ? localDateDiffDays(localDateStr(new Date()), localDateOfStored(nextReviewDate))
     : null;
   const nextReviewValue = nextReviewDiffDays === null ? null
     : nextReviewDiffDays <= 0 ? t('stats.nextReviewToday')

@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { Review } from '@/types';
-import { activeCardCond, localDateDiffDays, localDateStr, todayISO, todayLocalRange } from './utils';
+import { activeCardCond, localDateDiffDays, localDateOfStored, localDateStr, todayISO, todayLocalRange } from './utils';
 
 /** タグIDをキー、due 枚数を値とするマップを一括取得 */
 export async function getDueCountPerTag(
@@ -316,14 +316,9 @@ export async function getUpcomingSchedule(
   return [...map.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, count]) => ({ date, count }));
 }
 
-/**
- * 次回復習日のローカル日付。保存は `toISOString()`（UTC の日時）なので、日付だけ切り出すと UTC の日付になる。
- * 日付だけの値（`YYYY-MM-DD`・SM-2 時代の古い行）はその日付のまま＝`new Date('YYYY-MM-DD')` は UTC の0時に
- * なり、日本より西のタイムゾーンでは前の日にずれるため。
- */
+/** 次回復習日のローカル日付（`localDateOfStored` の別名＝復習予定の棒で使う）。 */
 export function dueLocalDate(nextReviewDate: string): string {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(nextReviewDate)) return nextReviewDate;
-  return localDateStr(new Date(nextReviewDate));
+  return localDateOfStored(nextReviewDate);
 }
 
 /** 学習できるカードが1枚でもあるか判定するための件数（046・非アーカイブのカード数）。
@@ -715,17 +710,18 @@ export async function getTopCardsByGrade(
     conds.push(`c.deckId IN (${deckIds.map(() => '?').join(',')})`);
     params.push(...deckIds);
   }
-  // recordableOnly：評価しても学習履歴が更新されないカードを落とす。条件は
-  // useStudySession.submitGrade の `isDue || reviewedToday` と同じ＝「reviews に行が無い（未学習）」
-  // 「次回復習日が今日以前」「今日学習済み」のどれか。
-  // ⚠️ 日付は JS の todayISO()（ローカル日付）を渡す＝SQLite の date('now') は UTC なので日付がずれる。
+  // recordableOnly：評価しても学習履歴が更新されないカードを落とす。条件は `isGradeRecordable`
+  // （lib/database/utils.ts＝学習画面の submitGrade と同じ定義元）を SQL にしたもの＝「reviews に行が無い（未学習）」
+  // 「次回復習日が今日以前」「今日学習済み」のどれか。**日付はローカル**＝今日の始まりと終わり（UTC の日時）で挟む。
+  // ⚠️ `substr(…, 1, 10)` で切り出さない＝UTC の日付になり、日本では 0:00〜9:00 の日時が前の日に化ける
+  //    （2026-11-19 まではそうなっていた）。日付だけの古い行（YYYY-MM-DD）も文字列の大小でそのまま正しく比べられる。
   // ⚠️ 絞り込みは LIMIT の前に掛ける＝取得後に間引くと「TOP10 のうち対象の3件」になり、
   //    対象カードが他に何十枚あってもリストが3行になってしまう。
   const reviewJoin = recordableOnly ? 'LEFT JOIN reviews r ON r.cardId = c.id' : '';
   if (recordableOnly) {
-    const today = todayISO();
-    conds.push(`(r.cardId IS NULL OR substr(r.nextReviewDate, 1, 10) <= ? OR substr(r.lastReviewDate, 1, 10) = ?)`);
-    params.push(today, today);
+    const { start, end } = todayLocalRange();
+    conds.push(`(r.cardId IS NULL OR r.nextReviewDate < ? OR (r.lastReviewDate >= ? AND r.lastReviewDate < ?))`);
+    params.push(end, start, end);
   }
   const where = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
   // rate は分母（totalCount）が必要なため全グレードを条件付き集計で数え、対象グレード0件は

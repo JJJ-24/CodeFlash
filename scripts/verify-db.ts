@@ -39,7 +39,7 @@ const { shouldFireStudyGoal, isStudyGoalUnmet, computeGoalLookaheadDays, compute
 const { getLifetimeStats } = require('@/lib/database/reviews');
 const { searchCards, SEARCH_RESULT_LIMIT, SEARCH_DATE_RESULT_LIMIT } = require('@/lib/database/cards');
 const { getActiveCardCount, getTopCardsByGrade, getGradeLogTotals, getUpcomingSchedule, dueLocalDate } = require('@/lib/database/reviews');
-const { localDateStr } = require('@/lib/database/utils');
+const { localDateStr, isGradeRecordable } = require('@/lib/database/utils');
 const { getAllSchedules, createSchedule, updateSchedule, MAX_SCHEDULES, deleteSchedule, toggleScheduleEnabled, countSchedules,
   stashSchedulesLocally, discardLocalSchedules, migrateLegacyScheduleOnce, importSchedules } = require('@/lib/database/notifications');
 const { saveSettingsSyncToggle } = require('@/lib/settingsSyncToggles');
@@ -894,13 +894,26 @@ async function main() {
     ids21(await getTopCardsByGrade(db21, 0, 2, 'count', undefined, undefined, 1, true)),
     'c1,c2'
   );
-  // 境界：次回復習日が「今日」なら対象（submitGrade の `nextReviewDate <= today` と同じ）
-  await db21.runAsync('UPDATE reviews SET nextReviewDate = ? WHERE cardId = ?', [`${today21}T23:00:00.000Z`, 'c3']);
-  eq(
-    '次回復習日が今日ちょうどのカードは対象に入る',
-    ids21(await getTopCardsByGrade(db21, 0, 10, 'count', undefined, undefined, 1, true)),
-    'c1,c3,c2,c4'
-  );
+  // 境界はローカルの日時で作る（2026-11-19 までは `${今日}T23:00:00.000Z` のように UTC の日時で作っていて、
+  // 日本では「明日の朝8時」を「今日」として通していた＝UTC の日付で判定していた不具合をテストが追認していた）
+  const localAt21 = (offset: number, hour: number) => { const d = new Date(); d.setDate(d.getDate() + offset); d.setHours(hour, 30, 0, 0); return d.toISOString(); };
+  const recordable21 = async () => ids21(await getTopCardsByGrade(db21, 0, 10, 'count', undefined, undefined, 1, true));
+  await db21.runAsync('UPDATE reviews SET nextReviewDate = ? WHERE cardId = ?', [localAt21(0, 23), 'c3']);
+  eq('次回復習日が今日の夜（ローカル）のカードは対象に入る', await recordable21(), 'c1,c3,c2,c4');
+  await db21.runAsync('UPDATE reviews SET nextReviewDate = ? WHERE cardId = ?', [localAt21(1, 7), 'c3']);
+  eq('次回復習日が明日の朝（ローカル）のカードは入らない（UTC の日付では今日になる時刻）', await recordable21(), 'c1,c2,c4');
+  await db21.runAsync('UPDATE reviews SET lastReviewDate = ? WHERE cardId = ?', [localAt21(0, 7), 'c3']);
+  eq('今日の朝（ローカル）に学習したカードは「今日学習済み」で入る（UTC の日付では昨日になる時刻）', await recordable21(), 'c1,c3,c2,c4');
+
+  // 学習画面の評価（submitGrade）と同じ定義元の判定
+  const rec = (next: string, last: string | null) => isGradeRecordable({ nextReviewDate: next, lastReviewDate: last }, today21);
+  eq('未学習は記録する', isGradeRecordable(null, today21), true);
+  eq('予定日が今日の夜なら記録する', rec(localAt21(0, 23), localAt21(-3, 12)), true);
+  eq('予定日が明日の朝なら記録しない（先取り）', rec(localAt21(1, 7), localAt21(-3, 12)), false);
+  eq('今日の朝に学習済みなら評価し直しを記録する', rec(localAt21(2, 12), localAt21(0, 7)), true);
+  eq('昨日の夜に学習しただけなら記録しない', rec(localAt21(2, 12), localAt21(-1, 23)), false);
+  eq('日付だけの古い行も比べられる', [rec(today21, null), rec(dayOf(1), null)], [true, false]);
+  eq('SQL の絞り込みと同じ結果（c3 の今の状態）', rec(localAt21(1, 7), localAt21(0, 7)), true);
   // 他の絞り込みと併用できる（デッキ指定と掛け合わせても条件が消えない）
   eq(
     'デッキ絞り込みと併用できる',

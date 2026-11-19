@@ -4,7 +4,7 @@ import { useLatestRef } from '@/hooks/useLatestRef';
 import { useSettingsStore } from '@/store/settings';
 
 import { getCardById, getCardsByIds, getUnlearnedCardIdsByDeckId, getUnlearnedCardIdsByTagId } from '@/lib/database/cards';
-import { todayISO } from '@/lib/database/utils';
+import { isGradeRecordable, todayISO } from '@/lib/database/utils';
 import {
   getAllCardIdsByDeckId,
   getAllCardIdsByTagId,
@@ -133,14 +133,15 @@ export function useStudySession() {
       const responseTimeMs = Date.now() - cardShownAtRef.current;
       const existing = await getReviewByCardId(db, card.id);
       const today = todayISO();
-      const isDue = existing === null || existing.nextReviewDate.slice(0, 10) <= today;
-      const reviewedToday = existing !== null && existing.lastReviewDate !== null && existing.lastReviewDate.slice(0, 10) === today;
+      // 記録するか＝未学習・予定日が今日以前・今日学習済み（ローカルの日付・定義元は isGradeRecordable）。
+      // ⚠️ 先頭10文字で日付を切り出さない（UTC の日付になる＝2026-11-19 まではそうなっていた）
+      const recordable = isGradeRecordable(existing, today);
 
       let nextReviewDate: string;
       const cachedEntry = _originalStateCache.get(card.id);
       const hasCachedToday = cachedEntry !== undefined && cachedEntry.date === today;
 
-      if (isDue || reviewedToday || hasCachedToday) {
+      if (recordable || hasCachedToday) {
         if (!hasCachedToday) {
           // 今日初回評価: 評価前の元状態をキャッシュに保存
           _originalStateCache.set(card.id, { review: existing, date: today });

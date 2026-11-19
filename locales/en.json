@@ -952,7 +952,7 @@
     "mergeConfirm": "Merge",
     "mergeSuccess": "Merged \"{{name}}\"",
     "settingsSyncTitle": "Settings Sync",
-    "settingsSyncInfo": "Items that are on use the same settings on your other devices through iCloud. Turn an item off to keep it different on each device.\nTurning an item back on replaces it with the settings in iCloud (the settings on this device are overwritten).\nTurning off Notifications keeps the current schedules on this device only.\nDesired retention and the daily card goal always sync, because they decide what your study records mean.\nKeyboard shortcuts, Liquid Glass, reading voices, list order and similar settings are per device.",
+    "settingsSyncInfo": "On: sync with your other devices\nOff: set it on this device only\n※ Turning an item back on replaces it with the settings in iCloud\n※ Desired retention and the daily card goal always sync (if they differ between devices, your study records mean different things)\n※ Keyboard shortcuts, Liquid Glass, the reading voice, and what you switch on each screen, such as sorting and filters, stay per device",
     "settingsSyncAlways": "Always synced",
     "settingsSyncOffNote": "Not working because iCloud Sync is off"
   },

@@ -910,7 +910,7 @@
     "mergeConfirm": "追加・上書き",
     "mergeSuccess": "「{{name}}」を追加・上書きしました",
     "settingsSyncTitle": "設定の同期",
-    "settingsSyncInfo": "ON の項目は、iCloud を通してほかの端末と同じ設定になります。端末ごとに変えたい項目は OFF にしてください。\nOFF から ON に戻すと、iCloud 側の設定に置き換わります（この端末の設定は上書きされます）。\n通知を OFF にすると、その時点のスケジュールをこの端末だけで使い続けます。\n目標保持率と1日の目標枚数は、学習記録の意味を決めるので常に同期します。\nキーボードショートカット・Liquid Glass・読み上げの声・一覧の並び順などは端末ごとの設定です。",
+    "settingsSyncInfo": "ON：ほかの端末と同期する\nOFF：この端末だけで設定する\n※ OFF から ON に戻すと、iCloud 上の設定に置き換わります\n※ 目標保持率と1日の目標枚数は常に同期します（端末ごとに違うと学習記録の意味が変わるため）\n※ キーボードショートカット・Liquid Glass・読み上げの声と、並べ替えやフィルターなど各画面で切り替える状態は、端末ごとです",
     "settingsSyncAlways": "常に同期",
     "settingsSyncOffNote": "iCloud 同期が OFF のため動作しません"
   },

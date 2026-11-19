@@ -313,6 +313,8 @@
     "topBlocksInfoMessage": "Blocks show today's numbers; the chart shows one week.\n\nStreak: consecutive study days\nDone: cards studied\nDue: cards to study\nNew: cards created\n\nNote: \"New\" in the Study tab and card lists means unlearned cards — a different meaning.",
     "goalLineLegend": "Goal {{count}}/day",
     "barTapInfoMessage": "[Tap a bar]\n  Show studied cards\nOpens the cards studied that day in Search, under \"Studied on\".",
+    "barTapInfoMessageDue": "[Tap a bar]\n  Show cards due\nOpens the cards due that day in Search, under \"Due on\". Today's bar also includes overdue and unstudied cards.",
+    "barTapInfoMessageNew": "[Tap a bar]\n  Show created cards\nOpens the cards created that day in Search, under \"Created on\".",
     "activityHeatmap": "Activity",
     "recordTitle": "Learning Record",
     "recordSummaryTitle": "Journey",

@@ -298,6 +298,8 @@
     "topBlocksInfoMessage": "方块是今天的数字，图表是一周的变化。\n\n连续：连续学习天数\n已学：学习过的卡片数\n复习：需要学习的卡片数\n新卡：新建的卡片数\n\n※ 与学习标签页、卡片列表中的“新卡”（未学习的卡片）含义不同",
     "goalLineLegend": "目标 {{count}} 张/天",
     "barTapInfoMessage": "[点按柱形]\n  显示已学习列表\n在搜索界面的“学习日期”中打开当天学习过的卡片。",
+    "barTapInfoMessageDue": "[点按柱形]\n  显示待复习列表\n在搜索界面的“复习日期”中打开当天要复习的卡片。今天的柱形还包括已过期和未学习的卡片。",
+    "barTapInfoMessageNew": "[点按柱形]\n  显示已创建列表\n在搜索界面的“创建日期”中打开当天创建的卡片。",
     "activityHeatmap": "学习历史",
     "recordTitle": "学习记录",
     "recordSummaryTitle": "至今的足迹",

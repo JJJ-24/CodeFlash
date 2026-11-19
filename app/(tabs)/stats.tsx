@@ -21,6 +21,7 @@ import { useResponsiveSize } from '@/lib/useResponsiveSize';
 import { useBlockMetrics } from '@/lib/blockMetrics';
 import { useSettingsStore, GRADE_RANKING_PERIOD_DAYS, GRADE_RANKING_RATE_MIN_TOTAL } from '@/store/settings';
 import type { InitialFilterPreference, GradeRankingPeriod } from '@/store/settings';
+import type { SearchDateKind } from '@/lib/database/cards';
 import { getAllDecks } from '@/lib/database/decks';
 import { sortDecks } from '@/lib/sortDecks';
 import {
@@ -1867,14 +1868,20 @@ export default function StatsScreen() {
     setHeatmapMode(useSettingsStore.getState().heatmapMode === 'goal' ? 'volume' : 'goal');
   };
 
-  // 030: 「済み」の棒＝その日に学習したカードなので、タップで検索画面の学習日フィルターを開く
-  //（棒の数字＝結果の件数になり、一覧は検索画面のものをそのまま再利用できる）。
-  // ⚠️ 他の3ブロックには渡さない（＝棒を押せなくする）：
-  //   「連続」は同じ review_logs 由来だが棒が 0/1 なので数字と件数が一致しない、
-  //   「新規」は作成日（検索の絞り込みは**学習日**）、「復習」は未来の日付で学習記録が存在しえない。
-  const openStudiedDate = selectedBlock === 'learned'
-    ? (date: string) => pushChild({ pathname: '/search', params: { studiedDate: date } })
+  // 030/065: 棒のタップで、その日のカードを検索画面の日付の絞り込みで開く（棒の数字＝結果の件数＝
+  // 検索の条件は棒の集計と同じ定義・verify:db T32）。済み＝学習した日／復習＝復習予定日（今日は期限切れ・未学習を
+  // 含む）／新規＝作成日。0枚の棒は押せない（BarChart）。
+  // ⚠️ 「連続」には渡さない（＝棒を押せなくする）：棒が 0/1 なので数字と件数が一致しない。
+  const barDateKind: SearchDateKind | null =
+    selectedBlock === 'learned' ? 'studied' : selectedBlock === 'due' ? 'due' : selectedBlock === 'new' ? 'created' : null;
+  const openBarDate = barDateKind !== null
+    ? (date: string) => pushChild({ pathname: '/search', params: { dateKind: barDateKind, date } })
     : undefined;
+  // セクションの ⓘ に継ぎ足す「棒をタップ」の説明（押せるブロックだけ・ブロックごとに文言が違う）
+  const barTapInfoKey = barDateKind === 'studied' ? 'stats.barTapInfoMessage'
+    : barDateKind === 'due' ? 'stats.barTapInfoMessageDue'
+    : barDateKind === 'created' ? 'stats.barTapInfoMessageNew'
+    : null;
   const chartConfig: { data: ScheduleItem[]; title: string; color: string; todayIsLast: boolean } =
     selectedBlock === 'learned'
       ? { data: past7DaysReviewed, title: t('stats.past7DaysReviewed'), color: FILTER_COLORS.learned, todayIsLast: true }
@@ -1983,7 +1990,7 @@ export default function StatsScreen() {
             // 常時説明する。ⓘ は開かないと読めないので、線という見た目の説明には向かない。
             // 棒タップの説明は **押せる棒が出ているときだけ**（＝「済み」）。棒は押せる見た目を
             // 持たないので、気づける場所はここしかない。
-            message: <InfoContent text={t('stats.topBlocksInfoMessage') + (openStudiedDate != null ? '\n\n' + t('stats.barTapInfoMessage') : '') + collapseHint} />,
+            message: <InfoContent text={t('stats.topBlocksInfoMessage') + (barTapInfoKey != null ? '\n\n' + t(barTapInfoKey) : '') + collapseHint} />,
           })}
           infoLabel={t('stats.topBlocksInfoLabel')}
         />
@@ -1996,7 +2003,7 @@ export default function StatsScreen() {
               barColor={chartConfig.color}
               todayIsLast={chartConfig.todayIsLast}
               goal={chartGoal}
-              onSelectDate={openStudiedDate}
+              onSelectDate={openBarDate}
             />
             {/* 046: 目標ラインの凡例。**グラフの下**に置く＝上に置くとブロックを切り替えるたびに
                 （凡例が出るのは「済み」＋目標 ON のときだけなので）棒が1行ぶん上下にジャンプする。

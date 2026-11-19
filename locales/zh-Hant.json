@@ -1046,6 +1046,7 @@
     "catLanguagePicker": "顯示語言列表",
     "pickAndClose": "選擇並關閉\n也可用 [Space]",
     "sectionNextPrev": "移動欄目\n（下一個/上一個）",
+    "statsTitleToggle": "在標題上：展開 / 摺疊",
     "settingActivateStudy": "展開 / 摺疊",
     "settingValueChoice": "切換值\n也可用 [H/L][,/.]",
     "settingValueNumber": "更改數值\n也可用 [,/.]",

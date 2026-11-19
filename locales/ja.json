@@ -1046,6 +1046,7 @@
     "catLanguagePicker": "表示言語の一覧",
     "pickAndClose": "選択して閉じる\n[Space]でも可",
     "sectionNextPrev": "セクション移動\n（次/前）",
+    "statsTitleToggle": "見出しで：折りたたみ開閉",
     "settingActivateStudy": "展開 / 折りたたみ開閉",
     "settingValueChoice": "値の切替\n[H/L][,/.]でも可",
     "settingValueNumber": "数値の変更\n[,/.]でも可",

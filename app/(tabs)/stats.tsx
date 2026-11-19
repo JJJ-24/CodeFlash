@@ -82,6 +82,8 @@ const STATS_SHORTCUT_GROUPS = [
       ] },
       { titleKey: 'shortcut.catFocus', items: [
         { key: 'J / K', descKey: 'shortcut.focusNextPrev' },
+        { key: '⇧J / ⇧K', descKey: 'shortcut.sectionNextPrev' },
+        { key: 'Return', descKey: 'shortcut.statsTitleToggle' },
         { key: 'Space', descKey: 'shortcut.openChart' },
       ] },
       { titleKey: 'shortcut.catNavigate', items: [
@@ -990,12 +992,21 @@ type FocusedItem =
   | { kind: 'total' }
   | { kind: 'deck'; idx: number }
   | { kind: 'monthly' }
-  | { kind: 'card'; idx: number };
+  | { kind: 'card'; idx: number }
+  // セクションの見出し（⇧J/⇧K の行き先・Return で開閉。J/K が止まるのは畳んでいる見出しだけ）
+  | { kind: 'title'; id: StatsSectionId };
+
+/** 折りたためるセクション（画面の上から順） */
+type StatsSectionId = 'chart' | 'heatmap' | 'today' | 'total' | 'mastery' | 'pro';
+
+/** 見出しへフォーカスを送るときに見せる高さ（見出しの行＋少し） */
+const TITLE_EXTENT_H = 44;
 
 function isSameItem(a: FocusedItem, b: FocusedItem): boolean {
   if (a === null || b === null) return a === b;
   if (a.kind !== b.kind) return false;
   if (a.kind === 'heatmap' || a.kind === 'today' || a.kind === 'total' || a.kind === 'monthly') return true;
+  if (a.kind === 'title') return a.id === (b as { id: StatsSectionId }).id;
   return a.idx === (b as { idx: number }).idx;
 }
 
@@ -1018,6 +1029,7 @@ export default function StatsScreen() {
   const scrollsToTopArmed = useSafeScrollsToTop();
   const scrollViewRef = useRef<ScrollViewInstance>(null);
   const sectionOffsets = useRef<{
+    chart: number;
     heatmap: number;
     heatmapHeight: number;
     today: number;
@@ -1036,7 +1048,7 @@ export default function StatsScreen() {
     rankingHeight: number;
     rankingOuter: number;
     rankingInner: number;
-  }>({ heatmap: 0, heatmapHeight: 0, today: 0, todayHeight: 0, total: 0, totalHeight: 0, mastery: 0, masteryList: 0, decks: [], deckHeights: [], proSection: 0, monthly: 0, monthlyBottom: 0, ranking: 0, rankingHeight: 0, rankingOuter: 0, rankingInner: 0 });
+  }>({ chart: 0, heatmap: 0, heatmapHeight: 0, today: 0, todayHeight: 0, total: 0, totalHeight: 0, mastery: 0, masteryList: 0, decks: [], deckHeights: [], proSection: 0, monthly: 0, monthlyBottom: 0, ranking: 0, rankingHeight: 0, rankingOuter: 0, rankingInner: 0 });
   const pendingFocusRankingRef = useRef(false);
   const shouldScrollAfterLoadRef = useRef(false);
   const cardLayoutMap = useRef<Map<string, { y: number; h: number }>>(new Map());
@@ -1247,22 +1259,62 @@ export default function StatsScreen() {
     loadStats();
   }, [dataRevision, loadStats]);
 
-  const focusList = useMemo<FocusedItem[]>(() => {
-    // 折りたたみ中セクションの行は J/K サイクルから除外する（フォーカス中に畳んだ場合は
-    // 下の exists チェックで自動クリアされる）
-    const list: FocusedItem[] = [];
-    if (!collapsedSet.has('heatmap')) list.push({ kind: 'heatmap' });
-    if (!collapsedSet.has('today')) list.push({ kind: 'today' });
-    if (!collapsedSet.has('total')) list.push({ kind: 'total' });
-    if (!collapsedSet.has('mastery')) {
-      list.push(...sortedDeckMastery.map((_, i) => ({ kind: 'deck' as const, idx: i })));
+  // 画面に出ているセクション（上から順）。デッキ別習熟度はデッキが無いと出ない
+  const visibleSections = useMemo<StatsSectionId[]>(
+    () => ['chart', 'heatmap', 'today', 'total', ...(sortedDeckMastery.length > 0 ? ['mastery' as const] : []), 'pro'],
+    [sortedDeckMastery.length],
+  );
+
+  /**
+   * セクションごとの止まり先（見出し＋中身・上から順）。
+   * J/K が止まるのは **`focusList`＝開いているセクションの中身と、畳んでいるセクションの見出し**だけ
+   * （開いている見出しにも止めると、グラフを順に見ていく J/K の回数が見出しのぶん増える）。
+   * 見出しには ⇧J/⇧K で行き、Return で開閉する。
+   */
+  const sectionStops = useMemo(() => visibleSections.map((id) => {
+    const items: FocusedItem[] = [];
+    if (!collapsedSet.has(id)) {
+      if (id === 'heatmap') items.push({ kind: 'heatmap' });
+      if (id === 'today') items.push({ kind: 'today' });
+      if (id === 'total') items.push({ kind: 'total' });
+      if (id === 'mastery') items.push(...sortedDeckMastery.map((_, i) => ({ kind: 'deck' as const, idx: i })));
+      if (id === 'pro' && isPro) {
+        items.push({ kind: 'monthly' });
+        if (selectedGradeBlock !== null) items.push(...gradeBlockCards.map((_, i) => ({ kind: 'card' as const, idx: i })));
+      }
     }
-    if (!collapsedSet.has('pro') && isPro) list.push({ kind: 'monthly' });
-    if (!collapsedSet.has('pro') && isPro && selectedGradeBlock !== null && gradeBlockCards.length > 0) {
-      gradeBlockCards.forEach((_, i) => list.push({ kind: 'card', idx: i }));
-    }
-    return list;
-  }, [sortedDeckMastery, isPro, selectedGradeBlock, gradeBlockCards, collapsedSet]);
+    return { id, title: { kind: 'title', id } as FocusedItem, items };
+  }), [visibleSections, sortedDeckMastery, isPro, selectedGradeBlock, gradeBlockCards, collapsedSet]);
+
+  // 見出しも含めた並び（J/K を見出しから進めるときの位置の基準）と、J/K の止まり先
+  const allStops = useMemo(() => sectionStops.flatMap((sec) => [sec.title, ...sec.items]), [sectionStops]);
+  const focusList = useMemo(
+    () => sectionStops.flatMap((sec) => (collapsedSet.has(sec.id) ? [sec.title] : sec.items)),
+    [sectionStops, collapsedSet],
+  );
+
+  /** フォーカス中の項目が属するセクションの位置（見出しでも中身でも） */
+  function sectionIndexOf(item: FocusedItem): number {
+    return sectionStops.findIndex((sec) => isSameItem(sec.title, item) || sec.items.some((it) => isSameItem(it, item)));
+  }
+
+  /**
+   * ⇧J/⇧K：見出しから見出しへ（端では反対の端へ巡回＝学習設定と同じ）。
+   * 中身にいるときの ⇧K は**そのセクションの見出し**へ（開いているセクションを畳むときの道）、⇧J は次の見出しへ。
+   */
+  function moveSection(dir: 'next' | 'prev') {
+    const n = sectionStops.length;
+    if (n === 0) return;
+    const cur = focusedItem;
+    const i = cur === null ? -1 : sectionIndexOf(cur);
+    let target: number;
+    if (i < 0) target = dir === 'next' ? 0 : n - 1;
+    else if (cur?.kind === 'title') target = (i + (dir === 'next' ? 1 : -1) + n) % n;
+    else target = dir === 'next' ? (i + 1) % n : i;
+    const next = sectionStops[target].title;
+    setFocusedItem(next);
+    scrollToFocus(next);
+  }
 
   function scrollToRankingTop() {
     const y = sectionOffsets.current.proSection + sectionOffsets.current.ranking;
@@ -1319,6 +1371,11 @@ export default function StatsScreen() {
         const card = gradeBlockCards[item.idx];
         return card ? cardExtent(card.cardId) : null;
       }
+      case 'title': {
+        // 見出しの行だけ（セクションの頭から見出し1行ぶん）
+        const top = { chart: o.chart, heatmap: o.heatmap, today: o.today, total: o.total, mastery: o.mastery, pro: o.proSection }[item.id];
+        return { y: top, h: TITLE_EXTENT_H };
+      }
     }
   }
 
@@ -1351,19 +1408,19 @@ export default function StatsScreen() {
     }
     setFocusedItem((prev) => {
       let next: FocusedItem;
-      if (dir === 'next') {
-        if (prev === null) {
-          next = focusList[0] ?? null;
-        } else {
-          const i = focusList.findIndex((it) => isSameItem(it, prev));
-          next = i < 0 || i + 1 >= focusList.length ? null : focusList[i + 1];
-        }
+      if (prev === null) {
+        next = (dir === 'next' ? focusList[0] : focusList[focusList.length - 1]) ?? null;
       } else {
-        if (prev === null) {
-          next = focusList[focusList.length - 1] ?? null;
-        } else {
-          const i = focusList.findIndex((it) => isSameItem(it, prev));
-          next = i <= 0 ? null : focusList[i - 1];
+        // 見出しも含めた並びで今の位置を探し、そこから J/K の止まり先まで進める
+        // （⇧J で開いているセクションの見出しにいるときの J は、そのセクションの中身の先頭へ）
+        const step = dir === 'next' ? 1 : -1;
+        let i = allStops.findIndex((it) => isSameItem(it, prev));
+        next = null;
+        if (i >= 0) {
+          for (i += step; i >= 0 && i < allStops.length; i += step) {
+            const cand = allStops[i];
+            if (focusList.some((it) => isSameItem(it, cand))) { next = cand; break; }
+          }
         }
       }
       scrollToFocus(next);
@@ -1373,7 +1430,7 @@ export default function StatsScreen() {
 
   // フォーカスが現在の focusList から外れた場合（例：グレード切替でカードリストが空になった等）にクリア
   // （062 Phase 4：effect で直すと描画の後に1コマ外れた項目が見える＋lint の set-state-in-effect。レンダー中に直す）
-  if (focusedItem !== null && !focusList.some((it) => isSameItem(it, focusedItem))) setFocusedItem(null);
+  if (focusedItem !== null && !allStops.some((it) => isSameItem(it, focusedItem))) setFocusedItem(null);
 
   function handleGradeKey(grade: 0 | 1 | 2 | 3) {
     if (!isPro) return;
@@ -1563,6 +1620,8 @@ export default function StatsScreen() {
       handler: () => {
         if (statsCardId !== null) return;
         if (activeSheet !== null) { closeSheet(); return; }
+        // 見出し＝開閉（タップと同じ）。フォーカスは見出しに残す＝続けて J で中身へ入れる
+        if (focusedItem?.kind === 'title') { toggleStatsSection(focusedItem.id); return; }
         if (focusedItem?.kind === 'card') {
           const card = gradeBlockCards[focusedItem.idx];
           if (card) pushChild(`/deck/${card.deckId}/card/${card.cardId}/edit`);
@@ -1598,6 +1657,9 @@ export default function StatsScreen() {
     },
     { input: 'j', handler: () => { if (statsCardId !== null || activeSheet !== null) return; moveFocus('next'); } },
     { input: 'k', handler: () => { if (statsCardId !== null || activeSheet !== null) return; moveFocus('prev'); } },
+    // ⇧J/⇧K＝セクションの見出しへ（Return で開閉）。J/K は開いている見出しには止まらない
+    { input: 'j', modifierFlags: KeyCommand.keyModifierShift, handler: () => { if (statsCardId !== null || activeSheet !== null) return; moveSection('next'); } },
+    { input: 'k', modifierFlags: KeyCommand.keyModifierShift, handler: () => { if (statsCardId !== null || activeSheet !== null) return; moveSection('prev'); } },
     {
       input: 'p',
       handler: () => {
@@ -1908,12 +1970,13 @@ export default function StatsScreen() {
       <Pressable style={styles.content} onPress={() => setFocusedItem(null)}>
 
       {/* 7日間バーチャート */}
-      <Pressable style={styles.section} onPress={() => setFocusedItem(null)}>
+      <Pressable style={styles.section} onPress={() => setFocusedItem(null)} onLayout={(e) => { sectionOffsets.current.chart = e.nativeEvent.layout.y; }}>
         {/* 説明は4ブロック共通のため、モーダルタイトルは動的なセクションタイトルでなく固定文言 */}
         <CollapsibleSectionTitle
           title={chartConfig.title}
           collapsed={isSectionCollapsed('chart')}
           onToggle={() => toggleStatsSection('chart')}
+          focused={focusedItem?.kind === 'title' && focusedItem.id === 'chart'}
           onInfo={() => setSectionInfoModal({
             title: t('stats.topBlocksInfoTitle'),
             // ⚠️ **目標ラインの説明はここに入れない**＝破線はグラフの下の凡例（`goalLegend`）が
@@ -1960,6 +2023,7 @@ export default function StatsScreen() {
           title={t('stats.activityHeatmap')}
           collapsed={isSectionCollapsed('heatmap')}
           onToggle={() => toggleStatsSection('heatmap')}
+          focused={focusedItem?.kind === 'title' && focusedItem.id === 'heatmap'}
           // 目標 ON のときは「表示モード → 学習量 → 目標達成 → 操作」の順の本文（見出し＋項目の型）。
           // 目標 OFF は切替ボタン自体が無いので [表示モード] を出さず、見出しなしの短い形のまま
           //（無い操作を案内しない＝ⓘ の規約）。[タップ] は両方に共通なので別キーで後ろに継ぎ足す。
@@ -2026,6 +2090,7 @@ export default function StatsScreen() {
           title={t('stats.todaySummary')}
           collapsed={isSectionCollapsed('today')}
           onToggle={() => toggleStatsSection('today')}
+          focused={focusedItem?.kind === 'title' && focusedItem.id === 'today'}
           onInfo={() => setSectionInfoModal({ title: t('stats.todaySummary'), message: <InfoContent text={t('stats.todaySummaryInfoMessage') + collapseHint} /> })}
           infoLabel={t('stats.todaySummaryInfoLabel')}
         />
@@ -2063,6 +2128,7 @@ export default function StatsScreen() {
           title={t('stats.totalProgress')}
           collapsed={isSectionCollapsed('total')}
           onToggle={() => toggleStatsSection('total')}
+          focused={focusedItem?.kind === 'title' && focusedItem.id === 'total'}
           onInfo={() => setSectionInfoModal({ title: t('stats.totalProgress'), message: <InfoContent text={t('stats.totalProgressInfoMessage') + collapseHint} /> })}
           infoLabel={t('stats.totalProgressInfoLabel')}
         />
@@ -2097,6 +2163,7 @@ export default function StatsScreen() {
             title={t('stats.deckMastery')}
             collapsed={isSectionCollapsed('mastery')}
             onToggle={() => toggleStatsSection('mastery')}
+          focused={focusedItem?.kind === 'title' && focusedItem.id === 'mastery'}
             onInfo={() => setSectionInfoModal({ title: t('stats.deckMastery'), message: <InfoContent text={t('stats.deckMasteryInfoMessage') + collapseHint} /> })}
             infoLabel={t('stats.deckMasteryInfoLabel')}
           />
@@ -2135,6 +2202,7 @@ export default function StatsScreen() {
           title={t('stats.proSection')}
           collapsed={isSectionCollapsed('pro')}
           onToggle={() => toggleStatsSection('pro')}
+          focused={focusedItem?.kind === 'title' && focusedItem.id === 'pro'}
           onInfo={() => setShowDetailStatsInfo(true)}
           infoLabel={t('stats.detailStatsInfoLabel')}
           badge={!isPro ? (

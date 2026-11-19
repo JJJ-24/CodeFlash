@@ -36,6 +36,11 @@ interface Props {
    * 余白タップは本当に何も起きない空き地なので、開閉の当たり判定に使ってよい。
    */
   blankTapToggles?: boolean;
+  /**
+   * キー操作のフォーカス（青枠）を見出しに描く（統計タブの ⇧J/⇧K）。
+   * 枠は重ねて描く＝枠の有無で行の高さや位置が変わらない（この部品を使うほかの画面に影響しない）。
+   */
+  focused?: boolean;
 }
 
 /**
@@ -66,7 +71,7 @@ const TITLE_GAP = 8;
  * フォントサイズ「大」で見出しが折り返して値が消える（読み上げ設定で踏んだ・CLAUDE.md 参照）。
  */
 export function CollapsibleSectionTitle({
-  title, collapsed, onToggle, onInfo, infoLabel, infoOpen, badge, summary, titleStyle, wrapStyle, blankTapToggles, actions,
+  title, collapsed, onToggle, onInfo, infoLabel, infoOpen, badge, summary, titleStyle, wrapStyle, blankTapToggles, actions, focused,
 }: Props) {
   const theme = useTheme();
   const { size: chevronSize, indent } = useCollapsibleChevron();
@@ -113,6 +118,9 @@ export function CollapsibleSectionTitle({
           {summary}
         </Text>
       )}
+      {focused && (
+        <View pointerEvents="none" style={[styles.focusRing, { borderColor: theme.colors.primary }]} />
+      )}
     </View>
   );
 }
@@ -124,4 +132,5 @@ const styles = StyleSheet.create({
   // 無いとタイトルが行幅を超えたとき右側の要素ごと画面外へ押し出される。
   titleTap: { flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP, flexShrink: 1 },
   title: { fontWeight: '700', flexShrink: 1 },
+  focusRing: { position: 'absolute', top: -4, bottom: -4, left: -6, right: -6, borderWidth: 2, borderRadius: 8 },
 });

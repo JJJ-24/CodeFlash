@@ -1089,6 +1089,7 @@
     "catLanguagePicker": "Display language list",
     "pickAndClose": "Select and close\n[Space] also works",
     "sectionNextPrev": "Move between sections\n(next / previous)",
+    "statsTitleToggle": "On a heading: expand / collapse",
     "settingActivateStudy": "Expand / collapse",
     "settingValueChoice": "Switch value\n[H/L][,/.] also works",
     "settingValueNumber": "Change number\n[,/.] also works",

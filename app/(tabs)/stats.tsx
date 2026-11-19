@@ -988,6 +988,8 @@ function fillPast7Days(rows: ScheduleItem[]): ScheduleItem[] {
 // フォーカス対象（ヌルサイクル）
 type FocusedItem =
   | null
+  // 7日間の棒グラフ（065 Phase 4・連続のブロックでは押せる棒が無いので止まらない）
+  | { kind: 'chart' }
   | { kind: 'heatmap' }
   | { kind: 'today' }
   | { kind: 'total' }
@@ -1006,7 +1008,7 @@ const TITLE_EXTENT_H = 44;
 function isSameItem(a: FocusedItem, b: FocusedItem): boolean {
   if (a === null || b === null) return a === b;
   if (a.kind !== b.kind) return false;
-  if (a.kind === 'heatmap' || a.kind === 'today' || a.kind === 'total' || a.kind === 'monthly') return true;
+  if (a.kind === 'chart' || a.kind === 'heatmap' || a.kind === 'today' || a.kind === 'total' || a.kind === 'monthly') return true;
   if (a.kind === 'title') return a.id === (b as { id: StatsSectionId }).id;
   return a.idx === (b as { idx: number }).idx;
 }
@@ -1031,6 +1033,7 @@ export default function StatsScreen() {
   const scrollViewRef = useRef<ScrollViewInstance>(null);
   const sectionOffsets = useRef<{
     chart: number;
+    chartHeight: number;
     heatmap: number;
     heatmapHeight: number;
     today: number;
@@ -1049,7 +1052,7 @@ export default function StatsScreen() {
     rankingHeight: number;
     rankingOuter: number;
     rankingInner: number;
-  }>({ chart: 0, heatmap: 0, heatmapHeight: 0, today: 0, todayHeight: 0, total: 0, totalHeight: 0, mastery: 0, masteryList: 0, decks: [], deckHeights: [], proSection: 0, monthly: 0, monthlyBottom: 0, ranking: 0, rankingHeight: 0, rankingOuter: 0, rankingInner: 0 });
+  }>({ chart: 0, chartHeight: 0, heatmap: 0, heatmapHeight: 0, today: 0, todayHeight: 0, total: 0, totalHeight: 0, mastery: 0, masteryList: 0, decks: [], deckHeights: [], proSection: 0, monthly: 0, monthlyBottom: 0, ranking: 0, rankingHeight: 0, rankingOuter: 0, rankingInner: 0 });
   const pendingFocusRankingRef = useRef(false);
   const shouldScrollAfterLoadRef = useRef(false);
   const cardLayoutMap = useRef<Map<string, { y: number; h: number }>>(new Map());
@@ -1275,6 +1278,8 @@ export default function StatsScreen() {
   const sectionStops = useMemo(() => visibleSections.map((id) => {
     const items: FocusedItem[] = [];
     if (!collapsedSet.has(id)) {
+      // 棒グラフ：Return/Space で直近の0枚でない日を検索で開く。連続のブロックは棒を押せない（件数とそろわない）ので止めない
+      if (id === 'chart' && selectedBlock !== 'streak') items.push({ kind: 'chart' });
       if (id === 'heatmap') items.push({ kind: 'heatmap' });
       if (id === 'today') items.push({ kind: 'today' });
       if (id === 'total') items.push({ kind: 'total' });
@@ -1285,7 +1290,7 @@ export default function StatsScreen() {
       }
     }
     return { id, title: { kind: 'title', id } as FocusedItem, items };
-  }), [visibleSections, sortedDeckMastery, isPro, selectedGradeBlock, gradeBlockCards, collapsedSet]);
+  }), [visibleSections, sortedDeckMastery, isPro, selectedGradeBlock, gradeBlockCards, collapsedSet, selectedBlock]);
 
   // 見出しも含めた並び（J/K を見出しから進めるときの位置の基準）と、J/K の止まり先
   const allStops = useMemo(() => sectionStops.flatMap((sec) => [sec.title, ...sec.items]), [sectionStops]);
@@ -1363,6 +1368,7 @@ export default function StatsScreen() {
     if (item === null) return null;
     const o = sectionOffsets.current;
     switch (item.kind) {
+      case 'chart': return { y: o.chart, h: o.chartHeight };
       case 'heatmap': return { y: o.heatmap, h: o.heatmapHeight };
       case 'today': return { y: o.today, h: o.todayHeight };
       case 'total': return { y: o.total, h: o.totalHeight };
@@ -1394,6 +1400,22 @@ export default function StatsScreen() {
     }
     const y = centeredScrollY(ext, vh, contentHeightRef.current, currentScrollYRef.current);
     if (y !== null) scroll.scrollTo({ y, animated: true });
+  }
+
+  /**
+   * 065 Phase 4：棒グラフにフォーカスして Return/Space ＝**直近の0枚でない日**を検索で開く（決めたこと A）。
+   * 済み・新規は今日から過去へ、復習は今日から先へ探す。7日間すべて0枚なら何もしない（0枚の棒は押せないのと同じ）。
+   * 種類と日付の決め方は棒のタップ（`openBarDate`）と同じ。
+   */
+  function openNearestBarDate() {
+    const kind: SearchDateKind | null =
+      selectedBlock === 'learned' ? 'studied' : selectedBlock === 'due' ? 'due' : selectedBlock === 'new' ? 'created' : null;
+    if (kind === null) return;
+    // 済み・新規は古い日 → 今日の並び（末尾が今日）、復習は今日 → 6日後の並び（先頭が今日）
+    const data = kind === 'studied' ? past7DaysReviewed : kind === 'created' ? past7DaysCreated : schedule;
+    const ordered = kind === 'due' ? data : [...data].reverse();
+    const hit = ordered.find((d) => d.count > 0);
+    if (hit) pushChild({ pathname: '/search', params: { dateKind: kind, date: hit.date } });
   }
 
   function moveFocus(dir: 'next' | 'prev') {
@@ -1599,6 +1621,7 @@ export default function StatsScreen() {
       handler: () => {
         if (statsCardId !== null) return;
         if (activeSheet !== null) { closeSheet(); }
+        else if (focusedItem?.kind === 'chart') { openNearestBarDate(); }
         else if (focusedItem?.kind === 'heatmap') { openRecordSheet(); }
         else if (focusedItem?.kind === 'today') { openSheet('today'); }
         else if (focusedItem?.kind === 'total') { openSheet('total'); }
@@ -1628,6 +1651,7 @@ export default function StatsScreen() {
           if (card) pushChild(`/deck/${card.deckId}/card/${card.cardId}/edit`);
           return;
         }
+        if (focusedItem?.kind === 'chart') { openNearestBarDate(); return; }
         if (focusedItem?.kind === 'heatmap') { openRecordSheet(); return; }
         if (focusedItem?.kind === 'today') { openSheet('today'); return; }
         if (focusedItem?.kind === 'total') { openSheet('total'); return; }
@@ -1977,7 +2001,7 @@ export default function StatsScreen() {
       <Pressable style={styles.content} onPress={() => setFocusedItem(null)}>
 
       {/* 7日間バーチャート */}
-      <Pressable style={styles.section} onPress={() => setFocusedItem(null)} onLayout={(e) => { sectionOffsets.current.chart = e.nativeEvent.layout.y; }}>
+      <Pressable style={styles.section} onPress={() => setFocusedItem(null)} onLayout={(e) => { sectionOffsets.current.chart = e.nativeEvent.layout.y; sectionOffsets.current.chartHeight = e.nativeEvent.layout.height; }}>
         {/* 説明は4ブロック共通のため、モーダルタイトルは動的なセクションタイトルでなく固定文言 */}
         <CollapsibleSectionTitle
           title={chartConfig.title}
@@ -1995,7 +2019,13 @@ export default function StatsScreen() {
           infoLabel={t('stats.topBlocksInfoLabel')}
         />
         {!isSectionCollapsed('chart') && (
-          <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: theme.colors.surface },
+              focusedItem?.kind === 'chart' && { borderWidth: 2, borderColor: theme.colors.primary },
+            ]}
+          >
             <BarChart
               schedule={chartConfig.data}
               locale={i18n.language}

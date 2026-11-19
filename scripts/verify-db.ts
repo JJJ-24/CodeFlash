@@ -20,6 +20,9 @@ installModuleStubs({
   // インポート完了後の設定 hydrate は検証対象外（i18n・通知など重い依存を引き込むため no-op に）
   '@/store/settings': { hydrateSettings: async () => {} },
   '@/store/theme': { hydrateTheme: async () => {} },
+  // 064：インポート後に設定の写しを DB へ書き直す処理は AsyncStorage・ストアを読むので no-op に
+  // （DB の操作は T28 で lib/database/appSettings.ts を直接見る）
+  '@/lib/settingsSync': { pushLocalSettingsToDb: async () => {} },
 });
 
 const { migrateDbIfNeeded } = require('@/lib/database/schema');
@@ -42,6 +45,10 @@ const { createCard, updateCardSortOrders, deleteCard } = require('@/lib/database
 const { createTag, addTagToCard, updateTagSortOrders } = require('@/lib/database/tags');
 const { updateDeckSortOrders } = require('@/lib/database/decks');
 const { listDecksInBackup, mergeDeckFromBackup, inspectBackupReplace } = require('@/lib/sync/deckMerge');
+const { upsertAppSetting, getAppSettings, seedAppSettingsSilently } = require('@/lib/database/appSettings');
+const { replaceLocalDataFromDownloadedDb } = require('@/lib/sync/replaceTables');
+const { SETTINGS_SYNC_GROUPS, syncedKeys, groupOfKey, planApplyFromDb, planSeed } = require('@/lib/settingsSyncGroups');
+const { SETTINGS_ASYNC_STORAGE_KEYS } = require('@/lib/settings-keys');
 
 const { check, eq, report } = createAsserts();
 
@@ -1177,6 +1184,97 @@ async function main() {
   eq('初期化SQLも直せる', afterSql27.sqlStages[0].content, 'CREATE TABLE x(a);');
   eq('初期化SQLの旧列のミラーも変わる', [afterSql27.sqlInit, returnedSql27.sqlInit], ['CREATE TABLE x(a);', 'CREATE TABLE x(a);']);
   eq('HTML/CSS 土台は変わらない', afterSql27.htmlStages, beforeSql27.htmlStages);
+
+  // ===========================================================================
+  console.log('\n[T28] 064 設定の同期の土台（app_settings・入れ替え・反映の差分）');
+  // ===========================================================================
+  const db28 = makeDb();
+  await migrateDbIfNeeded(db28);
+  const ver28 = async () => (await db28.getFirstAsync('SELECT localVersion, localChangedAt FROM sync_state WHERE id = 1')) as { localVersion: number; localChangedAt: number };
+
+  const sv0 = (await ver28()).localVersion;
+  await upsertAppSetting(db28, '@codeflash_fsrs_retention', '0.95');
+  check('新しいキーを書くと localVersion が進む（トリガーの対象）', (await ver28()).localVersion === sv0 + 1);
+  const sv1 = (await ver28()).localVersion;
+  await upsertAppSetting(db28, '@codeflash_fsrs_retention', '0.95');
+  eq('同じ値なら書かない＝localVersion は進まない', (await ver28()).localVersion, sv1);
+  await upsertAppSetting(db28, '@codeflash_fsrs_retention', '0.9');
+  eq('違う値なら書く', [(await ver28()).localVersion, (await getAppSettings(db28)).get('@codeflash_fsrs_retention')], [sv1 + 1, '0.9']);
+  await upsertAppSetting(db28, '@codeflash_speech_script_langs', null);
+  const sv2 = (await ver28()).localVersion;
+  await upsertAppSetting(db28, '@codeflash_speech_script_langs', null);
+  eq('NULL（キーを消した）も同じなら書かない', (await ver28()).localVersion, sv2);
+  const all28 = await getAppSettings(db28);
+  eq('NULL の行も「行がある」として読める', [all28.has('@codeflash_speech_script_langs'), all28.get('@codeflash_speech_script_langs')], [true, null]);
+
+  // 変更として数えずに、まだ無いキーだけ置く
+  await db28.runAsync('UPDATE sync_state SET localChangedAt = 12345 WHERE id = 1');
+  const beforeSeed28 = await ver28();
+  const seeded28 = await seedAppSettingsSilently(db28, [
+    ['@codeflash_fsrs_retention', '0.8'],   // 既にある → 触らない
+    ['@codeflash_theme', 'dark'],          // 無い → 入れる
+    ['@codeflash_font_size', 'large'],     // 無い → 入れる
+  ]);
+  const afterSeed28 = await getAppSettings(db28);
+  eq('無いキーだけ入れる（件数）', seeded28, 2);
+  eq('既にあるキーは触らない', afterSeed28.get('@codeflash_fsrs_retention'), '0.9');
+  eq('無いキーは入る', [afterSeed28.get('@codeflash_theme'), afterSeed28.get('@codeflash_font_size')], ['dark', 'large']);
+  eq('変更として数えない（localVersion・localChangedAt とも元のまま）', await ver28(), beforeSeed28);
+  eq('全部あるなら何もしない', await seedAppSettingsSilently(db28, [['@codeflash_theme', 'light']]), 0);
+
+  // ダウンロード（入れ替え）：相手の DB の app_settings で置き換わる
+  const remote28 = `${require('node:os').tmpdir()}/verify-db-settings-${Date.now()}.db`;
+  require('node:fs').rmSync(remote28, { force: true });
+  const other28 = makeDb();
+  await migrateDbIfNeeded(other28);
+  await upsertAppSetting(other28, '@codeflash_fsrs_retention', '0.97');
+  other28.raw.exec(`VACUUM INTO '${remote28}'`);
+  await replaceLocalDataFromDownloadedDb(db28, remote28);
+  const replaced28 = await getAppSettings(db28);
+  eq('入れ替えで相手の値になる・相手に無いキーは消える', [...replaced28.entries()], [['@codeflash_fsrs_retention', '0.97']]);
+  require('node:fs').rmSync(remote28, { force: true });
+
+  // 064 より前のアプリが上げた版（app_settings が無い）を取り込むと空になる
+  const old28 = `${require('node:os').tmpdir()}/verify-db-settings-old-${Date.now()}.db`;
+  require('node:fs').rmSync(old28, { force: true });
+  const oldDb28 = makeDb();
+  await migrateDbIfNeeded(oldDb28);
+  oldDb28.raw.exec('DROP TABLE app_settings');
+  oldDb28.raw.exec(`VACUUM INTO '${old28}'`);
+  await replaceLocalDataFromDownloadedDb(db28, old28);
+  eq('app_settings の無い版を取り込むと空になる（デッキなどの入れ替えは止まらない）', (await getAppSettings(db28)).size, 0);
+  require('node:fs').rmSync(old28, { force: true });
+
+  // 反映の差分：行の無いキーはこの端末の値を保つ・同じなら触らない・NULL は消す
+  const keys28 = ['@codeflash_theme', '@codeflash_font_size', '@codeflash_card_theme', '@codeflash_language_pref'];
+  const plan28 = planApplyFromDb(
+    new Map<string, string | null>([['@codeflash_theme', 'dark'], ['@codeflash_font_size', 'medium'], ['@codeflash_card_theme', null]]),
+    new Map<string, string | null>([['@codeflash_theme', 'light'], ['@codeflash_font_size', 'medium'], ['@codeflash_card_theme', 'ocean'], ['@codeflash_language_pref', 'en']]),
+    keys28,
+  );
+  eq('違う値は書く・同じ値と行の無いキーは触らない', plan28.set, [['@codeflash_theme', 'dark']]);
+  eq('DB が NULL ならキーを消す', plan28.remove, ['@codeflash_card_theme']);
+  eq('DB が空なら何もしない（064 より前の版を取り込んだ直後）', planApplyFromDb(new Map(), new Map([['@codeflash_theme', 'dark']]), keys28), { set: [], remove: [] });
+  eq('DB に無いキーのうち、この端末で値を持っているものだけ置く',
+    planSeed(new Map([['@codeflash_theme', 'dark']]), new Map<string, string | null>([['@codeflash_theme', 'light'], ['@codeflash_font_size', 'large'], ['@codeflash_card_theme', null]]), keys28),
+    [['@codeflash_font_size', 'large']]);
+
+  // トグル：OFF の項目は同期しない・FSRS と目標は OFF にできない
+  const allOn28 = syncedKeys({});
+  check('既定（トグル未設定）は全項目を同期する', allOn28.includes('@codeflash_theme') && allOn28.includes('@codeflash_study_timer_minutes'));
+  const off28 = syncedKeys({ display: false, fsrs: false, studyGoal: false });
+  check('OFF の項目のキーは同期しない', !off28.includes('@codeflash_theme') && !off28.includes('@codeflash_font_size'));
+  check('FSRS・目標は OFF にしても同期する', off28.includes('@codeflash_fsrs_retention') && off28.includes('@codeflash_study_goal_count'));
+  eq('項目を1つに絞れる', syncedKeys({}, 'fullscreen'), ['@codeflash_study_start_fullscreen']);
+  eq('OFF の項目に絞ると空', syncedKeys({ speech: false }, 'speech'), []);
+
+  // 対応表の健全性
+  const allGroupKeys28: string[] = SETTINGS_SYNC_GROUPS.flatMap((g: { keys: string[] }) => g.keys);
+  eq('同じキーを2つの項目に入れていない', allGroupKeys28.length, new Set(allGroupKeys28).size);
+  eq('同期するキーは全部 JSON エクスポートの対象（settings-keys.ts）にある',
+    allGroupKeys28.filter((k) => !(SETTINGS_ASYNC_STORAGE_KEYS as readonly string[]).includes(k)), []);
+  eq('端末で決まる設定（ショートカット・Liquid Glass・声）は同期しない',
+    ['@codeflash_keyboard_shortcuts', '@codeflash_liquid_glass', '@codeflash_speech_voices'].map((k) => groupOfKey(k)), [undefined, undefined, undefined]);
 
   report();
 }

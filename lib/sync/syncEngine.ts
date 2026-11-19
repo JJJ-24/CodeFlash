@@ -34,19 +34,8 @@ import {
   type RemoteDbMeta,
 } from "./icloud";
 import { overwritesLocalWork } from "@/lib/sync/remoteDbName";
+import { replaceLocalDataFromDownloadedDb } from "@/lib/sync/replaceTables";
 import { getNetworkSnapshot, isOnline } from "./network";
-
-// ダウンロード DB から入れ替えるテーブル（親→子の順。FK は未設定だが論理順を維持）
-const SYNC_TABLES = [
-  "decks",
-  "tags",
-  "cards",
-  "card_contents",
-  "card_tags",
-  "reviews",
-  "review_logs",
-  "grade_logs",
-] as const;
 
 /**
  * リモート版の識別子（端末をまたいで一意）。`${deviceId}:${updatedAt}`。
@@ -72,56 +61,6 @@ function isRemoteNew(
 ): boolean {
   if (lastRemoteId != null) return remoteMetaId(meta) !== lastRemoteId;
   return meta.updatedAt > (remoteWatermark ?? lastSyncedAt ?? 0);
-}
-
-async function tableColumns(
-  db: SQLiteDatabase,
-  schema: string,
-  table: string,
-): Promise<string[]> {
-  const rows = await db.getAllAsync<{ name: string }>(
-    `PRAGMA ${schema}.table_info(${table});`,
-  );
-  return rows.map((r) => r.name);
-}
-
-/**
- * ダウンロードした DB の内容で、開いている接続のデータを丸ごと入れ替える。
- * 旧方式（ファイル差し替え＋SQLiteProvider 再マウント）はナビゲーションツリー全体の
- * unmount を伴い、新アーキ(Fabric)の unmountChildComponentView アサーションで
- * クラッシュした。ATTACH＋テーブルコピーなら接続を閉じずに済むのでクラッシュしない。
- * カラムは main と remote の積集合のみコピーするためスキーマ差異にも耐える。
- */
-async function replaceLocalDataFromDownloadedDb(
-  db: SQLiteDatabase,
-  downloadedPath: string,
-): Promise<void> {
-  const plain = downloadedPath.replace(/^file:\/\//, "");
-  const escaped = plain.replace(/'/g, "''");
-  // ATTACH は接続ローカルなので、同一接続で動く withTransactionAsync を使う
-  // （withExclusiveTransactionAsync は別接続で実行され ATTACH が見えず "unknown database remotedb" になる）。
-  await db.execAsync(`ATTACH DATABASE '${escaped}' AS remotedb;`);
-  try {
-    await db.withTransactionAsync(async () => {
-      // 子から削除
-      for (let i = SYNC_TABLES.length - 1; i >= 0; i--) {
-        await db.execAsync(`DELETE FROM main.${SYNC_TABLES[i]};`);
-      }
-      // 親から挿入（main/remote 共通カラムのみ）
-      for (const t of SYNC_TABLES) {
-        const mainCols = await tableColumns(db, "main", t);
-        const remoteCols = new Set(await tableColumns(db, "remotedb", t));
-        const shared = mainCols.filter((c) => remoteCols.has(c));
-        if (shared.length === 0) continue;
-        const colList = shared.map((c) => `"${c}"`).join(",");
-        await db.execAsync(
-          `INSERT INTO main.${t} (${colList}) SELECT ${colList} FROM remotedb.${t};`,
-        );
-      }
-    });
-  } finally {
-    await db.execAsync("DETACH DATABASE remotedb;");
-  }
 }
 
 /** ダウンロード復元後、グローバルなインメモリキャッシュ（デッキ・タグ）を DB から再読込する。 */

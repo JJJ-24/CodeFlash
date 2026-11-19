@@ -17,6 +17,7 @@ import { refreshTrial } from '@/lib/proTrial';
 import { initializePurchases, restoreProStatus } from '@/lib/purchases';
 import { syncNoticeText } from '@/lib/sync/errorText';
 import { listLocalBackups, triggerBackgroundUpload, triggerForegroundSync } from '@/lib/sync/syncEngine';
+import { useSettingsSyncBridge } from '@/lib/settingsSync';
 import { useTheme } from '@/lib/theme';
 import { useProStore } from '@/store/pro';
 import { useSettingsStore } from '@/store/settings';
@@ -44,6 +45,8 @@ function RootStack() {
   const syncHydrated = useSyncStore((s) => s.hydrated);
   const syncEnabled = useSyncStore((s) => s.enabled);
   const isPro = useProStore((s) => s.isPro);
+  // 064：iCloud に同期する設定を DB（app_settings）とつなぐ。起動時と DB の入れ替えのたびに反映する
+  useSettingsSyncBridge(db);
 
   useEffect(() => {
     // 保持中の自動バックアップが参照する画像は温存する（029 案B）。

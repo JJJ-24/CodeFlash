@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { SETTINGS_ASYNC_STORAGE_KEYS } from './settings-keys';
+import { pushLocalSettingsToDb } from '@/lib/settingsSync';
 import { hydrateSettings } from '@/store/settings';
 import { hydrateTheme } from '@/store/theme';
 import type { ExportData } from './export';
@@ -185,6 +186,9 @@ export async function importDatabase(db: SQLiteDatabase, fileUri: string, mode: 
       await AsyncStorage.multiSet(pairs);
       // ストアを再 hydrate して UI に即時反映
       await Promise.all([hydrateTheme(), hydrateSettings()]);
+      // 064：iCloud に同期する設定は DB の写しも書き直す（書き直さないと、インポートした設定が
+      // 他の端末に届かず、次のダウンロードで相手の値に戻される）
+      await pushLocalSettingsToDb(db);
     }
   }
 

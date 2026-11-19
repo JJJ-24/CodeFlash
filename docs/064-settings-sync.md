@@ -1,7 +1,7 @@
 # 064 設定の iCloud 同期（項目ごとに同期する/しないを選べる）
 
 **フェーズ:** Phase 0〜5
-**ステータス:** Phase 0 完了（2026-11-18）・Phase 1 未着手
+**ステータス:** Phase 0 完了（2026-11-18）・Phase 1 完了（2026-11-19）・Phase 2 未着手
 **要ネイティブ再ビルド:** 不要（JS だけ＝DB のテーブル追加と画面）
 **DB 変更:** あり（設定を入れるテーブルを追加し、同期のトリガーの対象にする）
 **依存:** 014（iCloud 同期）・021（JSON エクスポート/インポート＝`lib/settings-keys.ts`）
@@ -139,16 +139,24 @@ OFF にした瞬間に今のスケジュールを AsyncStorage へ写し、以�
 **検証（`npm run verify:db`）**
 - `replaceLocalDataFromDownloadedDb` は `lib/sync/syncEngine.ts` の中にあり、ハーネスから呼ぶには iCloud まわりのスタブが要る。Phase 1 で、入れ替えを別ファイルに切り出すか、スタブで syncEngine を読むかを決める（入れ替えの「テーブルが無い相手」の動きは必ずテストする）。
 
-## Phase 1：DB と同期の土台
+## Phase 1：DB と同期の土台（2026-11-19 完了）
 
-- [ ] `app_settings` テーブルを追加し、`SYNC_TRACKED_TABLES`（トリガー）と `lib/sync/syncEngine.ts` の `SYNC_TABLES`（入れ替え）の両方に足す（`migrateDbIfNeeded`）
-- [ ] 設定の項目（グループ）とキーの対応表を1か所に置く（例：`lib/settingsSync.ts`）＝キーを足したら表に足す、を CLAUDE.md に書く（`lib/settings-keys.ts` と同じ扱い）
-- [ ] 端末ごとのトグル（項目 → boolean）を AsyncStorage に保存する（既定 ON。FSRS・目標は常に ON で固定）
-- [ ] 設定を変えたとき、トグルが ON なら DB にも書く（値が同じなら書かない）
-- [ ] `dataRevision` が進んだら、トグルが ON の項目だけ DB から読んで反映する（DB に無いキーはこの端末の値を保つ）
-- [ ] トグルを OFF → ON にしたら DB の値を採る（DB に値が無ければこの端末の値を書く）
-- [ ] JSON インポートの後、トグルが ON の項目を AsyncStorage の値で `app_settings` に書き直す（`app_settings` 自体はエクスポートしない）
-- [ ] `npm run verify:db` にテストを足す（テーブル追加・値が同じなら書かない・トグル OFF の項目は反映しない）
+- [x] `app_settings` テーブルを追加し、`SYNC_TRACKED_TABLES`（トリガー）と `SYNC_TABLES`（入れ替え）の両方に足す（`migrateDbIfNeeded`）。入れ替えは `lib/sync/replaceTables.ts` に切り出した（検証ハーネスから呼ぶため＝Phase 0 の宿題）
+- [x] 設定の項目（グループ）とキーの対応表を1か所に置く（`lib/settingsSyncGroups.ts`）＝CLAUDE.md に書いた
+- [x] 端末ごとのトグル（項目 → boolean）を AsyncStorage に保存する（`@codeflash_settings_sync_groups`・既定 ON。FSRS・目標は `alwaysOn`）。画面は Phase 5
+- [x] 設定を変えたとき、トグルが ON なら DB にも書く（値が同じなら書かない）
+- [x] `dataRevision` が進んだら（と起動時）、トグルが ON の項目だけ DB から読んで反映する（DB に無いキーはこの端末の値を保つ）
+- [x] トグルを OFF → ON にしたら DB の値を採る（DB に値が無ければこの端末の値を書く）＝`setSettingsSyncGroupEnabled`
+- [x] JSON インポートの後、トグルが ON の項目を AsyncStorage の値で `app_settings` に書き直す（`app_settings` 自体はエクスポートしない）
+- [x] `npm run verify:db` にテストを足す（T28＝テーブル追加・値が同じなら書かない・トグル OFF の項目は反映しない・入れ替え・064 より前の版の取り込み）
+
+### Phase 1 で決めたこと・作り
+
+- **値は AsyncStorage の文字列そのもの**（JSON に包まない）。`value` は **NULL を許す**＝「キーを消した」（空の配列・マップは AsyncStorage から消す作りのため）。NULL を受け取った端末はキーを消して既定値に戻す。⚠️ **行が無い**（誰も書いていない）と **NULL の行**（消した）は別物。
+- **書き込みの口は1つ**：ストアは AsyncStorage へ直接書かず `writeRaw`（`store/settings.ts`）／テーマは `emitSettingWritten` を呼ぶ → `lib/settingsWriteHook.ts` → `lib/settingsSync.ts` が同期する項目だけ DB に書く。DB の値を反映するときはこの口を通さない（書き戻さない）＝AsyncStorage へ直接書いてから `hydrateTheme`/`hydrateSettings` で読み直す（JSON インポートと同じ流れ）。消えたキーは `resetSettingsToDefault`。副作用（`onApply`）は hydrate と同じ `hydrating` 扱い＝同期で値が変わっただけで動作中の学習タイマーを止めない。
+- **DB に無いキーは、この端末の値を「変更として数えずに」置く**（`seedAppSettingsSilently`・起動時と反映のたび）。⚠️ 数えると、アップデート直後に起動しただけで「上げていない作業がある」ことになり、相手の版を取り込むときに競合の案内が出る。置いた値は次の本当の変更のアップロードに乗る。⚠️ **この端末で一度も変えていない（AsyncStorage に無い）キーは置かない**＝設定したことのない端末（新しく入れた iPad など）の既定値が、ほかの端末で変えた値を上書きしないように。これで「保持率を A で 0.95 にしていて B は既定」なら、どちらが先に同期しても 0.95 にそろう（両方で変えていれば先に同期した方）。
+- **反映は起動時の読み込みを待ってから**（`initialSettingsHydration`・`initialThemeHydration`）＝追い越すと、読み込みが古い値で上書きする。DB への書き込みと反映は1本の列（`enqueue`）に並べる。
+- ⚠️ **Phase 1 の時点で、通知以外の項目は実際に同期される**（項目ごとに分けて有効にする仕組みは作らなかった＝対応表に入っていれば同期される）。Phase 2・4 で残っているのは、同期で値が変わったときの**副作用の確認**（目標の通知の組み直し・テーマの即時反映・学習タイマー）。通知は対応表の `keys` が空＝Phase 3 まで同期しない。
 
 ## Phase 2：FSRS・目標枚数（常に同期）
 

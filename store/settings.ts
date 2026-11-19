@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import type { GradeRankingSortBy } from '@/lib/database/reviews';
 import i18n, { resolveSystemLanguage, SUPPORTED_LANGUAGE_CODES, type SupportedLanguage } from '@/lib/i18n';
 import { cancelBreakEndNotification } from '@/lib/notifications';
+import { emitSettingWritten } from '@/lib/settingsWriteHook';
 import { clampSpeechRate, parseSpeechAutoMode, scriptForLanguage, SPEECH_RATE_DEFAULT, type ScriptLangs, type SpeechAutoMode, type SpeechScript, type VoiceByLang } from '@/lib/speech';
 import { CARD_THEME_NAMES, type CardThemeName } from '@/lib/theme/cardThemes';
 import { useStudyTimerStore } from '@/store/studyTimer';
@@ -270,7 +271,8 @@ interface SettingsValues {
  *   （エクスポート対象キーは lib/settings-keys.ts が別途参照する）。
  * - `parse`: 保存文字列 → 値。`undefined` を返すと無効値として無視（既定値のまま）。
  * - `normalize`: setter での正規化（clamp 等）。
- * - `persist`: 既定の `AsyncStorage.setItem(key, String(v))` を差し替える（配列の JSON 化等）。
+ * - `persist`: 既定の `writeRaw(key, String(v))` を差し替える（配列の JSON 化等）。**書くときは必ず `writeRaw` を通す**
+ *   （064 の設定の同期が DB へ写すため。AsyncStorage へ直接書くと同期されない）。
  * - `onApply`: setter 適用時・hydrate 成功時の副作用（言語切替等）。第2引数 `hydrating` は
  *   起動時の読み込み由来かどうか。**ユーザー操作のときだけ効かせたい副作用はこれで弾く**。
  */
@@ -281,6 +283,16 @@ interface SettingDef<T> {
   normalize?: (v: T) => T;
   persist?: (v: T) => void;
   onApply?: (v: T, hydrating?: boolean) => void;
+}
+
+/**
+ * 設定の値を AsyncStorage に書き、064 の設定の同期へ知らせる（`raw` が null＝キーを消す）。
+ * ⚠️ 設定を保存するときは AsyncStorage へ直接書かずにこれを通す（直接書くと iCloud に同期されない）。
+ */
+function writeRaw(key: string, raw: string | null): void {
+  if (raw === null) AsyncStorage.removeItem(key);
+  else AsyncStorage.setItem(key, raw);
+  emitSettingWritten(key, raw);
 }
 
 const asIs = (raw: string) => raw;
@@ -357,8 +369,7 @@ const DEFS: { [K in keyof SettingsValues]: SettingDef<SettingsValues[K]> } = {
     },
     // 空配列（=絞り込みなし）はキー自体を消す。
     persist: (v) => {
-      if (v.length === 0) AsyncStorage.removeItem(GRADE_RANKING_DECK_IDS_KEY);
-      else AsyncStorage.setItem(GRADE_RANKING_DECK_IDS_KEY, JSON.stringify(v));
+      writeRaw(GRADE_RANKING_DECK_IDS_KEY, v.length === 0 ? null : JSON.stringify(v));
     },
   },
   // 評価別ランキングの「学習履歴が残るカードのみ」絞り込み。デッキ/期間/表示モードと同じで
@@ -375,8 +386,7 @@ const DEFS: { [K in keyof SettingsValues]: SettingDef<SettingsValues[K]> } = {
     },
     // 空配列（=すべて展開）はキー自体を消す。
     persist: (v) => {
-      if (v.length === 0) AsyncStorage.removeItem(STATS_COLLAPSED_SECTIONS_KEY);
-      else AsyncStorage.setItem(STATS_COLLAPSED_SECTIONS_KEY, JSON.stringify(v));
+      writeRaw(STATS_COLLAPSED_SECTIONS_KEY, v.length === 0 ? null : JSON.stringify(v));
     },
   },
   studyCollapsedSections: {
@@ -390,8 +400,7 @@ const DEFS: { [K in keyof SettingsValues]: SettingDef<SettingsValues[K]> } = {
     },
     // 空配列（=すべて展開）はキー自体を消す。
     persist: (v) => {
-      if (v.length === 0) AsyncStorage.removeItem(STUDY_COLLAPSED_SECTIONS_KEY);
-      else AsyncStorage.setItem(STUDY_COLLAPSED_SECTIONS_KEY, JSON.stringify(v));
+      writeRaw(STUDY_COLLAPSED_SECTIONS_KEY, v.length === 0 ? null : JSON.stringify(v));
     },
   },
   cardThemePreference: {
@@ -478,8 +487,7 @@ const DEFS: { [K in keyof SettingsValues]: SettingDef<SettingsValues[K]> } = {
     },
     // 上書きが空（＝すべて既定）ならキー自体を消す。
     persist: (v) => {
-      if (Object.keys(v).length === 0) AsyncStorage.removeItem(SPEECH_SCRIPT_LANGS_KEY);
-      else AsyncStorage.setItem(SPEECH_SCRIPT_LANGS_KEY, JSON.stringify(v));
+      writeRaw(SPEECH_SCRIPT_LANGS_KEY, Object.keys(v).length === 0 ? null : JSON.stringify(v));
     },
   },
   speechNoMixedSwitch: { key: '@codeflash_speech_no_mixed_switch', default: false, parse: asBool },
@@ -496,8 +504,7 @@ const DEFS: { [K in keyof SettingsValues]: SettingDef<SettingsValues[K]> } = {
     },
     // 1つも選んでいなければキー自体を消す。
     persist: (v) => {
-      if (Object.keys(v).length === 0) AsyncStorage.removeItem(SPEECH_VOICES_KEY);
-      else AsyncStorage.setItem(SPEECH_VOICES_KEY, JSON.stringify(v));
+      writeRaw(SPEECH_VOICES_KEY, Object.keys(v).length === 0 ? null : JSON.stringify(v));
     },
   },
   badgeLapStageSeen: {
@@ -572,7 +579,7 @@ export const useSettingsStore = create<SettingsState>((set) => {
     const value = def.normalize ? def.normalize(v) : v;
     set({ [k]: value } as unknown as Partial<SettingsState>);
     if (def.persist) def.persist(value);
-    else AsyncStorage.setItem(def.key, String(value));
+    else writeRaw(def.key, String(value));
     def.onApply?.(value);
   };
   return {
@@ -586,8 +593,8 @@ export const useSettingsStore = create<SettingsState>((set) => {
     // 時・分は2キーへ同時保存するため個別定義（DEFS は hydrate 用）。
     setNotificationTime: (hour, minute) => {
       set({ notificationHour: hour, notificationMinute: minute });
-      AsyncStorage.setItem(DEFS.notificationHour.key, String(hour));
-      AsyncStorage.setItem(DEFS.notificationMinute.key, String(minute));
+      writeRaw(DEFS.notificationHour.key, String(hour));
+      writeRaw(DEFS.notificationMinute.key, String(minute));
     },
     setDeckSortOrder: makeSetter('deckSortOrder'),
     setDeckSortLocked: makeSetter('deckSortLocked'),
@@ -713,7 +720,7 @@ export async function hydrateSettings(): Promise<void> {
     update.speechScriptLangs = rest;
     update.speechNoMixedSwitch = true;
     DEFS.speechScriptLangs.persist?.(rest);
-    AsyncStorage.setItem(DEFS.speechNoMixedSwitch.key, 'true');
+    writeRaw(DEFS.speechNoMixedSwitch.key, 'true');
   }
   if (update.speechScriptLangs === undefined) {
     const migrated = await migrateLegacySpeechLangs();
@@ -722,4 +729,26 @@ export async function hydrateSettings(): Promise<void> {
   if (Object.keys(update).length > 0) useSettingsStore.setState(update);
 }
 
-hydrateSettings();
+/**
+ * 064：同期で DB から「キーを消した」が届いた設定を既定値へ戻す（`hydrateSettings` は
+ * AsyncStorage に無いキーを触らないため）。副作用は hydrate と同じく `hydrating` 扱いで通す
+ * （同期で値が変わっただけで、動作中の学習タイマーを止めない）。
+ */
+export function resetSettingsToDefault(asyncKeys: readonly string[]): void {
+  const keys = new Set(asyncKeys);
+  const update: Partial<SettingsValues> = {};
+  for (const k of SETTING_KEYS) {
+    if (!keys.has(DEFS[k].key)) continue;
+    resetOne(k, update);
+  }
+  if (Object.keys(update).length > 0) useSettingsStore.setState(update);
+}
+
+function resetOne<K extends keyof SettingsValues>(k: K, update: Partial<SettingsValues>) {
+  const def = DEFS[k];
+  update[k] = def.default;
+  def.onApply?.(def.default, true);
+}
+
+/** 起動時の読み込み。064 の設定の同期は、これが終わってから DB の値を反映する（追い越して古い値に戻されないように）。 */
+export const initialSettingsHydration = hydrateSettings();

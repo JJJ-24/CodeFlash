@@ -1,0 +1,141 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { useEffect } from 'react';
+import { create } from 'zustand';
+
+import { getAppSettings, seedAppSettingsSilently, upsertAppSetting } from '@/lib/database/appSettings';
+import { onSettingWritten } from '@/lib/settingsWriteHook';
+import {
+  groupOfKey,
+  isGroupSynced,
+  planApplyFromDb,
+  planSeed,
+  syncedKeys,
+  type SettingsSyncGroupId,
+  type SettingsSyncToggles,
+} from '@/lib/settingsSyncGroups';
+import { hydrateSettings, initialSettingsHydration, resetSettingsToDefault } from '@/store/settings';
+import { useSyncStore } from '@/store/sync';
+import { hydrateTheme, initialThemeHydration } from '@/store/theme';
+
+/**
+ * 064：設定の iCloud 同期。
+ *
+ * - 設定の正は AsyncStorage のまま。DB の `app_settings` は「同期のための写し」で、DB ファイルごと
+ *   iCloud に乗る（`lib/database/appSettings.ts`）。
+ * - 設定を変えたとき：その項目を同期するなら DB にも書く（`emitSettingWritten` → ここ）。
+ * - DB が入れ替わったとき（`dataRevision`）と起動時：同期する項目だけ DB から読んで反映する。
+ * - 項目ごとのトグルは**端末ごと**（AsyncStorage・JSON エクスポートにも入れない）。既定は全部 ON。
+ *   OFF → ON に戻したら iCloud 側（DB）の値を採る。
+ *
+ * 何がどの項目かは `lib/settingsSyncGroups.ts`。詳細は docs/064。
+ */
+
+const TOGGLES_KEY = '@codeflash_settings_sync_groups';
+
+interface SettingsSyncState {
+  toggles: SettingsSyncToggles;
+  hydrated: boolean;
+}
+
+export const useSettingsSyncStore = create<SettingsSyncState>(() => ({ toggles: {}, hydrated: false }));
+
+const initialTogglesHydration = AsyncStorage.getItem(TOGGLES_KEY)
+  .then((raw) => {
+    let toggles: SettingsSyncToggles = {};
+    try {
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) toggles = parsed;
+    } catch {
+      // 壊れた値は既定（全部 ON）に倒す
+    }
+    useSettingsSyncStore.setState({ toggles, hydrated: true });
+  })
+  .catch(() => useSettingsSyncStore.setState({ hydrated: true }));
+
+let attachedDb: SQLiteDatabase | null = null;
+
+// DB への書き込みと反映を1本の列に並べる（設定の変更と同期の反映が入れ違わないように）
+let queue: Promise<void> = Promise.resolve();
+function enqueue(task: () => Promise<void>): Promise<void> {
+  queue = queue.then(task).catch(() => {});
+  return queue;
+}
+
+onSettingWritten((key, raw) => {
+  const db = attachedDb;
+  if (!db) return;
+  const group = groupOfKey(key);
+  if (!group || !isGroupSynced(group, useSettingsSyncStore.getState().toggles)) return;
+  enqueue(() => upsertAppSetting(db, key, raw));
+});
+
+async function readLocal(keys: readonly string[]): Promise<Map<string, string | null>> {
+  const pairs = await AsyncStorage.multiGet(keys);
+  return new Map(pairs.map(([k, v]) => [k, v ?? null]));
+}
+
+/** DB の値をこの端末へ反映し、まだ DB に無いキーはこの端末の値を置く（`only` を渡せばその項目だけ）。 */
+async function applyAndSeed(db: SQLiteDatabase, only?: SettingsSyncGroupId): Promise<void> {
+  const keys = syncedKeys(useSettingsSyncStore.getState().toggles, only);
+  if (keys.length === 0) return;
+  const [dbValues, local] = await Promise.all([getAppSettings(db), readLocal(keys)]);
+
+  const { set, remove } = planApplyFromDb(dbValues, local, keys);
+  if (set.length > 0 || remove.length > 0) {
+    // ⚠️ ストアの setter は通さない（通すと emitSettingWritten で DB に書き戻す）。
+    // AsyncStorage へ直接書いてから読み直す＝JSON インポートと同じ流れ。
+    if (set.length > 0) await AsyncStorage.multiSet(set);
+    if (remove.length > 0) await AsyncStorage.multiRemove(remove);
+    await Promise.all([hydrateTheme(), hydrateSettings()]);
+    if (remove.length > 0) resetSettingsToDefault(remove);
+  }
+
+  await seedAppSettingsSilently(db, planSeed(dbValues, local, keys));
+}
+
+/** 起動時の読み込みが終わってから動かす（追い越すと、読み込みが古い値で上書きする）。 */
+async function waitHydrated(): Promise<void> {
+  await Promise.all([initialSettingsHydration, initialThemeHydration, initialTogglesHydration]);
+}
+
+/**
+ * ルートレイアウトで1回呼ぶ。DB をつなぎ、起動時と `dataRevision` が進むたび（iCloud のダウンロード・
+ * 自動バックアップからの復元）に DB の値を反映する。
+ */
+export function useSettingsSyncBridge(db: SQLiteDatabase): void {
+  const dataRevision = useSyncStore((s) => s.dataRevision);
+  useEffect(() => {
+    attachedDb = db;
+    enqueue(() => waitHydrated().then(() => applyAndSeed(db)));
+  }, [db, dataRevision]);
+}
+
+/**
+ * 項目のトグルを切り替える（端末ごと）。ON にしたら iCloud 側（DB）の値を採り、DB に無いキーは
+ * この端末の値を置く。OFF にしたら今の値をそのまま保ち、以後は DB を読まない・書かない。
+ */
+export function setSettingsSyncGroupEnabled(id: SettingsSyncGroupId, enabled: boolean): Promise<void> {
+  const toggles = { ...useSettingsSyncStore.getState().toggles, [id]: enabled };
+  useSettingsSyncStore.setState({ toggles });
+  AsyncStorage.setItem(TOGGLES_KEY, JSON.stringify(toggles)).catch(() => {});
+  const db = attachedDb;
+  if (!enabled || !db) return Promise.resolve();
+  return enqueue(() => applyAndSeed(db, id));
+}
+
+/**
+ * JSON インポートの後に呼ぶ。同期する項目の値を、インポートで入った AsyncStorage の値で DB に書き直す
+ * （書き直さないと、インポートした設定が他の端末に届かず、次のダウンロードで相手の値に戻される）。
+ * この端末で値を持っていないキーは書かない。
+ */
+export function pushLocalSettingsToDb(db: SQLiteDatabase): Promise<void> {
+  return enqueue(async () => {
+    await initialTogglesHydration;
+    const keys = syncedKeys(useSettingsSyncStore.getState().toggles);
+    const local = await readLocal(keys);
+    for (const [key, raw] of local) {
+      if (raw !== null) await upsertAppSetting(db, key, raw);
+    }
+  });
+}

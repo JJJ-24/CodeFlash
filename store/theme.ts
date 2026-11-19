@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 
+import { emitSettingWritten } from '@/lib/settingsWriteHook';
+
 /**
  * ⚠️ **`Appearance.setColorScheme()` でネイティブ側の外観を上書きしてはいけない（重要）。**
  *
@@ -49,10 +51,12 @@ export const useThemeStore = create<ThemeState>((set) => ({
   setPreference: (preference) => {
     set({ preference });
     AsyncStorage.setItem(THEME_KEY, preference);
+    emitSettingWritten(THEME_KEY, preference); // 064：設定の同期へ知らせる
   },
   setFontSizePreference: (fontSizePreference) => {
     set({ fontSizePreference });
     AsyncStorage.setItem(FONT_SIZE_KEY, fontSizePreference);
+    emitSettingWritten(FONT_SIZE_KEY, fontSizePreference);
   },
 }));
 
@@ -67,4 +71,5 @@ export async function hydrateTheme(): Promise<void> {
   useThemeStore.setState({ preference, fontSizePreference, hydrated: true });
 }
 
-hydrateTheme();
+/** 起動時の読み込み（064 の設定の同期はこれを待ってから DB の値を反映する）。 */
+export const initialThemeHydration = hydrateTheme();

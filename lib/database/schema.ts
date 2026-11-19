@@ -268,8 +268,22 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     );
     INSERT OR IGNORE INTO sync_state (id, localVersion, localChangedAt) VALUES (1, 0, 0);
   `);
+  // === 064: iCloud に同期する設定（app_settings）===
+  // 設定の正は AsyncStorage のまま。ここは「同期のための写し」で、キーは AsyncStorage のキー、値は
+  // AsyncStorage に入っている文字列そのもの（NULL＝キーを消した＝既定値）。行が無いキーは
+  // 「まだ誰も書いていない」＝反映ではこの端末の値を保つ（lib/settingsSync.ts）。
+  // ⚠️ 下の SYNC_TRACKED_TABLES（トリガー）と lib/sync/replaceTables.ts の SYNC_TABLES（入れ替え）の両方に入れる。
+  // ⚠️ JSON エクスポートには入れない（設定は AsyncStorage のキーとしてエクスポート済み＝docs/064）。
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key   TEXT PRIMARY KEY NOT NULL,
+      value TEXT
+    );
+  `);
+
   const SYNC_TRACKED_TABLES = [
     'decks', 'cards', 'card_contents', 'tags', 'card_tags', 'reviews', 'review_logs', 'grade_logs',
+    'app_settings',
   ];
   const bumpBody =
     "UPDATE sync_state SET localVersion = localVersion + 1, " +

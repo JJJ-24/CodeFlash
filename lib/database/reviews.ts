@@ -282,25 +282,48 @@ export async function getTodayReviewedCount(db: SQLiteDatabase): Promise<number>
   return row?.count ?? 0;
 }
 
-/** 今後 7 日分の復習予定件数 { date: 'YYYY-MM-DD', count: number }[] */
+/**
+ * 今後 7 日分の復習予定件数 { date: 'YYYY-MM-DD', count: number }[]（日付は**ローカル**）。
+ *
+ * ⚠️ 日付は端末のローカル日付で数える（065 Phase 0・2026-11-19 修正）。かつては `nextReviewDate` の
+ * 先頭10文字（**UTC の日付**）で数え、7日目の終わりも `toISOString()`（UTC）で作っていた。そのため
+ * 日本では 0:00〜9:00 に来る予定のカードが前の日の棒に出て、朝9時より前は7日目の棒が欠けていた。
+ * 学習の対象（`nextReviewDate < 今日の終わり〈ローカル〉`）と同じ基準にそろえる＝065 で棒から検索へ
+ * 移ったときに、棒の数字と検索の件数が一致するように。
+ * 今日の棒は統計画面が上部ブロックの「復習」（`getTodayDueCount`＝期限切れ・未学習を含む）に差し替える。
+ */
 export async function getUpcomingSchedule(
   db: SQLiteDatabase
 ): Promise<{ date: string; count: number }[]> {
-  const today = todayISO();
-  const end = new Date();
-  end.setDate(end.getDate() + 6);
-  const endISO = end.toISOString().slice(0, 10);
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 7);
 
-  const rows = await db.getAllAsync<{ date: string; count: number }>(
-    `SELECT substr(r.nextReviewDate, 1, 10) as date, COUNT(*) as count
+  const rows = await db.getAllAsync<{ nextReviewDate: string }>(
+    `SELECT r.nextReviewDate
      FROM reviews r
      JOIN cards c ON r.cardId = c.id
-     WHERE substr(r.nextReviewDate, 1, 10) BETWEEN ? AND ? AND ${activeCardCond('c')}
-     GROUP BY date
-     ORDER BY date ASC`,
-    [today, endISO]
+     WHERE r.nextReviewDate >= ? AND r.nextReviewDate < ? AND ${activeCardCond('c')}`,
+    [start.toISOString(), end.toISOString()]
   );
-  return rows;
+
+  const map = new Map<string, number>();
+  for (const { nextReviewDate } of rows) {
+    const date = dueLocalDate(nextReviewDate);
+    map.set(date, (map.get(date) ?? 0) + 1);
+  }
+  return [...map.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, count]) => ({ date, count }));
+}
+
+/**
+ * 次回復習日のローカル日付。保存は `toISOString()`（UTC の日時）なので、日付だけ切り出すと UTC の日付になる。
+ * 日付だけの値（`YYYY-MM-DD`・SM-2 時代の古い行）はその日付のまま＝`new Date('YYYY-MM-DD')` は UTC の0時に
+ * なり、日本より西のタイムゾーンでは前の日にずれるため。
+ */
+export function dueLocalDate(nextReviewDate: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(nextReviewDate)) return nextReviewDate;
+  return localDateStr(new Date(nextReviewDate));
 }
 
 /** 学習できるカードが1枚でもあるか判定するための件数（046・非アーカイブのカード数）。

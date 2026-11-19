@@ -38,7 +38,7 @@ const { shouldFireStudyGoal, isStudyGoalUnmet, computeGoalLookaheadDays, compute
   require('@/lib/studyGoal');
 const { getLifetimeStats } = require('@/lib/database/reviews');
 const { searchCards, SEARCH_RESULT_LIMIT, SEARCH_DATE_RESULT_LIMIT } = require('@/lib/database/cards');
-const { getActiveCardCount, getTopCardsByGrade, getGradeLogTotals } = require('@/lib/database/reviews');
+const { getActiveCardCount, getTopCardsByGrade, getGradeLogTotals, getUpcomingSchedule, dueLocalDate } = require('@/lib/database/reviews');
 const { localDateStr } = require('@/lib/database/utils');
 const { getAllSchedules, createSchedule, updateSchedule, MAX_SCHEDULES, deleteSchedule, toggleScheduleEnabled, countSchedules,
   stashSchedulesLocally, discardLocalSchedules, migrateLegacyScheduleOnce, importSchedules } = require('@/lib/database/notifications');
@@ -1399,6 +1399,35 @@ async function main() {
     [(await getAllSchedules(db30o)).length, ((await db30o.getFirstAsync('SELECT COUNT(*) AS n FROM notification_schedules')) as { n: number }).n], [2, 0]);
   await discardLocalSchedules();
   saveSettingsSyncToggle('notifications', true);
+
+  // ===========================================================================
+  console.log('\n[T31] 065 Phase 0 復習予定の棒はローカルの日付で数える（UTC の日付ではない）');
+  // ===========================================================================
+  const db31 = makeDb();
+  await migrateDbIfNeeded(db31);
+  const deck31 = await createDeck(db31, { name: 'D', description: '', language: 'ja' });
+  const at31 = (days: number, hour: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 30, 0, 0); return d; };
+  const due31: [string, string][] = [];
+  const add31 = async (nextReviewDate: string) => {
+    const c = await createCard(db31, { deckId: deck31.id, frontContent: [], backContent: [], memoContent: [] });
+    await db31.runAsync(
+      `INSERT INTO reviews (cardId, easeFactor, interval, repetitions, nextReviewDate, lastReviewDate) VALUES (?, 2.5, 1, 1, ?, ?)`,
+      [c.id, nextReviewDate, new Date().toISOString()],
+    );
+    due31.push([c.id, nextReviewDate]);
+  };
+  await add31(at31(2, 7).toISOString());   // 朝（日本では UTC の日付が前の日になる時刻）
+  await add31(at31(2, 23).toISOString());  // 夜
+  await add31(at31(6, 7).toISOString());   // 7日目の朝（旧実装は朝9時前に欠けた）
+  await add31(at31(7, 7).toISOString());   // 8日目＝範囲外
+  await add31(at31(-1, 12).toISOString()); // 昨日＝範囲外（期限切れは今日の棒＝getTodayDueCount の役目）
+  await add31(localDateStr(at31(3, 0)));   // 日付だけの古い行（SM-2 時代）
+  const sched31 = await getUpcomingSchedule(db31);
+  const day31 = (n: number) => localDateStr(at31(n, 12));
+  eq('ローカルの日付ごとに数える（朝の予定も前の日にずれない・7日目も入る・範囲外は入らない）',
+    sched31, [{ date: day31(2), count: 2 }, { date: day31(3), count: 1 }, { date: day31(6), count: 1 }]);
+  eq('日付だけの古い行はその日付のまま', dueLocalDate('2026-11-21'), '2026-11-21');
+  eq('日時はローカルの日付に直す', dueLocalDate(at31(2, 7).toISOString()), day31(2));
 
   report();
 }

@@ -41,7 +41,7 @@ const { searchCards, SEARCH_RESULT_LIMIT, SEARCH_DATE_RESULT_LIMIT } = require('
 const { getActiveCardCount, getTopCardsByGrade, getGradeLogTotals } = require('@/lib/database/reviews');
 const { localDateStr } = require('@/lib/database/utils');
 const { getAllSchedules, createSchedule, updateSchedule, MAX_SCHEDULES, deleteSchedule, toggleScheduleEnabled, countSchedules,
-  stashSchedulesLocally, discardLocalSchedules, migrateLegacyScheduleOnce } = require('@/lib/database/notifications');
+  stashSchedulesLocally, discardLocalSchedules, migrateLegacyScheduleOnce, importSchedules } = require('@/lib/database/notifications');
 const { saveSettingsSyncToggle } = require('@/lib/settingsSyncToggles');
 const { createCard, updateCardSortOrders, deleteCard } = require('@/lib/database/cards');
 const { createTag, addTagToCard, updateTagSortOrders } = require('@/lib/database/tags');
@@ -1341,6 +1341,64 @@ async function main() {
   await deleteSchedule(db29m, mig1.id);
   eq('全部消した後に開き直しても復活しない', [await migrateLegacyScheduleOnce(db29m, { enabled: true, hour: 9, minute: 15 }), (await getAllSchedules(db29m)).length], [null, 0]);
   void a29;
+
+  // ===========================================================================
+  console.log('\n[T30] 通知のスケジュールの JSON エクスポート/インポート（かつての漏れ）');
+  // ===========================================================================
+  saveSettingsSyncToggle('notifications', true);
+  const db30 = makeDb();
+  await migrateDbIfNeeded(db30);
+  const s30a = await createSchedule(db30, { hour: 7, minute: 30, weekdays: [1, 3, 5], label: '朝', enabled: true, onlyIfGoalUnmet: false });
+  const s30b = await createSchedule(db30, { hour: 21, minute: 0, weekdays: [], label: '夜', enabled: false, onlyIfGoalUnmet: true });
+  for (const k of Object.keys(fsFiles)) if (k.endsWith('.json')) delete fsFiles[k];
+  await exportDatabase(db30, false);
+  const uri30 = Object.keys(fsFiles).find((k) => k.endsWith('.json'))!;
+  const exp30 = JSON.parse(fsFiles[uri30]);
+  eq('エクスポートにスケジュールが入る', exp30.notification_schedules.map((x: { label: string }) => x.label), ['朝', '夜']);
+
+  const db30r = makeDb();
+  await migrateDbIfNeeded(db30r);
+  await createSchedule(db30r, { hour: 12, minute: 0, weekdays: [], label: '既存', enabled: true, onlyIfGoalUnmet: false });
+  await importDatabase(db30r, uri30, 'replace');
+  eq('replace：今のスケジュールを消して同じ内容で戻る（id・曜日・ラベル・ON/OFF・未達成のときだけ）',
+    await getAllSchedules(db30r), await getAllSchedules(db30));
+  void s30b;
+
+  const db30m = makeDb();
+  await migrateDbIfNeeded(db30m);
+  await createSchedule(db30m, { hour: 12, minute: 0, weekdays: [], label: '既存', enabled: true, onlyIfGoalUnmet: false });
+  await createSchedule(db30m, { hour: 6, minute: 0, weekdays: [], label: '古い朝', enabled: true, onlyIfGoalUnmet: false });
+  await db30m.runAsync('UPDATE notification_schedules SET id = ? WHERE label = ?', [s30a.id, '古い朝']);
+  await importDatabase(db30m, uri30, 'merge');
+  eq('merge：同じ id は上書き・無い id は足す・既存は残す', (await getAllSchedules(db30m)).map((x: { label: string }) => x.label), ['朝', '既存', '夜']);
+
+  // 上限・壊れた行・古いエクスポート
+  const db30c = makeDb();
+  await migrateDbIfNeeded(db30c);
+  for (let h = 0; h < MAX_SCHEDULES - 1; h++) await createSchedule(db30c, { hour: h, minute: 0, weekdays: [], label: `既存${h}`, enabled: true, onlyIfGoalUnmet: false });
+  const res30 = await importSchedules(db30c, [
+    { id: 'n1', hour: 22, minute: 0, weekdays: [], label: '入る', enabled: true, onlyIfGoalUnmet: false },
+    { id: 'n2', hour: 23, minute: 0, weekdays: [], label: '上限で入らない', enabled: true, onlyIfGoalUnmet: false },
+    { id: 'bad', hour: 25, minute: 0 },
+    null,
+  ], 'merge');
+  eq('merge で上限（MAX_SCHEDULES）を超える分と壊れた行は入れない', [res30, await countSchedules(db30c)], [{ imported: 1, skipped: 1 }, MAX_SCHEDULES]);
+  const old30 = { ...exp30 };
+  delete old30.notification_schedules;
+  fsFiles['/doc/old30.json'] = JSON.stringify(old30);
+  await importDatabase(db30c, '/doc/old30.json', 'replace');
+  eq('スケジュールの無い古いエクスポートは、今のスケジュールに触らない', await countSchedules(db30c), MAX_SCHEDULES);
+
+  // 064：通知の同期を OFF にした端末は退避先へ入る（DB は他の端末と共通のまま）
+  const db30o = makeDb();
+  await migrateDbIfNeeded(db30o);
+  await stashSchedulesLocally(db30o);
+  saveSettingsSyncToggle('notifications', false);
+  await importDatabase(db30o, uri30, 'replace');
+  eq('通知を同期しない端末では退避先に入り、DB には書かない',
+    [(await getAllSchedules(db30o)).length, ((await db30o.getFirstAsync('SELECT COUNT(*) AS n FROM notification_schedules')) as { n: number }).n], [2, 0]);
+  await discardLocalSchedules();
+  saveSettingsSyncToggle('notifications', true);
 
   report();
 }

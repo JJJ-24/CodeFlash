@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { SETTINGS_ASYNC_STORAGE_KEYS } from './settings-keys';
+import { importSchedules } from '@/lib/database/notifications';
 import { pushLocalSettingsToDb } from '@/lib/settingsSync';
 import { hydrateSettings } from '@/store/settings';
 import { hydrateTheme } from '@/store/theme';
@@ -38,7 +39,8 @@ export async function importDatabase(db: SQLiteDatabase, fileUri: string, mode: 
     !Array.isArray(data.card_tags) ||
     !Array.isArray(data.reviews) ||
     (data.review_logs !== undefined && !Array.isArray(data.review_logs)) ||
-    (data.grade_logs !== undefined && !Array.isArray(data.grade_logs))
+    (data.grade_logs !== undefined && !Array.isArray(data.grade_logs)) ||
+    (data.notification_schedules !== undefined && !Array.isArray(data.notification_schedules))
   ) {
     throw new Error('INVALID_FORMAT');
   }
@@ -174,6 +176,13 @@ export async function importDatabase(db: SQLiteDatabase, fileUri: string, mode: 
       (data.grade_logs ?? []).map((g) => [g.id, g.cardId, g.grade, g.reviewedAt, g.responseTimeMs ?? null])
     );
   });
+
+  // 通知のスケジュール（古いエクスポートには無い＝そのときは今のスケジュールに触らない）。
+  // トランザクションの外で行う＝064 で通知の同期を OFF にした端末は AsyncStorage の退避先へ入れるため。
+  // 予約の組み直しは呼び出し側（app/settings/data.tsx）が行う。
+  if (data.notification_schedules) {
+    await importSchedules(db, data.notification_schedules, mode);
+  }
 
   // AsyncStorage の設定値を復元（Pro ステータスは含まれない）
   if (data.settings && typeof data.settings === 'object') {

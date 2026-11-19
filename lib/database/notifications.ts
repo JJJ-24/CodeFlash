@@ -159,3 +159,66 @@ export async function countSchedules(db: SQLiteDatabase): Promise<number> {
   const row = await db.getFirstAsync<{ cnt: number }>('SELECT COUNT(*) as cnt FROM notification_schedules');
   return row?.cnt ?? 0;
 }
+
+/** JSON から読んだ1件を検証して取り出す（壊れた行・範囲外の時刻は捨てる）。 */
+function sanitizeImportedSchedule(raw: unknown): NotificationSchedule | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const hour = Number(r.hour);
+  const minute = Number(r.minute);
+  if (typeof r.id !== 'string' || r.id === '') return null;
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23) return null;
+  if (!Number.isInteger(minute) || minute < 0 || minute > 59) return null;
+  const weekdays = Array.isArray(r.weekdays)
+    ? [...new Set(r.weekdays.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b)
+    : [];
+  return {
+    id: r.id,
+    hour,
+    minute,
+    weekdays,
+    label: typeof r.label === 'string' ? r.label : '',
+    enabled: r.enabled === true || r.enabled === 1,
+    onlyIfGoalUnmet: r.onlyIfGoalUnmet === true || r.onlyIfGoalUnmet === 1,
+  };
+}
+
+/**
+ * JSON インポートで通知のスケジュールを戻す（064 の「通知の同期を OFF にした端末」では退避先へ入る）。
+ * - replace：今のスケジュールを全部消してから入れる
+ * - merge：同じ id は上書き（ほかのテーブルの merge＝INSERT OR REPLACE と同じ）、無い id は足す
+ * どちらも上限（`MAX_SCHEDULES`）を超える分は入れない＝iOS の保留通知64件の見積もりを崩さないため。
+ *
+ * @returns 入れた件数と、上限で入れなかった件数
+ */
+export async function importSchedules(
+  db: SQLiteDatabase,
+  rawList: unknown[],
+  mode: 'merge' | 'replace',
+): Promise<{ imported: number; skipped: number }> {
+  const incoming = rawList.map(sanitizeImportedSchedule).filter((s): s is NotificationSchedule => s !== null);
+  const current = mode === 'replace' ? [] : await getAllSchedules(db);
+  const byId = new Map(current.map((s) => [s.id, s]));
+  let skipped = 0;
+  for (const s of incoming) {
+    if (!byId.has(s.id) && byId.size >= MAX_SCHEDULES) { skipped++; continue; }
+    byId.set(s.id, s);
+  }
+  const next = [...byId.values()];
+
+  if (await usesLocal()) {
+    await writeLocalSchedules(next);
+  } else {
+    await db.withTransactionAsync(async () => {
+      if (mode === 'replace') await db.runAsync('DELETE FROM notification_schedules');
+      for (const s of next) {
+        if (mode === 'merge' && current.some((c) => c.id === s.id && JSON.stringify(c) === JSON.stringify(s))) continue;
+        await db.runAsync(
+          'INSERT OR REPLACE INTO notification_schedules (id, hour, minute, weekdays, label, enabled, onlyIfGoalUnmet) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [s.id, s.hour, s.minute, JSON.stringify(s.weekdays), s.label, s.enabled ? 1 : 0, s.onlyIfGoalUnmet ? 1 : 0],
+        );
+      }
+    });
+  }
+  return { imported: incoming.length - skipped, skipped };
+}

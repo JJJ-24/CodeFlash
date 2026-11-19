@@ -64,7 +64,7 @@ const RESCHEDULE_KEYS = new Set(
  * ⚠️ app/_layout.tsx の dataRevision の組み直しは、ここで設定を反映するより先に走る（古い目標で予約する）
  * ので、設定を反映した後にもう一度組み直す必要がある。
  */
-function rescheduleNotifications(db: SQLiteDatabase): void {
+export function rescheduleNotifications(db: SQLiteDatabase): void {
   const reschedule = useSettingsStore.getState().notificationEnabled
     ? scheduleFromDb(db)
     : cancelAllScheduledNotifications();

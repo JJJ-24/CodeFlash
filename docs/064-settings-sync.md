@@ -129,6 +129,7 @@ OFF にした瞬間に今のスケジュールを AsyncStorage へ写し、以�
 - `app_settings` は **JSON エクスポートに入れない**＝設定の値は既に AsyncStorage のキー（`lib/settings-keys.ts`）でエクスポートされており、`app_settings` はその写し。両方入れるとインポートでどちらを採るかの規則が要る。
 - 代わりに **インポートの後（merge・replace とも）、トグルが ON の項目を AsyncStorage の値で `app_settings` に書き直す**。⚠️ 書き直さないと、インポートした設定が他の端末に届かず、次のダウンロードで相手の値に戻される。`replace` の DELETE にも足さない（書き直しで上書きされる）。
 - ⚠️ 既存の漏れ：**`notification_schedules` は JSON エクスポートに入っていない**（チェックリスト ④ の「通知設定（時刻含む）」が復元されない）。064 とは別の問題なので、直すかは別に決める（AsyncStorage の `notification_enabled`/`hour`/`minute` は入っているが、031 からのスケジュール一覧は入らない）。
+  → **2026-11-19 に修正**：エクスポートに `notification_schedules` を足し、インポートで戻す（replace＝全部入れ替え／merge＝同じ id は上書き・上限 `MAX_SCHEDULES` まで・古いエクスポートでは触らない）。通知の同期を OFF にした端末では退避先へ入る（`importSchedules`）。インポートの後に予約を組み直す。`verify:db` T30。
 
 **チェックリスト ②（カラム追加）**：無し。
 

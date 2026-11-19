@@ -18,6 +18,7 @@ import { createDeck, getAllDecks } from '@/lib/database/decks';
 import { getAllTags } from '@/lib/database/tags';
 import { estimateExportSize, exportDatabase } from '@/lib/export';
 import { importDatabase } from '@/lib/import';
+import { rescheduleNotifications } from '@/lib/settingsSync';
 import { exportDeckToTsv, hasTsvExportLoss, importTsv, inspectTsvExport, inspectTsvImport, pickTsvFile, type TsvExportLoss } from '@/lib/tsv';
 import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { useDeckStore } from '@/store/decks';
@@ -261,6 +262,8 @@ export default function DataSettingsScreen() {
       try {
         setLoading(true);
         await importDatabase(db, fileUri, mode);
+        // 通知のスケジュールと ON/OFF も戻るので、予約を組み直す（以前は次にアプリを前面に戻すまで古い予約のままだった）
+        rescheduleNotifications(db);
         const [importedDecks, importedTags] = await Promise.all([getAllDecks(db), getAllTags(db)]);
         setDecks(importedDecks);
         setTags(importedTags);

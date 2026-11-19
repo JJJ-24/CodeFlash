@@ -4,18 +4,22 @@
  * Wandbox（`useCodeExecution` の `runCppViaWandbox`）がリトライしても失敗したときだけ呼ぶ。
  * 2026-11-19 に Wandbox が全コンパイラで HTTP 500 を返し続けたのがきっかけ。
  *
- * ⚠️ **`CPP_FALLBACK_ENABLED` は Compiler Explorer の運営者（Matt Godbolt）の返事が来るまで false のまま**
- * （2026-11-19 に「予備として使ってよいか」をメールで問い合わせ中。メールに「出す前に確認したい」と
- * 書いたので、返事の前のリリースに通信が乗らないようにしている）。OK なら true にする
- * （User-Agent などの要望があればここで足す）。NG ならこのファイルと呼び出し1か所を消す。
+ * 運営者（Matt Godbolt）には 2026-11-19 にメールで確認し、了承をもらった。条件は
+ * **アプリからの通信だと分かる User-Agent を付けること**だけ（回数制限は不要・問題があれば連絡をくれる）。
+ * ⚠️ User-Agent は外さないこと（`USER_AGENT`）。
  *
  * 返り値は Wandbox の応答と同じ形（`CppRunData`）にそろえ、結果の表示は Wandbox と共通の処理に任せる
  * ＝どちらで実行されたかで見え方を変えない（ファイル名も Wandbox と同じ `prog.cc` に置き換える）。
  */
 
-export const CPP_FALLBACK_ENABLED = false;
+import Constants from 'expo-constants';
+
+export const CPP_FALLBACK_ENABLED = true;
 
 const COMPILER_EXPLORER_URL = 'https://godbolt.org/api/compiler/g132/compile'; // gcc 13.2＝Wandbox の gcc-13.2.0 と同じ
+
+/** 運営者に頼まれた「アプリからの通信だと分かる」User-Agent（例：`CodeFlash/1.15.0 (iOS)`）。 */
+const USER_AGENT = `CodeFlash/${Constants.expoConfig?.version ?? 'unknown'} (iOS)`;
 
 /** Wandbox の `compile.json` の応答（必要な項目だけ）。予備の実行先もこの形で返す。 */
 export type CppRunData = {
@@ -49,7 +53,7 @@ function joinLines(lines: CeLine[] | undefined): string {
 export async function runCppViaCompilerExplorer(code: string, signal: AbortSignal): Promise<CppRunData> {
   const resp = await fetch(COMPILER_EXPLORER_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': USER_AGENT },
     body: JSON.stringify({
       source: code,
       options: {

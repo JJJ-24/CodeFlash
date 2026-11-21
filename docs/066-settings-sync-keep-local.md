@@ -1,9 +1,9 @@
 # 066 設定の同期で、この端末の設定の変更を上書きしない（キーごとに残す）
 
 **フェーズ:** Phase 0〜4
-**ステータス:** 起票（2026-11-21）
+**ステータス:** 起票（2026-11-21）・Phase 0 完了（2026-11-21）
 **要ネイティブ再ビルド:** 不要（JS だけ）
-**DB 変更:** あり（設定だけの変更を見分ける印を `sync_state` まわりに足す見込み＝Phase 0 で決める）
+**DB 変更:** あり（`sync_state` に `dataVersion`・`dataChangedAt` 列＋設定以外のテーブルに追加のトリガー／端末だけのテーブル `sync_pending_settings`）
 **依存:** 014（iCloud 同期）・064（設定の iCloud 同期＝`app_settings`・`notification_schedules` の同期）
 
 ---
@@ -53,67 +53,70 @@
 
 ---
 
-## 未決（Phase 0 で決める）
+## 決めたこと（2026-11-21・旧「未決」A〜E）
 
-### A. 「設定だけの変更」をどう見分けるか
+### A. 「設定だけの変更」の見分け方＝設定以外の変更だけを数える `dataVersion`
 
-今は `sync_state.localVersion` 1つで全部を数えている。候補：
+- `sync_state` に `dataVersion` 列を足し、**設定以外の8テーブル**（`decks`・`cards`・`card_contents`・`tags`・`card_tags`・`reviews`・`review_logs`・`grade_logs`）に**追加のトリガー**（既存の `sv_*` とは別名）を置いて進める。既存のトリガーは作り直さない（`localVersion` は今までどおり全部で進む＝アップロードの判定は変えない）。
+- 「設定以外の作業があったか」＝`dataVersion` が前回の同期／ダウンロードの時点より進んでいるか。同期の状態（`store/sync.ts`）に、`lastSyncedVersion`・`lastDownloadedVersion` と対になる `dataVersion` の控えを足す。
+- ⚠️ 不採用：(a) 設定用の番号（`settingsVersion`）を足して引き算する案＝`seedAppSettingsSilently`（変更として数えずに置く処理）がトリガーの進めた番号を戻しているので、設定用の番号も戻す処理が要り、戻し忘れると計算がずれる。(b) なら設定のテーブルは `dataVersion` を進めないので、この処理に手を入れずに済む。
 
-- **(a) 設定用のカウンタを足す**：`sync_state` に `settingsVersion` 列を足し、`app_settings`・`notification_schedules` に**追加のトリガー**（既存の `sv_*` とは別名）を置いて、こちらも進める。設定以外の変更＝`localVersion` の増分 − `settingsVersion` の増分。既存のトリガーを作り直さずに済む。
-- (b) 設定以外のテーブルのトリガーを作り直して、`dataVersion` を別に進める。既存のトリガーの DROP と作り直しが要る。
+### A2. 比べる時刻も `dataChangedAt` にする
 
-おすすめは (a)。
+- `sync_state` に `dataChangedAt` 列（`dataVersion` と同じトリガーで進める）。両方の端末に**設定以外の**変更があるときの LWW（`decideDirection`）は、`localChangedAt` ではなく `dataChangedAt` と相手の版の時刻を比べる。
+- 理由：「この端末で 9:50 にカード編集 → 相手が 10:00 にカード編集 → この端末で 10:05 に設定を変更」で、10:05 の設定の変更で勝ってしまうのを防ぐ（問題3 のもう1つの形）。
 
-### B. 「上げていない設定のキー」をどこに控えるか
+### B. 上げていない設定を控える場所＝DB の端末だけのテーブル `sync_pending_settings`
 
-- DB の端末だけのテーブル（`SYNC_TABLES` に入れない＝入れ替えで消えない）／AsyncStorage。
-- アップロードが終わったら消す。⚠️ 上げている最中に変えたキーを消さない（アップロード開始時点の印で消す）。
+- 行＝設定のキー（通知のスケジュールは1つの決まったキーで表す＝D）＋印を付けたときの `localVersion`。
+- **設定を DB に写すのと同じトランザクションで印を付ける**（AsyncStorage に控えると、片方だけ書けて落ちたときに食い違う）。
+- `SYNC_TABLES`（入れ替え）にも `SYNC_TRACKED_TABLES`（トリガー）にも入れない＝ダウンロードしても消えず、印を付けても同期は始まらない（設定の行のほうのトリガーで始まる）。DB ファイルごと iCloud に上がるが、相手は入れ替えでコピーしないので無害。
+- **アップロードが終わったら、アップロードを始めた時点の `localVersion` 以下の印だけ消す**＝アップロード中に変えた設定の印は残り、次の同期で上がる。
+- **書き戻しは入れ替え（`replaceLocalDataFromDownloadedDb`）と同じトランザクションの中**：入れ替えの前に、印の付いたキーのこの端末の値（設定の正＝AsyncStorage の値／スケジュールは DB の行）を読んでおき、相手の行を入れた後に書き戻す。`useSettingsSyncBridge` が反映するときには既にこの端末の値なので、一瞬でも相手の値に戻らない。書き戻しは変更として数え（次の同期で上がる）、印も付け直す。
 
-### C. 両方の端末で同じ設定を変えたときにどちらを採るか
+### C. 2台で同じ設定を変えたとき＝この端末の上げていない値が勝つ
 
-- (a) **この端末の上げていない値が勝つ**（書き戻すだけ・単純）。
-- (b) キーごとに時刻を持たせて新しいほう（`app_settings` に `updatedAt` 列＝端末の時計のずれの影響を受ける）。
+- キーごとに時刻を持たせる案は端末の時計のずれの影響を受けるので不採用。同じ設定を数分のうちに2台で変えることは少なく、起きても「後から同期した端末の値」になる。
 
-おすすめは (a)。同じキーを数分のうちに2台で別々に変えることは少なく、起きても「最後に操作した端末の値」になる。
+### D. 通知のスケジュール＝テーブル丸ごと
 
-### D. 通知のスケジュール（`notification_schedules`）の単位
+- スケジュールを追加・変更・削除したら、1つの決まったキー（例：`notification_schedules`）で印を付ける。ダウンロードではこの端末のスケジュールを丸ごと書き戻す。行ごとは削除の記録（tombstone）が要るので不採用（スケジュールは数件）。
+- 通知の同期を OFF にしている端末は、もともと DB に書かない（AsyncStorage に退避）ので対象外。
 
-設定のキーと違い、行の追加・削除がある。候補：
+### E. 古いアプリの端末が混ざったとき＝対応不要
 
-- (a) **テーブルまるごと**：この端末で上げていないスケジュールの変更があれば、この端末のスケジュールを丸ごと書き戻す。
-- (b) 行（id）ごと：削除の記録（tombstone）が要る。
+- 064 より前のアプリの版を取り込むと `app_settings` が空になるが、印の付いたキーは書き戻され、残りは今までどおり「DB に無いキー＝この端末の値を保つ」。古いアプリは `app_settings` を読まないので、書き戻した値が上がっても影響しない。
 
-おすすめは (a)。スケジュールは数件で、2台で同時に編集することはまず無い。
+### Phase 0 のチェックリストの確認で決めたこと
 
-### E. 古いアプリの端末が混ざったとき
-
-064 より前のアプリ（`app_settings` を知らない）が上げた版を取り込むと、入れ替えで `app_settings` が空になる（064 で「DB に無いキー＝この端末の値を保つ」にしてある）。066 の書き戻しとの組み合わせで問題が無いかを確かめる。
-
----
+- **アップデート直後の端末**：`dataVersion` の控え（`store/sync.ts`）がまだ無いときは、**今までどおりの判定**（`localVersion` の変化を全部「作業」とみなす）に倒し、その同期で控えを作る。⚠️ 控えが無いのに「設定だけ」と見なすと、アップデート前に編集したカードの変化を見落として案内が出ず、向きも誤る。
+- `docs/db-migration-checklist.md`：①新しいテーブル `sync_pending_settings` は端末の同期の状態でユーザーデータではない＝エクスポート/インポートに入れない ②`sync_state` の列追加＝`sync_state` はもともとエクスポートしていない＝対象外 ③`store/sync.ts` に足す控えは `@codeflash_icloud_*` と同じ端末ごとの同期の状態＝`lib/settings-keys.ts` に入れない
+- **検証**：問題1（設定が相手の値に戻る）は `verify:db` で `replaceLocalDataFromDownloadedDb` を呼べば確かめられる。問題3（向きの判定）は `decideDirection` が `lib/sync/syncEngine.ts` の中にあり検証から呼べない＝Phase 1 で判定の部分（`decideDirection`・`isRemoteNew`・`overwritesLocalWork` の材料）を iCloud に依存しないファイルへ切り出す（064 で入れ替えを `replaceTables.ts` に切り出したのと同じ）
 
 ## Phase 0：準備
 
-- [ ] 未決 A〜E をユーザーと決める
-- [ ] `docs/db-migration-checklist.md` に沿って、DB の変更（列・トリガー・テーブル）を確かめる
-- [ ] 今の動き（背景の 1〜3）を `verify:db` か同期の検証で再現できる形にする（直したことを確かめるため）
+- [x] 未決 A〜E をユーザーと決める（上の「決めたこと」・すべておすすめどおり）
+- [x] `docs/db-migration-checklist.md` に沿って、DB の変更（列・トリガー・テーブル）を確かめる
+- [x] 今の動き（背景の 1〜3）を確かめる方法を決める（問題1＝`verify:db` で入れ替えを呼ぶ／問題3＝Phase 1 で判定を切り出して `verify:db` から呼ぶ）
 
 ## Phase 1：設定だけの変更を見分ける
 
-- [ ] 未決 A の仕組み（マイグレーション・トリガー）
-- [ ] `getLocalChangeInfo` などで「設定以外の変更があるか」を返す
-- [ ] `verify:db`：設定だけ変えたとき／カードも変えたときに正しく見分ける
+- [ ] `sync_state` に `dataVersion`・`dataChangedAt` 列（`ALTER TABLE`）＋設定以外の8テーブルに追加のトリガー
+- [ ] `getLocalChangeInfo` で `dataVersion`・`dataChangedAt` も返す。`store/sync.ts` に `dataVersion` の控え（同期済み・ダウンロード済み）
+- [ ] 判定（`decideDirection`・`isRemoteNew`）を iCloud に依存しないファイルへ切り出す（中身は変えない）
+- [ ] `verify:db`：設定だけ変えたとき／カードも変えたときに正しく見分ける・`seedAppSettingsSilently` で `dataVersion` が動かない・問題3 が今の判定で起きることを確かめる
 
 ## Phase 2：上げていない設定を控えて、ダウンロード後に書き戻す
 
-- [ ] 設定を DB に写すとき（`lib/settingsSync.ts` の `onSettingWritten`）と、スケジュールの読み書き（`lib/database/notifications.ts`）で、上げていない印を付ける
-- [ ] アップロードが終わったら印を消す
-- [ ] ダウンロード（`replaceLocalDataFromDownloadedDb` の後）で、印の付いたキー・スケジュールを書き戻す。書き戻しは次の同期で上がるように数える
+- [ ] `sync_pending_settings` テーブル。設定を DB に写すとき（`upsertAppSetting`＝`lib/settingsSync.ts` の `onSettingWritten`・`pushLocalSettingsToDb`）と、スケジュールの読み書き（`lib/database/notifications.ts`）で、同じトランザクションで印を付ける（`seedAppSettingsSilently` では付けない）
+- [ ] アップロードが終わったら、アップロードを始めた時点の `localVersion` 以下の印を消す
+- [ ] ダウンロード：`replaceLocalDataFromDownloadedDb` の同じトランザクションの中で、印の付いたキー・スケジュールをこの端末の値で書き戻す。書き戻しは次の同期で上がるように数える（`syncedVersion` は書き戻しの前の値）
 - [ ] 書き戻した後の反映（`useSettingsSyncBridge`）が、この端末の値のまま変わらないこと（一瞬でも相手の値に戻らない）
 - [ ] 同期のトグルが OFF の項目は対象外（もともと DB に書かない）
 
 ## Phase 3：向きの判定と案内
 
-- [ ] `decideDirection`：この端末の変更が設定だけで、相手に新しい版があれば download
+- [ ] `decideDirection`：この端末の変更が設定だけで、相手に新しい版があれば download／両方に設定以外の変更があれば `dataChangedAt` で LWW（A2）／`dataVersion` の控えが無ければ今までどおり
 - [ ] `overwritesLocalWork` の判定に「設定以外の変更があったか」を使う＝設定だけなら案内しない
 - [ ] 強制アップロード・強制ダウンロード（手動）・バックグラウンドのアップロードの扱いを確かめる
 

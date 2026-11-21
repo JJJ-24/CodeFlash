@@ -6,6 +6,9 @@ const LAST_SYNCED_AT_KEY = '@codeflash_icloud_last_synced_at';
 const LAST_DATA_SYNCED_AT_KEY = '@codeflash_icloud_last_data_synced_at';
 const LAST_SYNCED_VERSION_KEY = '@codeflash_icloud_last_synced_version';
 const LAST_DOWNLOADED_VERSION_KEY = '@codeflash_icloud_last_downloaded_version';
+// 066：設定以外の変更の番号（sync_state.dataVersion）の控え。⚠️ lib/settings-keys.ts には入れない（端末の同期の状態）
+const LAST_SYNCED_DATA_VERSION_KEY = '@codeflash_icloud_last_synced_data_version';
+const LAST_DOWNLOADED_DATA_VERSION_KEY = '@codeflash_icloud_last_downloaded_data_version';
 const LAST_REMOTE_UPDATED_AT_KEY = '@codeflash_icloud_last_remote_updated_at';
 const LAST_REMOTE_ID_KEY = '@codeflash_icloud_last_remote_id';
 const DEVICE_ID_KEY = '@codeflash_device_id';
@@ -67,6 +70,13 @@ interface SyncState {
    */
   lastDownloadedVersion: number | null;
   /**
+   * 066：lastSyncedVersion / lastDownloadedVersion と同じ時点の sync_state.dataVersion（設定以外の変更の番号）。
+   * null＝まだ控えていない（066 より前のアプリから更新した直後）＝今までどおり localVersion の変化を全部
+   * 「この端末の作業」とみなす（控えが無いのに「設定だけ」と見なすと、更新前のカード編集を見落とす）。
+   */
+  lastSyncedDataVersion: number | null;
+  lastDownloadedDataVersion: number | null;
+  /**
    * 現在「追いついている」リモート版の meta.updatedAt。リモート変更検知（remoteChanged）の基準。
    * 実時刻ではなくリモート版の時刻を使うことで、まだ伝播していない相手の更新
    * （updatedAt が実時刻 now より前）を取りこぼさない & 端末間の時計ズレにも強い。
@@ -116,6 +126,8 @@ interface SyncState {
   setLastDataSyncedAt: (timestamp: number) => void;
   setLastSyncedVersion: (version: number) => void;
   setLastDownloadedVersion: (version: number) => void;
+  setLastSyncedDataVersion: (version: number) => void;
+  setLastDownloadedDataVersion: (version: number) => void;
   setLastRemoteUpdatedAt: (timestamp: number) => void;
   setLastRemoteId: (id: string) => void;
   showNotice: (kind: 'error' | 'info', code: SyncNoticeCode) => void;
@@ -143,6 +155,8 @@ export const useSyncStore = create<SyncState>((set) => ({
   lastDataSyncedAt: null,
   lastSyncedVersion: null,
   lastDownloadedVersion: null,
+  lastSyncedDataVersion: null,
+  lastDownloadedDataVersion: null,
   lastRemoteUpdatedAt: null,
   lastRemoteId: null,
   errorCode: null,
@@ -186,6 +200,14 @@ export const useSyncStore = create<SyncState>((set) => ({
     set({ lastDownloadedVersion: version });
     AsyncStorage.setItem(LAST_DOWNLOADED_VERSION_KEY, String(version));
   },
+  setLastSyncedDataVersion: (version) => {
+    set({ lastSyncedDataVersion: version });
+    AsyncStorage.setItem(LAST_SYNCED_DATA_VERSION_KEY, String(version));
+  },
+  setLastDownloadedDataVersion: (version) => {
+    set({ lastDownloadedDataVersion: version });
+    AsyncStorage.setItem(LAST_DOWNLOADED_DATA_VERSION_KEY, String(version));
+  },
   setLastRemoteUpdatedAt: (timestamp) => {
     set({ lastRemoteUpdatedAt: timestamp });
     AsyncStorage.setItem(LAST_REMOTE_UPDATED_AT_KEY, String(timestamp));
@@ -209,6 +231,8 @@ export const useSyncStore = create<SyncState>((set) => ({
       lastDataSyncedAt: null,
       lastSyncedVersion: null,
       lastDownloadedVersion: null,
+      lastSyncedDataVersion: null,
+      lastDownloadedDataVersion: null,
       lastRemoteUpdatedAt: null,
       lastRemoteId: null,
       errorCode: null,
@@ -218,6 +242,8 @@ export const useSyncStore = create<SyncState>((set) => ({
       LAST_DATA_SYNCED_AT_KEY,
       LAST_SYNCED_VERSION_KEY,
       LAST_DOWNLOADED_VERSION_KEY,
+      LAST_SYNCED_DATA_VERSION_KEY,
+      LAST_DOWNLOADED_DATA_VERSION_KEY,
       LAST_REMOTE_UPDATED_AT_KEY,
       LAST_REMOTE_ID_KEY,
     ]);
@@ -225,7 +251,7 @@ export const useSyncStore = create<SyncState>((set) => ({
 }));
 
 (async () => {
-  const [enabledRaw, lastSyncedRaw, lastDataSyncedRaw, lastSyncedVersionRaw, lastDownloadedVersionRaw, lastRemoteUpdatedRaw, lastRemoteIdRaw, deviceIdRaw] = await Promise.all([
+  const [enabledRaw, lastSyncedRaw, lastDataSyncedRaw, lastSyncedVersionRaw, lastDownloadedVersionRaw, lastRemoteUpdatedRaw, lastRemoteIdRaw, deviceIdRaw, lastSyncedDataVersionRaw, lastDownloadedDataVersionRaw] = await Promise.all([
     AsyncStorage.getItem(SYNC_ENABLED_KEY),
     AsyncStorage.getItem(LAST_SYNCED_AT_KEY),
     AsyncStorage.getItem(LAST_DATA_SYNCED_AT_KEY),
@@ -234,6 +260,8 @@ export const useSyncStore = create<SyncState>((set) => ({
     AsyncStorage.getItem(LAST_REMOTE_UPDATED_AT_KEY),
     AsyncStorage.getItem(LAST_REMOTE_ID_KEY),
     AsyncStorage.getItem(DEVICE_ID_KEY),
+    AsyncStorage.getItem(LAST_SYNCED_DATA_VERSION_KEY),
+    AsyncStorage.getItem(LAST_DOWNLOADED_DATA_VERSION_KEY),
   ]);
 
   let deviceId = deviceIdRaw ?? '';
@@ -267,8 +295,17 @@ export const useSyncStore = create<SyncState>((set) => ({
     AsyncStorage.setItem(LAST_DOWNLOADED_VERSION_KEY, String(lastDownloadedVersion));
   }
 
+  // 066：控えが無ければ null のまま（＝今までどおりの判定。次の同期で控える）。⚠️ lastSyncedVersion から
+  // 作らない＝番号の系列が違う（dataVersion は 066 で 0 から始まる）
+  const numOrNull = (raw: string | null): number | null => {
+    const n = raw != null ? Number(raw) : NaN;
+    return Number.isFinite(n) ? n : null;
+  };
+
   useSyncStore.setState({
     enabled: enabledRaw === 'true',
+    lastSyncedDataVersion: numOrNull(lastSyncedDataVersionRaw),
+    lastDownloadedDataVersion: numOrNull(lastDownloadedDataVersionRaw),
     lastSyncedAt,
     lastDataSyncedAt,
     lastSyncedVersion,

@@ -1,7 +1,7 @@
 # 066 設定の同期で、この端末の設定の変更を上書きしない（キーごとに残す）
 
 **フェーズ:** Phase 0〜4
-**ステータス:** 起票（2026-11-21）・Phase 0 完了（2026-11-21）
+**ステータス:** 起票（2026-11-21）・Phase 0 完了（2026-11-21）・Phase 1 完了（2026-11-21）
 **要ネイティブ再ビルド:** 不要（JS だけ）
 **DB 変更:** あり（`sync_state` に `dataVersion`・`dataChangedAt` 列＋設定以外のテーブルに追加のトリガー／端末だけのテーブル `sync_pending_settings`）
 **依存:** 014（iCloud 同期）・064（設定の iCloud 同期＝`app_settings`・`notification_schedules` の同期）
@@ -99,12 +99,12 @@
 - [x] `docs/db-migration-checklist.md` に沿って、DB の変更（列・トリガー・テーブル）を確かめる
 - [x] 今の動き（背景の 1〜3）を確かめる方法を決める（問題1＝`verify:db` で入れ替えを呼ぶ／問題3＝Phase 1 で判定を切り出して `verify:db` から呼ぶ）
 
-## Phase 1：設定だけの変更を見分ける
+## Phase 1：設定だけの変更を見分ける（2026-11-21）
 
-- [ ] `sync_state` に `dataVersion`・`dataChangedAt` 列（`ALTER TABLE`）＋設定以外の8テーブルに追加のトリガー
-- [ ] `getLocalChangeInfo` で `dataVersion`・`dataChangedAt` も返す。`store/sync.ts` に `dataVersion` の控え（同期済み・ダウンロード済み）
-- [ ] 判定（`decideDirection`・`isRemoteNew`）を iCloud に依存しないファイルへ切り出す（中身は変えない）
-- [ ] `verify:db`：設定だけ変えたとき／カードも変えたときに正しく見分ける・`seedAppSettingsSilently` で `dataVersion` が動かない・問題3 が今の判定で起きることを確かめる
+- [x] `sync_state` に `dataVersion`・`dataChangedAt` 列（`ALTER TABLE`・既定 0）＋設定以外のテーブルに追加のトリガー（`sd_*`）。テーブルの一覧は `lib/database/schema.ts` の定数に出した＝`SYNC_TRACKED_TABLES`（全部）・`SETTINGS_SYNC_TABLES`（設定の写し）・`DATA_SYNC_TABLES`（全部 − 設定＝新しいユーザーデータのテーブルは自動でこちら）
+- [x] `getLocalChangeInfo` で `dataVersion`・`dataChangedAt` も返す。`store/sync.ts` に控え（`lastSyncedDataVersion`・`lastDownloadedDataVersion`）＝`lastSyncedVersion`・`lastDownloadedVersion` を記録する同じ地点で記録。控えが無い（066 より前から更新した直後）ときは null のまま＝Phase 3 で今までどおりの判定に倒す。⚠️ `lastSyncedVersion` から作らない（番号の系列が違う）
+- [x] 判定（`decideDirection`・`isRemoteNew`・`remoteMetaId`）と `SYNC_SCHEMA_VERSION`・`SyncAction`・`SchemaVersionMismatchError`・`NoRemoteBackupError` を `lib/sync/direction.ts` へ切り出した（中身は変えていない・`syncEngine.ts` から再エクスポート）
+- [x] `verify:db` T33：デッキの作成で両方進む／設定の写し・スケジュールの変更は `localVersion` だけ／`seedAppSettingsSilently` ではどちらも動かない／テーブルの一覧の対応（設定＋設定以外＝全部＝入れ替えるテーブル）／旧 DB から更新しても列が足されてトリガーで進む／問題3 が今の判定で起きる（Phase 3 で期待値を download に変える）。問題1（入れ替えで相手の値になる）は既存の T28 が確かめている（Phase 2 で期待値を変える）
 
 ## Phase 2：上げていない設定を控えて、ダウンロード後に書き戻す
 

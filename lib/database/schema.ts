@@ -281,12 +281,7 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     );
   `);
 
-  const SYNC_TRACKED_TABLES = [
-    'decks', 'cards', 'card_contents', 'tags', 'card_tags', 'reviews', 'review_logs', 'grade_logs',
-    'app_settings',
-    // 064 Phase 3：通知のスケジュール（031 からあるが、それまで同期の対象外だった）
-    'notification_schedules',
-  ];
+  // ⚠️ 同期するテーブルの一覧は下の SYNC_TRACKED_TABLES（定数）。設定の写しは SETTINGS_SYNC_TABLES。
   const bumpBody =
     "UPDATE sync_state SET localVersion = localVersion + 1, " +
     "localChangedAt = CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER) WHERE id = 1;";
@@ -298,4 +293,46 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
       `CREATE TRIGGER IF NOT EXISTS sv_${t}_d AFTER DELETE ON ${t} BEGIN ${bumpBody} END;\n`;
   }
   await db.execAsync(triggerSql);
+
+  // === 066 Phase 1：設定以外の変更だけを数える（dataVersion / dataChangedAt）===
+  // 設定の写し（app_settings・notification_schedules）の変更は「この端末の作業」として数えない＝
+  // 設定しか変えていない端末が、相手のカード編集・学習を LWW で上書きしないように（docs/066）。
+  // 既存の sv_* トリガー（localVersion＝アップロードするかの判定）は作り直さず、設定以外のテーブルに
+  // 別名（sd_*）のトリガーを足す。⚠️ 設定のテーブルは dataVersion を進めない＝seedAppSettingsSilently
+  // （変更として数えずに置く）は localVersion を戻すだけでよい。
+  const syncCols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(sync_state)');
+  if (!syncCols.some((c) => c.name === 'dataVersion')) {
+    await db.execAsync('ALTER TABLE sync_state ADD COLUMN dataVersion INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!syncCols.some((c) => c.name === 'dataChangedAt')) {
+    await db.execAsync('ALTER TABLE sync_state ADD COLUMN dataChangedAt INTEGER NOT NULL DEFAULT 0;');
+  }
+  const dataBumpBody =
+    "UPDATE sync_state SET dataVersion = dataVersion + 1, " +
+    "dataChangedAt = CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER) WHERE id = 1;";
+  let dataTriggerSql = '';
+  for (const t of DATA_SYNC_TABLES) {
+    dataTriggerSql +=
+      `CREATE TRIGGER IF NOT EXISTS sd_${t}_i AFTER INSERT ON ${t} BEGIN ${dataBumpBody} END;\n` +
+      `CREATE TRIGGER IF NOT EXISTS sd_${t}_u AFTER UPDATE ON ${t} BEGIN ${dataBumpBody} END;\n` +
+      `CREATE TRIGGER IF NOT EXISTS sd_${t}_d AFTER DELETE ON ${t} BEGIN ${dataBumpBody} END;\n`;
+  }
+  await db.execAsync(dataTriggerSql);
 }
+
+/**
+ * iCloud 同期の変更追跡の対象（トリガーで sync_state.localVersion を進める）。
+ * ⚠️ lib/sync/replaceTables.ts の SYNC_TABLES（入れ替え）と対にする。
+ */
+export const SYNC_TRACKED_TABLES = [
+  'decks', 'cards', 'card_contents', 'tags', 'card_tags', 'reviews', 'review_logs', 'grade_logs',
+  'app_settings',
+  // 064 Phase 3：通知のスケジュール（031 からあるが、それまで同期の対象外だった）
+  'notification_schedules',
+] as const;
+
+/** 066：設定の写し（端末の作業として数えない・ダウンロードで上書きせずキーごとに残す＝docs/066） */
+export const SETTINGS_SYNC_TABLES: readonly string[] = ['app_settings', 'notification_schedules'];
+
+/** 066：設定以外の同期するテーブル（dataVersion を進める）。新しいユーザーデータのテーブルは自動でこちらに入る */
+export const DATA_SYNC_TABLES: readonly string[] = SYNC_TRACKED_TABLES.filter((t) => !SETTINGS_SYNC_TABLES.includes(t));

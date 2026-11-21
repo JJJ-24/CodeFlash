@@ -33,35 +33,20 @@ import {
   uploadImageFile,
   type RemoteDbMeta,
 } from "./icloud";
+import {
+  decideDirection,
+  NoRemoteBackupError,
+  remoteMetaId,
+  SchemaVersionMismatchError,
+  SYNC_SCHEMA_VERSION,
+  type LocalChangeInfo,
+  type SyncAction,
+} from "@/lib/sync/direction";
 import { overwritesLocalWork } from "@/lib/sync/remoteDbName";
 import { replaceLocalDataFromDownloadedDb } from "@/lib/sync/replaceTables";
 import { getNetworkSnapshot, isOnline } from "./network";
 
-/**
- * リモート版の識別子（端末をまたいで一意）。`${deviceId}:${updatedAt}`。
- * リモート変更検知はこの識別子の一致/不一致で行う（時刻の大小比較は端末間の時計ズレに弱い）。
- */
-function remoteMetaId(meta: RemoteDbMeta): string {
-  return `${meta.deviceId}:${meta.updatedAt}`;
-}
-
-/**
- * リモートに「この端末がまだ取り込んでいない版」があるかを判定する。
- * 識別子（deviceId:updatedAt）の一致で見るため、端末間の時計ズレに左右されない。
- * これにより、相手端末の時計が進んでいて updatedAt が小さく見える更新でも取りこぼさない
- * （旧来の `updatedAt > watermark` 比較では、後から伝播してきた相手の更新を「古い」と
- * 誤判定して永久に取り込まず、2端末が各自の変更を抱えたまま固着するバグがあった）。
- * lastRemoteId が未保存（このフィールド導入前の旧データ）のときのみ、旧来のタイムスタンプ比較にフォールバックする。
- */
-function isRemoteNew(
-  meta: RemoteDbMeta,
-  lastRemoteId: string | null,
-  remoteWatermark: number | null,
-  lastSyncedAt: number | null,
-): boolean {
-  if (lastRemoteId != null) return remoteMetaId(meta) !== lastRemoteId;
-  return meta.updatedAt > (remoteWatermark ?? lastSyncedAt ?? 0);
-}
+export { NoRemoteBackupError, SchemaVersionMismatchError, SYNC_SCHEMA_VERSION, type SyncAction };
 
 /** ダウンロード復元後、グローバルなインメモリキャッシュ（デッキ・タグ）を DB から再読込する。 */
 async function refreshGlobalCaches(db: SQLiteDatabase): Promise<void> {
@@ -245,15 +230,6 @@ async function createDbSnapshot(db: SQLiteDatabase): Promise<void> {
 }
 
 /**
- * DB スキーマ互換性の判定に使うバージョン番号。
- * スキーマに後方互換性のない変更を加えたときにインクリメントする。
- * リモートの schemaVersion がローカルより新しい場合はダウンロードを拒否する。
- */
-export const SYNC_SCHEMA_VERSION = 1;
-
-export type SyncAction = "upload" | "download" | "auto" | "background-upload";
-
-/**
  * syncNow の実行結果。フォアグラウンド自動同期が「変更なし(noop)」だったかを呼び出し側が知り、
  * 相手端末アップロード直後の iCloud 反映ラグ（新版がまだ見えない）に備えて追いチェック（settle）を
  * 予約するために使う。
@@ -298,25 +274,6 @@ export class OfflineError extends Error {
   }
 }
 
-export class SchemaVersionMismatchError extends Error {
-  constructor(
-    public localVersion: number,
-    public remoteVersion: number,
-  ) {
-    super(
-      `Schema version mismatch: local=${localVersion} remote=${remoteVersion}`,
-    );
-    this.name = "SchemaVersionMismatchError";
-  }
-}
-
-export class NoRemoteBackupError extends Error {
-  constructor() {
-    super("No remote backup found");
-    this.name = "NoRemoteBackupError";
-  }
-}
-
 /** iCloud の容量不足で書き込みに失敗したことを表す。ネイティブ層のエラー文言から推定する。 */
 export class StorageFullError extends Error {
   constructor() {
@@ -344,11 +301,6 @@ export function toSyncErrorCode(e: unknown): SyncErrorCode {
   return "unknown";
 }
 
-interface LocalChangeInfo {
-  version: number;
-  changedAt: number;
-}
-
 /**
  * ローカルのユーザーデータ変更状況を取得（sync_state テーブル）。
  * version はユーザーデータの INSERT/UPDATE/DELETE で進むカウンタ（トリガー管理）。
@@ -360,10 +312,14 @@ async function getLocalChangeInfo(
   const row = await db.getFirstAsync<{
     localVersion: number;
     localChangedAt: number;
-  }>("SELECT localVersion, localChangedAt FROM sync_state WHERE id = 1");
+    dataVersion: number;
+    dataChangedAt: number;
+  }>("SELECT localVersion, localChangedAt, dataVersion, dataChangedAt FROM sync_state WHERE id = 1");
   return {
     version: row?.localVersion ?? 0,
     changedAt: row?.localChangedAt ?? 0,
+    dataVersion: row?.dataVersion ?? 0,
+    dataChangedAt: row?.dataChangedAt ?? 0,
   };
 }
 
@@ -411,90 +367,6 @@ const TRANSFER_TIMEOUT_MS = 90_000;
 const SILENT_TRANSFER_TIMEOUT_MS = 30_000;
 /** リモート状態取得のタイムアウト（meta の iCloud 実体化待ちで固まるのを防ぐ） */
 const REMOTE_STATUS_TIMEOUT_MS = 30_000;
-
-/**
- * 同期方向を決定。null は no-op（同期する必要なし）。
- *
- * 判定方針：
- * - ローカル変更は sync_state.localVersion で判定（lastSyncedVersion からの差分）。
- *   ファイル mtime は起動やチェックポイントでも進むため使わない。
- * - リモート変更は remote.meta.updatedAt が lastSyncedAt より新しいかで判定。
- * - lastSyncedAt が null（再インストール直後・初回）はリモートがあれば必ず download。
- * - 両方変更（コンフリクト）は LWW：local.changedAt と remote.meta.updatedAt の新しい方。
- */
-function decideDirection(
-  action: SyncAction,
-  remote: Awaited<ReturnType<typeof getRemoteStatus>>,
-  local: LocalChangeInfo,
-  lastSyncedAt: number | null,
-  lastSyncedVersion: number | null,
-  // 追いついているリモート版の updatedAt（lastRemoteId 未保存の旧データ移行時のフォールバック用）。
-  remoteWatermark: number | null,
-  // 追いついているリモート版の識別子（remoteChanged 判定の主基準。時計ズレに強い）。
-  lastRemoteId: string | null,
-): "upload" | "download" | null {
-  if (action === "upload") return "upload";
-  if (action === "download") {
-    if (!remote.exists) throw new NoRemoteBackupError();
-    return "download";
-  }
-
-  const neverSynced = lastSyncedAt == null;
-  const localChanged =
-    lastSyncedVersion != null && local.version > lastSyncedVersion;
-
-  // リモートに有効な版（一意名 DB ファイル）が1つも見当たらないケース。
-  // 【データ安全上の最重要ガード】
-  // 既に同期済みの端末（neverSynced=false）でリモートが空に見えるのは、ほぼ iCloud の
-  // クロスデバイス伝播の遅延か、旧形式データからの移行途中（新形式の版がまだ無い）である。
-  // ここで古いローカルをアップロードすると、相手がたった今上げた新しいデータを
-  // 上書きして破壊しうる（実際に発生したバグ）。そのため「一度も同期していない端末」だけを
-  // 初回バックアップとしてアップロードし、同期済みの端末は何もしない（次回の同期で正しい
-  // リモートを観測して解決する）。リモートが恒久的に消えた／旧形式のみの場合の再 publish は
-  // 手動「強制アップロード」で行える（その際 pruneOldDbFiles が旧形式・残骸も掃除する）。
-  if (!remote.exists || !remote.meta) {
-    return neverSynced ? "upload" : null;
-  }
-
-  // ここから remote.exists && remote.meta が保証される。
-  // スキーマバージョン互換性チェック（ローカルより新しいリモートは扱えない）。
-  if (remote.meta.schemaVersion > SYNC_SCHEMA_VERSION) {
-    throw new SchemaVersionMismatchError(
-      SYNC_SCHEMA_VERSION,
-      remote.meta.schemaVersion,
-    );
-  }
-
-  // === background-upload ===
-  // バックグラウンド移行時のアップロード専用。ダウンロード（ツリー入れ替え）は決して起こさない。
-  if (action === "background-upload") {
-    if (neverSynced) return null; // 未復元状態ではリモートを上書きしない
-    // リモートにも変更がある場合は上書き競合になるため、ここではアップせず
-    // 次回フォアグラウンドの auto（LWW）に委ねる。
-    if (isRemoteNew(remote.meta, lastRemoteId, remoteWatermark, lastSyncedAt))
-      return null;
-    return localChanged ? "upload" : null;
-  }
-
-  // === auto ===
-  // この端末で同期したことがない（再インストール・初回有効化）→ リモートを取得して復元
-  if (neverSynced) return "download";
-
-  const remoteChanged = isRemoteNew(
-    remote.meta,
-    lastRemoteId,
-    remoteWatermark,
-    lastSyncedAt,
-  );
-
-  if (remoteChanged && localChanged) {
-    // 両方で変更：LWW（直近のタイムスタンプを採用）
-    return local.changedAt > remote.meta.updatedAt ? "upload" : "download";
-  }
-  if (remoteChanged) return "download";
-  if (localChanged) return "upload";
-  return null;
-}
 
 /**
  * 同期処理本体。同時実行は禁止（status が 'syncing' の間は重複呼び出しを無視）。
@@ -596,10 +468,15 @@ export async function syncNow(
         sync.setLastRemoteId(remoteMetaId(remote.meta));
         sync.setLastSyncedAt(Date.now());
         sync.setLastSyncedVersion(localInfo.version);
+        sync.setLastSyncedDataVersion(localInfo.dataVersion);
         // ダウンロード基準が未設定の端末でも次回以降の競合検知が働くよう、
         // リモートに追いついている（no-op）この時点を基準として初期化する。
         if (sync.lastDownloadedVersion == null) {
           sync.setLastDownloadedVersion(localInfo.version);
+        }
+        // 066：dataVersion の控えも同じ（066 へ更新した直後の端末はここか次の転送で控えができる）
+        if (sync.lastDownloadedDataVersion == null) {
+          sync.setLastDownloadedDataVersion(localInfo.dataVersion);
         }
       }
       sync.setStatus("idle");
@@ -634,6 +511,8 @@ export async function syncNow(
       : TRANSFER_TIMEOUT_MS;
 
     let syncedVersion: number;
+    // 066：syncedVersion と同じ時点の dataVersion（設定以外の変更の番号）
+    let syncedDataVersion: number;
     let remoteUpdatedAt: number;
     let remoteId: string;
     let outcome: SyncOutcome;
@@ -688,6 +567,7 @@ export async function syncNow(
       }
       // スナップショット時点の version を同期済みとして記録
       syncedVersion = localInfo.version;
+      syncedDataVersion = localInfo.dataVersion;
       // 自分が書き込んだリモート版を「追いついている版」として記録（時刻＋識別子）
       remoteUpdatedAt = meta.updatedAt;
       remoteId = remoteMetaId(meta);
@@ -696,6 +576,9 @@ export async function syncNow(
       // 初回だけ現在の同期版を基準として初期化する（以後はダウンロード時のみ更新）。
       if (sync.lastDownloadedVersion == null) {
         sync.setLastDownloadedVersion(syncedVersion);
+      }
+      if (sync.lastDownloadedDataVersion == null) {
+        sync.setLastDownloadedDataVersion(syncedDataVersion);
       }
     } else {
       // getRemoteStatus が選んだ最新版ファイル名を取得（exists=true なら必ず付随する）。
@@ -742,7 +625,9 @@ export async function syncNow(
         // 画像処理の失敗で同期全体をエラーにしない
       }
       // 入れ替えでトリガーが version を進めるので、入れ替え後の値を同期済みとして記録
-      syncedVersion = (await getLocalChangeInfo(db)).version;
+      const afterReplace = await getLocalChangeInfo(db);
+      syncedVersion = afterReplace.version;
+      syncedDataVersion = afterReplace.dataVersion;
       // 取り込んだリモート版を「追いついている版」として記録（強制DLで meta 欠落時のみ now/合成IDで代替）
       remoteUpdatedAt = remote.meta?.updatedAt ?? Date.now();
       remoteId = remote.meta
@@ -772,6 +657,7 @@ export async function syncNow(
       }
       // リモートを受け入れた基準点を更新（次回の競合判定の起点）。アップロードでは進めない。
       sync.setLastDownloadedVersion(syncedVersion);
+      sync.setLastDownloadedDataVersion(syncedDataVersion);
     }
 
     sync.setLastRemoteUpdatedAt(remoteUpdatedAt);
@@ -780,6 +666,7 @@ export async function syncNow(
     // 実際にデータを転送したときだけ「最終同期」を更新する（no-op 照合では更新しない）。
     sync.setLastDataSyncedAt(Date.now());
     sync.setLastSyncedVersion(syncedVersion);
+    sync.setLastSyncedDataVersion(syncedDataVersion);
     sync.setStatus("idle");
     return outcome;
   } catch (e) {

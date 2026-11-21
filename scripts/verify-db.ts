@@ -50,7 +50,9 @@ const { createTag, addTagToCard, updateTagSortOrders } = require('@/lib/database
 const { updateDeckSortOrders } = require('@/lib/database/decks');
 const { listDecksInBackup, mergeDeckFromBackup, inspectBackupReplace } = require('@/lib/sync/deckMerge');
 const { upsertAppSetting, getAppSettings, seedAppSettingsSilently } = require('@/lib/database/appSettings');
-const { replaceLocalDataFromDownloadedDb } = require('@/lib/sync/replaceTables');
+const { replaceLocalDataFromDownloadedDb, SYNC_TABLES } = require('@/lib/sync/replaceTables');
+const { decideDirection } = require('@/lib/sync/direction');
+const { SYNC_TRACKED_TABLES, SETTINGS_SYNC_TABLES, DATA_SYNC_TABLES } = require('@/lib/database/schema');
 const { SETTINGS_SYNC_GROUPS, syncedKeys, groupOfKey, planApplyFromDb, planSeed } = require('@/lib/settingsSyncGroups');
 const { SETTINGS_ASYNC_STORAGE_KEYS } = require('@/lib/settings-keys');
 
@@ -1516,6 +1518,54 @@ async function main() {
   eq('「古い順」なら古い順', sortCardsForStudy(dueToday32, [deckA32.id], 'oldest').map((c: { id: string }) => c.id), ['o1', 't2', 'u1']);
   const twoDecks32 = sortCardsForStudy([{ id: 'x', deckId: 'D2', sortOrder: 0, createdAt: 'a' }, { id: 'y', deckId: 'D1', sortOrder: 9, createdAt: 'b' }], ['D1', 'D2'], 'manual');
   eq('デッキは渡した順（学習タブのデッキの並び）が先', twoDecks32.map((c: { id: string }) => c.id), ['y', 'x']);
+
+
+  // ===========================================================================
+  console.log('\n[T33] 066 Phase 1・設定以外の変更だけを数える（dataVersion）と向きの判定の切り出し');
+  // ===========================================================================
+  const db33 = makeDb();
+  await migrateDbIfNeeded(db33);
+  const st33 = async () => (await db33.getFirstAsync('SELECT localVersion, dataVersion, dataChangedAt FROM sync_state WHERE id = 1')) as
+    { localVersion: number; dataVersion: number; dataChangedAt: number };
+  const a33 = await st33();
+  await createDeck(db33, { name: 'D33', description: '', language: 'ja' });
+  const b33 = await st33();
+  check('デッキの作成で localVersion も dataVersion も進む', b33.localVersion > a33.localVersion && b33.dataVersion > a33.dataVersion);
+  check('dataChangedAt に時刻が入る', b33.dataChangedAt > 0);
+  await upsertAppSetting(db33, '@codeflash_fsrs_retention', '0.95');
+  const c33 = await st33();
+  check('設定の写しの変更は localVersion だけ進む', c33.localVersion > b33.localVersion);
+  eq('設定の写しの変更では dataVersion・dataChangedAt が動かない', [c33.dataVersion, c33.dataChangedAt], [b33.dataVersion, b33.dataChangedAt]);
+  saveSettingsSyncToggle('notifications', true);
+  await createSchedule(db33, { hour: 7, minute: 0, weekdays: [], label: '朝', enabled: true, onlyIfGoalUnmet: false });
+  const d33 = await st33();
+  check('スケジュールの変更も localVersion だけ進む', d33.localVersion > c33.localVersion && d33.dataVersion === c33.dataVersion);
+  await seedAppSettingsSilently(db33, [['@codeflash_theme', 'dark']]);
+  eq('変更として数えずに置く処理（seed）では、どちらも動かない', await st33(), d33);
+
+  eq('設定以外のテーブル＋設定のテーブル＝変更を追跡するテーブル全部（重複なし）',
+    [...DATA_SYNC_TABLES, ...SETTINGS_SYNC_TABLES].sort(), [...SYNC_TRACKED_TABLES].sort());
+  eq('入れ替えるテーブル（SYNC_TABLES）と変更を追跡するテーブルが同じ', [...SYNC_TABLES].sort(), [...SYNC_TRACKED_TABLES].sort());
+
+  // 066 より前の DB（列もトリガーも無い）から更新しても動く
+  const db33o = makeDb();
+  await migrateDbIfNeeded(db33o);
+  for (const t of DATA_SYNC_TABLES) for (const k of ['i', 'u', 'd']) db33o.raw.exec(`DROP TRIGGER sd_${t}_${k}`);
+  db33o.raw.exec('ALTER TABLE sync_state DROP COLUMN dataVersion');
+  db33o.raw.exec('ALTER TABLE sync_state DROP COLUMN dataChangedAt');
+  await migrateDbIfNeeded(db33o);
+  const o33a = (await db33o.getFirstAsync('SELECT dataVersion FROM sync_state WHERE id = 1')) as { dataVersion: number };
+  await createDeck(db33o, { name: '旧', description: '', language: 'ja' });
+  const o33b = (await db33o.getFirstAsync('SELECT dataVersion FROM sync_state WHERE id = 1')) as { dataVersion: number };
+  eq('旧 DB：列が 0 で足され、トリガーで進む', [o33a.dataVersion, o33b.dataVersion > 0], [0, true]);
+
+  // 向きの判定（切り出したもの・中身は変えていない）＝問題3 が今の判定で起きることを確かめる（Phase 3 で直す）
+  const remote33 = { exists: true, meta: { updatedAt: 1000, deviceId: 'B', schemaVersion: 1 } };
+  const local33 = { version: 11, changedAt: 2000, dataVersion: 5, dataChangedAt: 500 };
+  eq('（今の判定）設定だけ変えた端末でも、変更の時刻が相手より新しいと upload になる＝相手の作業を上書き（Phase 3 で download にする）',
+    decideDirection('auto', remote33, local33, 1, 10, 900, 'A:900'), 'upload');
+  eq('相手に新しい版があり、この端末に変更が無ければ download', decideDirection('auto', remote33, { ...local33, version: 10 }, 1, 10, 900, 'A:900'), 'download');
+  eq('相手が追いついている版のままなら、この端末の変更を upload', decideDirection('auto', remote33, local33, 1, 10, 1000, 'B:1000'), 'upload');
 
   report();
 }

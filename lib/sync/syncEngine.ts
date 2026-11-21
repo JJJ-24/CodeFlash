@@ -36,6 +36,7 @@ import {
 } from "./icloud";
 import {
   decideDirection,
+  localWorkSince,
   NoRemoteBackupError,
   remoteMetaId,
   SchemaVersionMismatchError,
@@ -449,15 +450,16 @@ export async function syncNow(
       sync.lastSyncedVersion,
       sync.lastRemoteUpdatedAt,
       sync.lastRemoteId,
+      sync.lastSyncedDataVersion,
     );
     // 前回ダウンロード（リモートを受け入れた時点）以降に、この端末で編集・学習して
     // localVersion が進んでいるか。これが true のまま再びダウンロードが走ると、自端末の作業が
     // 別端末の版で上書きされる＝競合。アップロードでも進む lastSyncedVersion ではなく、
     // ダウンロードでのみ進む lastDownloadedVersion を基準にするのが要点
     // （「アップロード後に別端末版で上書きされた」ケースを取りこぼさないため）。
-    const localChangedSinceDownload =
-      sync.lastDownloadedVersion != null &&
-      localInfo.version > sync.lastDownloadedVersion;
+    // 066：設定だけの変更は作業に数えない（ダウンロードで書き戻すので失われない）＝localWorkSince
+    const localWork = localWorkSince(localInfo, sync);
+    const localChangedSinceDownload = localWork.sinceDownload;
 
     if (direction === null) {
       // 同期する必要なし（リモートの最新版に追いついており、ローカルにも変更が無い）。
@@ -614,8 +616,10 @@ export async function syncNow(
         // 上書きでローカルの内容が失われる直前に、現在のローカルを端末へ退避（安全網）
         await backupLocalDbBeforeReplace(db);
         // 接続を開いたまま ATTACH でデータを入れ替える（ツリー再マウントを伴わずクラッシュしない）
-        // 066：まだ上げていないこの端末の設定は、相手の値で上書きせずに書き戻す（keepPendingSettings）
-        replaced = await replaceLocalDataFromDownloadedDb(db, downloadedPath, { keepPendingSettings: true });
+        // 066：まだ上げていないこの端末の設定は、相手の値で上書きせずに書き戻す（keepPendingSettings）。
+        // ⚠️ 強制ダウンロード（action==='download'）は「ローカルのデータは置き換えられます」と確認した上での
+        // 操作なので書き戻さない（自動バックアップからの「すべて置き換え」と同じ＝印も消える）
+        replaced = await replaceLocalDataFromDownloadedDb(db, downloadedPath, { keepPendingSettings: action !== "download" });
       } finally {
         // DETACH 済み（replaceLocalDataFromDownloadedDb の finally）なので消してよい
         await deleteDownloadedDb(dbFilename).catch(() => {});
@@ -657,8 +661,7 @@ export async function syncNow(
         remote.meta != null && remote.meta.deviceId !== sync.deviceId;
       const lostLocalWork = overwritesLocalWork({
         localChangedSinceDownload,
-        localChangedSinceSync:
-          sync.lastSyncedVersion != null && localInfo.version > sync.lastSyncedVersion,
+        localChangedSinceSync: localWork.sinceSync,
         remoteBaseUpdatedAt: remote.meta?.baseUpdatedAt,
         lastRemoteUpdatedAt: sync.lastRemoteUpdatedAt,
       });

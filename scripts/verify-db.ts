@@ -51,7 +51,7 @@ const { updateDeckSortOrders } = require('@/lib/database/decks');
 const { listDecksInBackup, mergeDeckFromBackup, inspectBackupReplace } = require('@/lib/sync/deckMerge');
 const { upsertAppSetting, getAppSettings, seedAppSettingsSilently, maxPendingSeq, clearPendingUpTo, clearPendingForKeys, getPendingKeys } = require('@/lib/database/appSettings');
 const { replaceLocalDataFromDownloadedDb, SYNC_TABLES } = require('@/lib/sync/replaceTables');
-const { decideDirection } = require('@/lib/sync/direction');
+const { decideDirection, localWorkSince } = require('@/lib/sync/direction');
 const { SYNC_TRACKED_TABLES, SETTINGS_SYNC_TABLES, DATA_SYNC_TABLES, PENDING_SCHEDULES_KEY } = require('@/lib/database/schema');
 const { SETTINGS_SYNC_GROUPS, syncedKeys, groupOfKey, planApplyFromDb, planSeed } = require('@/lib/settingsSyncGroups');
 const { SETTINGS_ASYNC_STORAGE_KEYS } = require('@/lib/settings-keys');
@@ -1562,7 +1562,7 @@ async function main() {
   // 向きの判定（切り出したもの・中身は変えていない）＝問題3 が今の判定で起きることを確かめる（Phase 3 で直す）
   const remote33 = { exists: true, meta: { updatedAt: 1000, deviceId: 'B', schemaVersion: 1 } };
   const local33 = { version: 11, changedAt: 2000, dataVersion: 5, dataChangedAt: 500 };
-  eq('（今の判定）設定だけ変えた端末でも、変更の時刻が相手より新しいと upload になる＝相手の作業を上書き（Phase 3 で download にする）',
+  eq('dataVersion の控えが無い（066 へ更新した直後）ときは今までどおり＝全部の変更の時刻で LWW（ここでは upload）',
     decideDirection('auto', remote33, local33, 1, 10, 900, 'A:900'), 'upload');
   eq('相手に新しい版があり、この端末に変更が無ければ download', decideDirection('auto', remote33, { ...local33, version: 10 }, 1, 10, 900, 'A:900'), 'download');
   eq('相手が追いついている版のままなら、この端末の変更を upload', decideDirection('auto', remote33, local33, 1, 10, 1000, 'B:1000'), 'upload');
@@ -1637,6 +1637,33 @@ async function main() {
   // 「設定の同期」で項目を OFF にしたら、その項目の印を消す（OFF の端末は書き戻さない）
   await clearPendingForKeys(db34, [PENDING_SCHEDULES_KEY]);
   eq('OFF にした項目の印だけ消える', await getPendingKeys(db34), ['@codeflash_fsrs_retention']);
+
+
+  // ===========================================================================
+  console.log('\n[T35] 066 Phase 3・向きの判定と「データが更新されました」の判定材料');
+  // ===========================================================================
+  // 前回の同期：localVersion 10・dataVersion 5。相手に新しい版（時刻 1000）がある
+  const remote35 = { exists: true, meta: { updatedAt: 1000, deviceId: 'B', schemaVersion: 1 } };
+  const dir35 = (local: object) => decideDirection('auto', remote35, local, 1, 10, 900, 'A:900', 5);
+  eq('設定だけ変えた（dataVersion が同じ）端末は、変更の時刻が新しくても download（相手の作業を上書きしない＝問題3）',
+    dir35({ version: 11, changedAt: 2000, dataVersion: 5, dataChangedAt: 500 }), 'download');
+  eq('両方にカードの変更：この端末の作業の時刻（dataChangedAt）が古ければ download（後から変えた設定の時刻では勝たない）',
+    dir35({ version: 12, changedAt: 2000, dataVersion: 6, dataChangedAt: 950 }), 'download');
+  eq('両方にカードの変更：この端末の作業のほうが新しければ upload',
+    dir35({ version: 12, changedAt: 2000, dataVersion: 6, dataChangedAt: 1500 }), 'upload');
+  eq('相手に新しい版が無く、設定だけ変えた → upload（設定を上げる）',
+    decideDirection('auto', remote35, { version: 11, changedAt: 2000, dataVersion: 5, dataChangedAt: 500 }, 1, 10, 1000, 'B:1000', 5), 'upload');
+  eq('バックグラウンドのアップロードは今までどおり（相手に新しい版があれば何もしない）',
+    decideDirection('background-upload', remote35, { version: 11, changedAt: 2000, dataVersion: 5, dataChangedAt: 500 }, 1, 10, 900, 'A:900', 5), null);
+
+  const marks35 = { lastSyncedVersion: 10, lastDownloadedVersion: 8, lastSyncedDataVersion: 5, lastDownloadedDataVersion: 4 };
+  eq('設定だけ変えた：作業なし（案内を出さない）', localWorkSince({ version: 11, changedAt: 0, dataVersion: 4, dataChangedAt: 0 }, marks35), { sinceDownload: false, sinceSync: false });
+  eq('ダウンロードの後にカードを変え、上げ済み：ダウンロード以降の作業あり・上げていない作業なし',
+    localWorkSince({ version: 11, changedAt: 0, dataVersion: 5, dataChangedAt: 0 }, marks35), { sinceDownload: true, sinceSync: false });
+  eq('カードを変えて上げていない：両方あり', localWorkSince({ version: 12, changedAt: 0, dataVersion: 6, dataChangedAt: 0 }, marks35), { sinceDownload: true, sinceSync: true });
+  eq('控えが無い（066 へ更新した直後）：今までどおり localVersion で見る（設定だけでも作業あり）',
+    localWorkSince({ version: 11, changedAt: 0, dataVersion: 0, dataChangedAt: 0 }, { ...marks35, lastSyncedDataVersion: null, lastDownloadedDataVersion: null }),
+    { sinceDownload: true, sinceSync: true });
 
   report();
 }

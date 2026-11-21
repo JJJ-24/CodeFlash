@@ -101,6 +101,8 @@ export function decideDirection(
   remoteWatermark: number | null,
   // 追いついているリモート版の識別子（remoteChanged 判定の主基準。時計ズレに強い）。
   lastRemoteId: string | null,
+  // 066：前回の同期の時点の dataVersion（設定以外の変更の番号）。null＝まだ控えていない（066 へ更新した直後）
+  lastSyncedDataVersion: number | null = null,
 ): "upload" | "download" | null {
   if (action === "upload") return "upload";
   if (action === "download") {
@@ -157,10 +159,51 @@ export function decideDirection(
   );
 
   if (remoteChanged && localChanged) {
-    // 両方で変更：LWW（直近のタイムスタンプを採用）
-    return local.changedAt > remote.meta.updatedAt ? "upload" : "download";
+    // 066：この端末の変更が設定だけなら、相手の版を取り込む（設定はダウンロードで書き戻すので失われない）。
+    // 設定の変更の時刻で LWW に勝ってアップロードすると、相手のカード編集・学習を上書きしてしまう（docs/066 問題3）
+    const dataChanged = localDataChanged(local, lastSyncedDataVersion);
+    if (!dataChanged) return "download";
+    // 両方で変更：LWW（直近のタイムスタンプを採用）。066：比べるのは設定以外の作業の時刻（dataChangedAt）＝
+    // 「9:50 にカード編集 → 相手が 10:00 にカード編集 → 10:05 に設定を変更」で設定の時刻で勝たないように。
+    // 控えが無い（更新直後）ときは今までどおり全部の変更の時刻
+    const localTime = lastSyncedDataVersion == null ? local.changedAt : local.dataChangedAt;
+    return localTime > remote.meta.updatedAt ? "upload" : "download";
   }
   if (remoteChanged) return "download";
   if (localChanged) return "upload";
   return null;
+}
+
+/**
+ * 066：前回の同期のあとに、この端末で設定以外の作業（デッキ・カード・学習など）をしたか。
+ * 控えが無い（066 へ更新した直後）ときは true＝今までどおり「変更があれば作業」とみなす
+ * （控えが無いのに「設定だけ」と見なすと、更新前のカード編集を見落とす）。
+ */
+export function localDataChanged(local: LocalChangeInfo, lastSyncedDataVersion: number | null): boolean {
+  return lastSyncedDataVersion == null || local.dataVersion > lastSyncedDataVersion;
+}
+
+/**
+ * 「データが更新されました」の判定（`overwritesLocalWork`）に渡す、この端末の作業の有無。
+ * 066：設定だけの変更は作業に数えない（ダウンロードで書き戻すので失われない）。
+ * 控えが無い（066 へ更新した直後）ときは今までどおり `localVersion`（設定も含む全部）で見る。
+ */
+export function localWorkSince(
+  local: LocalChangeInfo,
+  marks: {
+    lastSyncedVersion: number | null;
+    lastDownloadedVersion: number | null;
+    lastSyncedDataVersion: number | null;
+    lastDownloadedDataVersion: number | null;
+  },
+): { sinceDownload: boolean; sinceSync: boolean } {
+  const sinceDownload =
+    marks.lastDownloadedDataVersion != null
+      ? local.dataVersion > marks.lastDownloadedDataVersion
+      : marks.lastDownloadedVersion != null && local.version > marks.lastDownloadedVersion;
+  const sinceSync =
+    marks.lastSyncedDataVersion != null
+      ? local.dataVersion > marks.lastSyncedDataVersion
+      : marks.lastSyncedVersion != null && local.version > marks.lastSyncedVersion;
+  return { sinceDownload, sinceSync };
 }

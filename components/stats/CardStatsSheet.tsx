@@ -32,7 +32,7 @@ import { getDeckById } from '@/lib/database/decks';
 import { resolveDeckIconColors } from '@/lib/deckIconColors';
 import { GRADE_COLORS, MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
 import { getCardGradeHistory, getCardGradeStats, getCardMasteryInputs, getCardNextReviewDate } from '@/lib/database/reviews';
-import { easeMasteryPercent, masteryColor, stabilityMasteryPercent } from '@/lib/mastery';
+import { masteryColor, stabilityMasteryPercent } from '@/lib/mastery';
 import { localDateDiffDays, localDateOfStored, localDateStr } from '@/lib/database/utils';
 import type { CardGradeStats } from '@/lib/database/reviews';
 import type { Card, Deck } from '@/types';
@@ -172,17 +172,20 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
     ? t('stats.unitDaysLater')
     : '';
 
-  // 習熟度の2つの指標（見比べ用）：現行＝難易度から（表示名は「易しさ」）／案A＝安定度から（lib/mastery.ts）
+  // 習熟度＝安定度から（lib/mastery.ts・デッキ別習熟度と同じ式）。画面では「安定度」と呼ばず「習熟度（◯日）」（FSRS の用語を出さない・2026-11-21）。
+  // 「易しさ」（難易度から＝easeMasteryPercent）の帯は 2026-11-21 に非表示にした（97540ed で安定度と並べて見比べ、デッキ別習熟度を安定度へ置き換えたため）。
+  // また比較・切り替えで出すなら、この配列に { key: 'ease', label: 易しさ, pct: easeMasteryPercent(masteryInputs.easeFactor) } を足す（値は getCardMasteryInputs が読んでいる）
   const masteryRows = masteryInputs
     ? [
-        { key: 'ease', label: t('stats.cardMasteryEase'), pct: easeMasteryPercent(masteryInputs.easeFactor) },
         {
           key: 'stability',
-          label: t('stats.cardMasteryStability', {
-            days: masteryInputs.stabilityDays == null ? '—'
-              : masteryInputs.stabilityDays < 10 ? masteryInputs.stabilityDays.toFixed(1)
-              : String(Math.round(masteryInputs.stabilityDays)),
-          }),
+          info: true,
+          // 日数は整数（見込みの値なので小数で精密に見せない）・1日未満は「0日」と出さない（覚えていないように読める）
+          label: masteryInputs.stabilityDays != null && masteryInputs.stabilityDays < 1
+            ? t('stats.cardMasteryLabelUnderOneDay')
+            : t('stats.cardMasteryLabel', {
+                days: masteryInputs.stabilityDays == null ? '—' : String(Math.round(masteryInputs.stabilityDays)),
+              }),
           pct: stabilityMasteryPercent(masteryInputs.stabilityDays),
         },
       ]
@@ -272,36 +275,27 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
 
             {/* 習熟度（デッキ別習熟度の1行と同じ形＝デッキの帯はこの値の平均） */}
             {masteryRows.length > 0 && (
-              <View style={styles.masteryTitleRow}>
-                <Text style={[styles.masteryTitle, { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
-                  {t('stats.cardMasteryTitle')}
-                </Text>
-                {/* ⓘ はアイコンだけで開く・すぐ下に展開（設定の ⓘ と同じ＝塗りで開いていることを示す） */}
-                <Pressable onPress={() => setShowMasteryInfo((v) => !v)} hitSlop={8}>
-                  <Ionicons
-                    name={showMasteryInfo ? 'information-circle' : 'information-circle-outline'}
-                    size={Math.max(theme.fontSize.md, 18)}
-                    color={theme.colors.textTertiary}
-                  />
-                </Pressable>
-              </View>
-            )}
-            {/* 説明は帯（幅 2/3）ではなく枠の幅で出す＝iPhone で帯の幅だと1行が短すぎる */}
-            {masteryRows.length > 0 && showMasteryInfo && (
-              <View style={[styles.masteryInfoBox, { backgroundColor: theme.colors.background }]}>
-                <InfoContent text={t('stats.cardMasteryInfo')} />
-              </View>
-            )}
-            {masteryRows.length > 0 && (
               <View style={styles.masteryBlock}>
                 {masteryRows.map((r) => {
                   const color = masteryColor(r.pct);
                   return (
                     <View key={r.key}>
                       <View style={styles.masteryHeader}>
-                        <Text style={[styles.masteryLabel, { color: theme.colors.text, fontSize: theme.fontSize.sm }]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
-                          {r.label}
-                        </Text>
+                        <View style={styles.masteryLabelRow}>
+                          <Text style={[styles.masteryLabel, { color: theme.colors.text, fontSize: theme.fontSize.sm }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
+                            {r.label}
+                          </Text>
+                          {/* ⓘ はアイコンだけで開く・帯の下に展開（設定の ⓘ と同じ＝塗りで開いていることを示す） */}
+                          {r.info && (
+                            <Pressable onPress={() => setShowMasteryInfo((v) => !v)} hitSlop={8}>
+                              <Ionicons
+                                name={showMasteryInfo ? 'information-circle' : 'information-circle-outline'}
+                                size={Math.max(theme.fontSize.md, 18)}
+                                color={theme.colors.textTertiary}
+                              />
+                            </Pressable>
+                          )}
+                        </View>
                         <Text style={[styles.masteryPct, { color, fontSize: theme.fontSize.md }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
                           {r.pct}%
                         </Text>
@@ -312,6 +306,12 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
                     </View>
                   );
                 })}
+              </View>
+            )}
+            {/* 説明は帯（幅 2/3）ではなく枠の幅で出す＝iPhone で帯の幅だと1行が短すぎる */}
+            {masteryRows.length > 0 && showMasteryInfo && (
+              <View style={[styles.masteryInfoBox, { backgroundColor: theme.colors.background }]}>
+                <InfoContent text={t('stats.cardMasteryInfo')} />
               </View>
             )}
 
@@ -579,11 +579,10 @@ const styles = StyleSheet.create({
   // 習熟度（統計タブのデッキ別習熟度の行と同じ帯）
   // 幅は下の3つ並び（statRow＝3等分）の「正答率の中心〜平均の中心」＝2/3・中央寄せ（端末の幅・文字サイズによらず揃う）
   masteryBlock: { marginTop: 12, gap: 10, width: `${200 / 3}%`, alignSelf: 'center' },
-  masteryTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12 },
-  masteryTitle: { fontWeight: '700' },
   masteryInfoBox: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, marginTop: 8 },
-  masteryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 },
-  masteryLabel: { fontWeight: '600', flex: 1, marginRight: 8 },
+  masteryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  masteryLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, marginRight: 8 },
+  masteryLabel: { fontWeight: '600', flexShrink: 1 },
   masteryPct: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   masteryBarBg: { height: 8, borderRadius: 4, overflow: 'hidden' },
   masteryBarFill: { height: '100%', borderRadius: 4 },

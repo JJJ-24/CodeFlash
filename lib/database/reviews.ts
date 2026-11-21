@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { Review } from '@/types';
 import { activeCardCond, localDateDiffDays, localDateOfStored, localDateStr, todayISO, todayLocalRange } from './utils';
+import { stabilityMasteryPercent } from '@/lib/mastery';
 
 /** タグIDをキー、due 枚数を値とするマップを一括取得 */
 export async function getDueCountPerTag(
@@ -440,22 +441,46 @@ export async function getDeckGradeDistribution(
   return result;
 }
 
-/** デッキ別習熟度（easeFactor 平均 + 学習済み枚数 + 新規枚数）、ホーム画面のデッキ順に返す */
+/**
+ * デッキ別習熟度（学習済み枚数 + 新規枚数 + 習熟度％）、ホーム画面のデッキ順に返す。
+ * 習熟度は「カードごとの安定度の％（stabilityMasteryPercent）の平均」＝未学習デッキは null。
+ * ⚠️ 安定度を先に平均してから％にしない（対数なので、即答を続けた数枚〈数千日〉に平均が引っ張られる）。
+ * 安定度が無い行（FSRS 移行前に学習し、その後復習していないカード）は interval で代用（カード統計と同じ）。
+ */
 export async function getDeckMasteryList(
   db: SQLiteDatabase
-): Promise<{ deckId: string; avgEase: number | null; learnedCount: number; newCount: number }[]> {
-  return db.getAllAsync<{ deckId: string; avgEase: number | null; learnedCount: number; newCount: number }>(
-    `SELECT c.deckId,
-            AVG(r.easeFactor) as avgEase,
-            COUNT(r.cardId) as learnedCount,
-            SUM(CASE WHEN r.cardId IS NULL THEN 1 ELSE 0 END) as newCount
-     FROM cards c
-     LEFT JOIN reviews r ON r.cardId = c.id
-     JOIN decks d ON c.deckId = d.id
-     WHERE c.archived = 0 AND d.archived = 0
-     GROUP BY c.deckId
-     ORDER BY d.sortOrder ASC`
-  );
+): Promise<{ deckId: string; masteryPct: number | null; learnedCount: number; newCount: number }[]> {
+  const [counts, rows] = await Promise.all([
+    db.getAllAsync<{ deckId: string; learnedCount: number; newCount: number }>(
+      `SELECT c.deckId,
+              COUNT(r.cardId) as learnedCount,
+              SUM(CASE WHEN r.cardId IS NULL THEN 1 ELSE 0 END) as newCount
+       FROM cards c
+       LEFT JOIN reviews r ON r.cardId = c.id
+       JOIN decks d ON c.deckId = d.id
+       WHERE c.archived = 0 AND d.archived = 0
+       GROUP BY c.deckId
+       ORDER BY d.sortOrder ASC`
+    ),
+    db.getAllAsync<{ deckId: string; stability: number | null; interval: number | null }>(
+      `SELECT c.deckId, r.stability, r.interval
+       FROM cards c
+       JOIN reviews r ON r.cardId = c.id
+       JOIN decks d ON c.deckId = d.id
+       WHERE c.archived = 0 AND d.archived = 0`
+    ),
+  ]);
+  const sums = new Map<string, { total: number; n: number }>();
+  for (const r of rows) {
+    const acc = sums.get(r.deckId) ?? { total: 0, n: 0 };
+    acc.total += stabilityMasteryPercent(r.stability ?? r.interval ?? null);
+    acc.n += 1;
+    sums.set(r.deckId, acc);
+  }
+  return counts.map((c) => {
+    const acc = sums.get(c.deckId);
+    return { ...c, masteryPct: acc && acc.n > 0 ? Math.round(acc.total / acc.n) : null };
+  });
 }
 
 /** 過去7日間の日別学習済みカード数（ローカル日付ベース） */

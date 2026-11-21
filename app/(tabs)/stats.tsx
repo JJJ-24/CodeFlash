@@ -16,7 +16,7 @@ import { centeredScrollY } from '@/lib/scrollCenter';
 import { DONUT_CX, DONUT_CY, DONUT_INNER_R, DONUT_R, DONUT_SIZE, donutArcPath } from '@/lib/donut';
 import { DECK_THEME_COLOR, resolveDeckIconColors } from '@/lib/deckIconColors';
 import { scrollTargetForRow } from '@/lib/pickerScroll';
-import { easeMasteryPercent, masteryColor } from '@/lib/mastery';
+import { masteryColor } from '@/lib/mastery';
 import { useTheme, type AppTheme, FILTER_COLORS, GRADE_COLORS, MAX_FONT_MULTIPLIER, SHADOW, themedFrameBorder } from '@/lib/theme';
 import { useResponsiveSize } from '@/lib/useResponsiveSize';
 import { useBlockMetrics } from '@/lib/blockMetrics';
@@ -146,7 +146,7 @@ function getStreakMedal(streak: number): MedalInfo {
 
 type ScheduleItem = { date: string; count: number };
 type MonthlyGradeData = { month: string; again: number; hard: number; good: number; easy: number };
-type MasteryItem = { deckId: string; avgEase: number | null; learnedCount: number; newCount: number };
+type MasteryItem = { deckId: string; masteryPct: number | null; learnedCount: number; newCount: number };
 type GradeCard = { cardId: string; deckId: string; deckName: string; frontContent: string; gradeCount: number; totalCount: number; avgResponseTimeMs: number | null; archived: boolean };
 type GradeTotals = { again: number; hard: number; good: number; easy: number };
 type GradeAvgTimes = { again: number | null; hard: number | null; good: number | null; easy: number | null };
@@ -515,7 +515,7 @@ function MonthBarChart({
 
 function DeckMasteryRow({ deck, mastery, theme, onPress }: { deck: Deck; mastery: MasteryItem; theme: AppTheme; onPress: () => void }) {
   const { t } = useTranslation();
-  const pct = easeMasteryPercent(mastery.avgEase);
+  const pct = mastery.masteryPct ?? 0;
   const color = masteryColor(pct);
 
   return (

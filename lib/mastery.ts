@@ -6,7 +6,7 @@ import { FILTER_COLORS } from '@/lib/theme';
 const EASE_MIN = 1.3;
 const EASE_MAX = 3.0;
 
-/** 現行の指標：easeFactor（＝難易度）を 0〜100% に直す。デッキの値はカードごとの値の平均（一次式なので AVG してから直しても同じ） */
+/** 易しさ：easeFactor（＝FSRS の難易度）を 0〜100% に直す（カード統計だけで使用。デッキ別習熟度は 2026-11-21 に安定度へ置き換えた） */
 export function easeMasteryPercent(ease: number | null): number {
   if (ease == null) return 0;
   return Math.max(0, Math.min(100, Math.round(((ease - EASE_MIN) / (EASE_MAX - EASE_MIN)) * 100)));
@@ -16,8 +16,9 @@ export function easeMasteryPercent(ease: number | null): number {
 export const STABILITY_FULL_DAYS = 365;
 
 /**
- * 検討中の指標（案A）：安定度（日）を対数で 0〜100% に直す（1日＝0%・STABILITY_FULL_DAYS 以上＝100%）。
- * ⚠️ 一次式ではないので、デッキの値にするなら「カードごとに％を出してから平均」にする（安定度を先に平均すると即答を続けた数枚に引っ張られる）。
+ * 習熟度（デッキ別習熟度・カード統計の安定度）：安定度（日）を対数で 0〜100% に直す（1日＝0%・STABILITY_FULL_DAYS 以上＝100%）。
+ * 難易度（易しさ）から置き換えた理由＝一度「再考」を付けたカードは「正解」「即答」を続けても難易度がほとんど戻らず、デッキの値が上がらなかった（2026-11-21）。
+ * ⚠️ 一次式ではないので、デッキの値は「カードごとに％を出してから平均」にする（安定度を先に平均すると即答を続けた数枚に引っ張られる）。
  */
 export function stabilityMasteryPercent(stabilityDays: number | null): number {
   if (stabilityDays == null || stabilityDays <= 1) return 0;

@@ -246,24 +246,8 @@ export default function StudySettingsScreen() {
   // 見出しの文字は各カードの sectionLabel（sm・600）のまま＝共通部品の既定（lg・700）を上書きする。
   const sectionTitleStyle = [styles.sectionLabel, { fontSize: theme.fontSize.sm }];
 
-  // 053：FSRS のプリセット（長期/標準/試験前＝保持率の昇順に並ぶ）。いまの保持率がプリセットに無い
-  // （スライダーで細かく決めた）ときは、H＝それより小さい中で最も近いプリセット／L＝大きい中で最も近いプリセット。
+  // FSRS のプリセット（気楽/標準/集中＝保持率の昇順）。2026-11-21 から保持率の行と1フォーカス（読み上げの速度と同じ）＝1/2/3 で選ぶ
   const FSRS_PRESET_ORDER: FsrsPreset[] = ['longTerm', 'standard', 'exam'];
-  const fsrsPresetKeys: SettingsFocusHandlers = {
-    onLeft: () => {
-      const p = fsrsPreset
-        ? stepOption(FSRS_PRESET_ORDER, fsrsPreset, -1)
-        : [...FSRS_PRESET_ORDER].reverse().find((k) => FSRS_PRESET_RETENTION[k] < fsrsDesiredRetention);
-      if (p && p !== fsrsPreset) handleFsrsPresetSelect(p);
-    },
-    onRight: () => {
-      const p = fsrsPreset
-        ? stepOption(FSRS_PRESET_ORDER, fsrsPreset, 1)
-        : FSRS_PRESET_ORDER.find((k) => FSRS_PRESET_RETENTION[k] > fsrsDesiredRetention);
-      if (p && p !== fsrsPreset) handleFsrsPresetSelect(p);
-    },
-    onSelect: (i) => { const p = FSRS_PRESET_ORDER[i]; if (p && p !== fsrsPreset) handleFsrsPresetSelect(p); },
-  };
 
   const shortcutSections = [
     { title: t('shortcut.catFocus'), items: [
@@ -1016,37 +1000,14 @@ export default function StudySettingsScreen() {
         />
         </SettingsFocusRow>
         {!isCollapsed('fsrs') && (<>
-        {/* プリセット */}
-        <SettingsFocusRow {...fsrsPresetKeys}>
-        <View style={[styles.segmented, { backgroundColor: theme.colors.background }]}>
-          {(['longTerm', 'standard', 'exam'] as FsrsPreset[]).map((preset) => {
-            const active = FSRS_PRESET_RETENTION[preset] === fsrsDesiredRetention;
-            const labelKey = ({
-              exam: 'settings.fsrsPresetFocus',
-              standard: 'settings.fsrsPresetStandard',
-              longTerm: 'settings.fsrsPresetLongTerm',
-            } as const)[preset];
-            return (
-              <Pressable
-                key={preset}
-                style={[styles.segment, active && { backgroundColor: theme.colors.surface }]}
-                onPress={() => handleFsrsPresetSelect(preset)}
-              >
-                <Text style={[
-                  styles.segmentText,
-                  { color: active ? theme.colors.primary : theme.colors.textSecondary, fontSize: theme.fontSize.sm },
-                  active && styles.segmentTextActive,
-                ]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
-                  {t(labelKey)}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        </SettingsFocusRow>
-
-        {/* 目標保持率 */}
-        <SettingsFocusRow style={{ gap: 6 }} {...sliderKeys('retention')}>
+        {/* 目標保持率＋3択のプリセット（読み上げの速度と同じ形・2026-11-21）＝値の行が上・3択が下。
+            1フォーカスにまとめる＝H/L で 1%・⇧H/⇧L で 5%・1/2/3 でプリセット・Return でダイアログ。
+            ⓘ の説明は値の行のすぐ下（アイコンの近く）に開く */}
+        <SettingsFocusRow
+          style={{ gap: 6 }}
+          {...sliderKeys('retention')}
+          onSelect={(i) => { const p = FSRS_PRESET_ORDER[i]; if (p && p !== fsrsPreset) handleFsrsPresetSelect(p); }}
+        >
           {sliderRow('retention', (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
               <Text style={[styles.fsrsSubLabel, { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, fontWeight: '600', flexShrink: 1 }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
@@ -1056,6 +1017,31 @@ export default function StudySettingsScreen() {
             </View>
           ), `${Math.round(fsrsDesiredRetention * 100)}%`)}
           {infoBox('retention', 'settings.fsrsRetentionInfo')}
+          <View style={[styles.segmented, { backgroundColor: theme.colors.background }]}>
+            {FSRS_PRESET_ORDER.map((preset) => {
+              const active = FSRS_PRESET_RETENTION[preset] === fsrsDesiredRetention;
+              const labelKey = ({
+                exam: 'settings.fsrsPresetFocus',
+                standard: 'settings.fsrsPresetStandard',
+                longTerm: 'settings.fsrsPresetLongTerm',
+              } as const)[preset];
+              return (
+                <Pressable
+                  key={preset}
+                  style={[styles.segment, active && { backgroundColor: theme.colors.surface }]}
+                  onPress={() => handleFsrsPresetSelect(preset)}
+                >
+                  <Text style={[
+                    styles.segmentText,
+                    { color: active ? theme.colors.primary : theme.colors.textSecondary, fontSize: theme.fontSize.sm },
+                    active && styles.segmentTextActive,
+                  ]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+                    {t(labelKey)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </SettingsFocusRow>
         </>)}
       </SettingsFocusGroup>

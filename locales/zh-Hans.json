@@ -913,7 +913,8 @@
     "mergeConfirm": "追加・覆盖",
     "mergeSuccess": "已追加或覆盖“{{name}}”",
     "settingsSyncTitle": "设置同步",
-    "settingsSyncInfo": "开启：与其他设备同步\n关闭：只在本设备上设置\n※ 从关闭改回开启时，会替换为 iCloud 上的设置\n※ 目标记忆保持率和每日目标张数始终同步（各设备不同时，学习记录的含义会改变）\n※ 键盘快捷键、Liquid Glass、朗读声音，以及排序和筛选等在各个界面切换的状态，由每台设备各自保存",
+    "settingsSyncFsrs": "FSRS 目标记忆保持率",
+    "settingsSyncInfo": "开启：与其他设备同步\n关闭：只在本设备上设置\n※ 从关闭改回开启时，会替换为 iCloud 上的设置\n※ FSRS 目标记忆保持率和每日目标张数始终同步（各设备不同时，学习记录的含义会改变）\n※ 键盘快捷键、Liquid Glass、朗读声音，以及排序和筛选等在各个界面切换的状态，由每台设备各自保存",
     "settingsSyncAlways": "始终同步",
     "settingsSyncOffNote": "iCloud 同步已关闭，因此不会生效"
   },

@@ -957,7 +957,8 @@
     "mergeConfirm": "Combinar",
     "mergeSuccess": "«{{name}}» combinado",
     "settingsSyncTitle": "Sincronización de ajustes",
-    "settingsSyncInfo": "Activado: sincronizar con tus otros dispositivos\nDesactivado: ajustar solo en este dispositivo\n※ Al volver a activarlo, se reemplaza por los ajustes de iCloud\n※ La retención deseada y el objetivo diario de tarjetas siempre se sincronizan (si difieren entre dispositivos, tus registros de estudio cambian de significado)\n※ Los atajos de teclado, Liquid Glass, la voz de lectura y lo que cambias en cada pantalla, como el orden y los filtros, son de cada dispositivo",
+    "settingsSyncFsrs": "Retención deseada de FSRS",
+    "settingsSyncInfo": "Activado: sincronizar con tus otros dispositivos\nDesactivado: ajustar solo en este dispositivo\n※ Al volver a activarlo, se reemplaza por los ajustes de iCloud\n※ La retención deseada de FSRS y el objetivo diario de tarjetas siempre se sincronizan (si difieren entre dispositivos, tus registros de estudio cambian de significado)\n※ Los atajos de teclado, Liquid Glass, la voz de lectura y lo que cambias en cada pantalla, como el orden y los filtros, son de cada dispositivo",
     "settingsSyncAlways": "Siempre sincronizado",
     "settingsSyncOffNote": "No funciona porque la sincronización con iCloud está desactivada"
   },

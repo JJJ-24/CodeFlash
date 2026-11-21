@@ -955,7 +955,8 @@
     "mergeConfirm": "Merge",
     "mergeSuccess": "Merged \"{{name}}\"",
     "settingsSyncTitle": "Settings Sync",
-    "settingsSyncInfo": "On: sync with your other devices\nOff: set it on this device only\n※ Turning an item back on replaces it with the settings in iCloud\n※ Desired retention and the daily card goal always sync (if they differ between devices, your study records mean different things)\n※ Keyboard shortcuts, Liquid Glass, the reading voice, and what you switch on each screen, such as sorting and filters, stay per device",
+    "settingsSyncFsrs": "FSRS Desired Retention",
+    "settingsSyncInfo": "On: sync with your other devices\nOff: set it on this device only\n※ Turning an item back on replaces it with the settings in iCloud\n※ FSRS desired retention and the daily card goal always sync (if they differ between devices, your study records mean different things)\n※ Keyboard shortcuts, Liquid Glass, the reading voice, and what you switch on each screen, such as sorting and filters, stay per device",
     "settingsSyncAlways": "Always synced",
     "settingsSyncOffNote": "Not working because iCloud Sync is off"
   },

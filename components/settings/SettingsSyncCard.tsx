@@ -19,14 +19,15 @@ import { MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
  *   トグル自体は触れる＝同期を ON にしたときにどうするかを前もって決められる。
  */
 
-/** 一覧の行の名前（既存の設定画面の呼び方にそろえる） */
+/** 一覧の行の名前（既存の設定画面の呼び方にそろえる。FSRS だけ例外） */
 const LABEL_KEYS: Record<SettingsSyncGroupId, string> = {
   display: 'settings.display',
   notifications: 'notification.title',
   studyTimer: 'settings.studyTimer',
   fullscreen: 'settings.studyStartFullscreen',
   speech: 'settings.speech',
-  fsrs: 'settings.fsrsRetention',
+  // 学習設定では見出し「FSRSカスタマイズ」の下なので「目標保持率」で通じるが、この一覧は文脈が無く隣の「1日の目標枚数」と紛れる＝同期の画面だけ FSRS を付ける
+  fsrs: 'sync.settingsSyncFsrs',
   studyGoal: 'settings.studyGoal',
 };
 

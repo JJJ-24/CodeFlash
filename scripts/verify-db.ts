@@ -49,10 +49,10 @@ const { createCard, updateCardSortOrders, deleteCard } = require('@/lib/database
 const { createTag, addTagToCard, updateTagSortOrders } = require('@/lib/database/tags');
 const { updateDeckSortOrders } = require('@/lib/database/decks');
 const { listDecksInBackup, mergeDeckFromBackup, inspectBackupReplace } = require('@/lib/sync/deckMerge');
-const { upsertAppSetting, getAppSettings, seedAppSettingsSilently } = require('@/lib/database/appSettings');
+const { upsertAppSetting, getAppSettings, seedAppSettingsSilently, maxPendingSeq, clearPendingUpTo, clearPendingForKeys, getPendingKeys } = require('@/lib/database/appSettings');
 const { replaceLocalDataFromDownloadedDb, SYNC_TABLES } = require('@/lib/sync/replaceTables');
 const { decideDirection } = require('@/lib/sync/direction');
-const { SYNC_TRACKED_TABLES, SETTINGS_SYNC_TABLES, DATA_SYNC_TABLES } = require('@/lib/database/schema');
+const { SYNC_TRACKED_TABLES, SETTINGS_SYNC_TABLES, DATA_SYNC_TABLES, PENDING_SCHEDULES_KEY } = require('@/lib/database/schema');
 const { SETTINGS_SYNC_GROUPS, syncedKeys, groupOfKey, planApplyFromDb, planSeed } = require('@/lib/settingsSyncGroups');
 const { SETTINGS_ASYNC_STORAGE_KEYS } = require('@/lib/settings-keys');
 
@@ -1566,6 +1566,77 @@ async function main() {
     decideDirection('auto', remote33, local33, 1, 10, 900, 'A:900'), 'upload');
   eq('相手に新しい版があり、この端末に変更が無ければ download', decideDirection('auto', remote33, { ...local33, version: 10 }, 1, 10, 900, 'A:900'), 'download');
   eq('相手が追いついている版のままなら、この端末の変更を upload', decideDirection('auto', remote33, local33, 1, 10, 1000, 'B:1000'), 'upload');
+
+
+  // ===========================================================================
+  console.log('\n[T34] 066 Phase 2・上げていない設定の印と、ダウンロードでの書き戻し');
+  // ===========================================================================
+  saveSettingsSyncToggle('notifications', true);
+  const sched34 = (h: number, label: string) => ({ hour: h, minute: 0, weekdays: [], label, enabled: true, onlyIfGoalUnmet: false });
+  const db34 = makeDb();
+  await migrateDbIfNeeded(db34);
+  await upsertAppSetting(db34, '@codeflash_fsrs_retention', '0.9');
+  await upsertAppSetting(db34, '@codeflash_theme', 'light');
+  eq('設定を DB に写すと印が付く', await getPendingKeys(db34), ['@codeflash_fsrs_retention', '@codeflash_theme']);
+  await upsertAppSetting(db34, '@codeflash_fsrs_retention', '0.9');
+  eq('同じ値なら書かない＝印も付け直さない（順番が変わらない）', await getPendingKeys(db34), ['@codeflash_fsrs_retention', '@codeflash_theme']);
+  await upsertAppSetting(db34, '@codeflash_fsrs_retention', '0.95');
+  eq('変えたら印が新しい番号で付け直される（後ろへ）', await getPendingKeys(db34), ['@codeflash_theme', '@codeflash_fsrs_retention']);
+  await seedAppSettingsSilently(db34, [['@codeflash_font_size', 'large']]);
+  eq('変更として数えずに置く処理（seed）では印が付かない', await getPendingKeys(db34), ['@codeflash_theme', '@codeflash_fsrs_retention']);
+  await createSchedule(db34, sched34(7, 'A の朝'));
+  check('スケジュールを変えるとスケジュールの印が付く', (await getPendingKeys(db34)).includes(PENDING_SCHEDULES_KEY));
+
+  // アップロード：始めた時点までの印だけ消す
+  const seq34 = await maxPendingSeq(db34);
+  await upsertAppSetting(db34, '@codeflash_card_theme', 'blue');  // アップロード中に変えた
+  await clearPendingUpTo(db34, seq34);
+  eq('アップロード後：始めた時点までの印は消え、アップロード中に付いた印は残る', await getPendingKeys(db34), ['@codeflash_card_theme']);
+  await clearPendingUpTo(db34, await maxPendingSeq(db34));
+
+  // ダウンロード：上げていない設定は書き戻す（相手の値に戻さない）
+  await upsertAppSetting(db34, '@codeflash_fsrs_retention', '0.85');   // この端末で変えた（上げていない）
+  await createSchedule(db34, sched34(9, 'A の追加'));                  // この端末で変えた（上げていない）
+  const remote34 = `${require('node:os').tmpdir()}/verify-db-066-${Date.now()}.db`;
+  require('node:fs').rmSync(remote34, { force: true });
+  const other34 = makeDb();
+  await migrateDbIfNeeded(other34);
+  await upsertAppSetting(other34, '@codeflash_fsrs_retention', '0.97');
+  await upsertAppSetting(other34, '@codeflash_theme', 'dark');          // この端末は上げ済みの値＝相手の値を採る
+  await createSchedule(other34, sched34(21, 'B の夜'));
+  await createDeck(other34, { name: 'B のデッキ', description: '', language: 'ja' });
+  other34.raw.exec(`VACUUM INTO '${remote34}'`);
+  const st34 = async () => (await db34.getFirstAsync('SELECT localVersion, dataVersion FROM sync_state WHERE id = 1')) as { localVersion: number; dataVersion: number };
+  const r34 = await replaceLocalDataFromDownloadedDb(db34, remote34, { keepPendingSettings: true });
+  const set34 = await getAppSettings(db34);
+  eq('上げていない設定はこの端末の値のまま', set34.get('@codeflash_fsrs_retention'), '0.85');
+  eq('上げ済みの設定は相手の値になる', set34.get('@codeflash_theme'), 'dark');
+  eq('上げていないスケジュールはこの端末のもの（丸ごと）', (await getAllSchedules(db34)).map((x: { label: string }) => x.label), ['A の朝', 'A の追加']);
+  eq('設定以外（デッキ）は相手の版', (await getAllDecks(db34)).map((d: { name: string }) => d.name), ['B のデッキ']);
+  eq('書き戻したものには印が付き直る（次の同期で上がる）', (await getPendingKeys(db34)).sort(), ['@codeflash_fsrs_retention', PENDING_SCHEDULES_KEY].sort());
+  const after34 = await st34();
+  check('返す番号は書き戻す前＝書き戻しのぶん localVersion が先へ進んでいる（次の同期で上がる）', after34.localVersion > r34.version);
+  eq('書き戻しでは dataVersion は進まない', after34.dataVersion, r34.dataVersion);
+
+  // 書き戻しで相手と同じ値になるなら書かない（印も残らない）
+  const db34s = makeDb();
+  await migrateDbIfNeeded(db34s);
+  await upsertAppSetting(db34s, '@codeflash_theme', 'dark');
+  await replaceLocalDataFromDownloadedDb(db34s, remote34, { keepPendingSettings: true });
+  eq('相手と同じ値なら書き戻さない＝印も残らない', await getPendingKeys(db34s), []);
+
+  // 自動バックアップからの「すべて置き換え」（keepPendingSettings なし）は書き戻さず、印も消す
+  const db34r = makeDb();
+  await migrateDbIfNeeded(db34r);
+  await upsertAppSetting(db34r, '@codeflash_fsrs_retention', '0.85');
+  await replaceLocalDataFromDownloadedDb(db34r, remote34);
+  eq('すべて置き換え：バックアップの値になる', (await getAppSettings(db34r)).get('@codeflash_fsrs_retention'), '0.97');
+  eq('すべて置き換え：印は残らない', await getPendingKeys(db34r), []);
+  require('node:fs').rmSync(remote34, { force: true });
+
+  // 「設定の同期」で項目を OFF にしたら、その項目の印を消す（OFF の端末は書き戻さない）
+  await clearPendingForKeys(db34, [PENDING_SCHEDULES_KEY]);
+  eq('OFF にした項目の印だけ消える', await getPendingKeys(db34), ['@codeflash_fsrs_retention']);
 
   report();
 }

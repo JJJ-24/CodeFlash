@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useEffect } from 'react';
 
-import { getAppSettings, seedAppSettingsSilently, upsertAppSetting } from '@/lib/database/appSettings';
+import { clearPendingForKeys, getAppSettings, seedAppSettingsSilently, upsertAppSetting } from '@/lib/database/appSettings';
+import { PENDING_SCHEDULES_KEY } from '@/lib/database/schema';
 import { discardLocalSchedules, stashSchedulesLocally } from '@/lib/database/notifications';
 import { cancelAllScheduledNotifications, scheduleFromDb, syncBreakEndNotification } from '@/lib/notifications';
 import { onSettingWritten } from '@/lib/settingsWriteHook';
@@ -130,13 +131,21 @@ export function useSettingsSyncBridge(db: SQLiteDatabase): void {
  */
 export function setSettingsSyncGroupEnabled(id: SettingsSyncGroupId, enabled: boolean): Promise<void> {
   const db = attachedDb;
+  // 066：OFF にした項目の「上げていない」印は消す＝OFF の端末はダウンロードのときに DB へ書き戻さない
+  // （書き戻すと次のアップロードで ON の端末へ配られる＝「OFF は DB に書かない」の約束が崩れる）
+  const pendingKeysOf = (gid: SettingsSyncGroupId): string[] => [
+    ...(SETTINGS_SYNC_GROUPS.find((g) => g.id === gid)?.keys ?? []),
+    ...(gid === 'notifications' ? [PENDING_SCHEDULES_KEY] : []),
+  ];
   if (id === 'notifications' && !enabled) {
     return enqueue(async () => {
       if (db) await stashSchedulesLocally(db);
+      if (db) await clearPendingForKeys(db, pendingKeysOf(id));
       saveSettingsSyncToggle(id, false);
     });
   }
   saveSettingsSyncToggle(id, enabled);
+  if (!enabled && db) return enqueue(() => clearPendingForKeys(db, pendingKeysOf(id)));
   if (!enabled || !db) return Promise.resolve();
   return enqueue(async () => {
     if (id === 'notifications') await discardLocalSchedules();

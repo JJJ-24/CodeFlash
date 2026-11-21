@@ -318,6 +318,41 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
       `CREATE TRIGGER IF NOT EXISTS sd_${t}_d AFTER DELETE ON ${t} BEGIN ${dataBumpBody} END;\n`;
   }
   await db.execAsync(dataTriggerSql);
+
+  // === 066 Phase 2：まだ iCloud に上げていない設定の印（端末だけ）===
+  // 設定の写しが変わったら、どのキーかをトリガーで控える（書き込みと同じ文の中＝食い違わない）。
+  // ダウンロードで DB ファイルを入れ替えるとき、印の付いたキーはこの端末の値で書き戻す（lib/sync/replaceTables.ts）。
+  // 通知のスケジュールはテーブル丸ごと1つの印（PENDING_SCHEDULES_KEY）。
+  // ⚠️ SYNC_TABLES（入れ替え）にも SYNC_TRACKED_TABLES（変更の追跡）にも入れない＝ダウンロードで消えず、
+  //    印を付けても同期は始まらない（設定の行のほうのトリガーで始まる）。
+  // seq は AUTOINCREMENT＝番号を使い回さない（アップロードが終わったら「始めた時点の番号以下」だけ消すため）。
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS sync_pending_settings (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      key TEXT NOT NULL UNIQUE
+    );
+    CREATE TRIGGER IF NOT EXISTS sp_app_settings_i AFTER INSERT ON app_settings BEGIN
+      DELETE FROM sync_pending_settings WHERE key = NEW.key;
+      INSERT INTO sync_pending_settings (key) VALUES (NEW.key);
+    END;
+    CREATE TRIGGER IF NOT EXISTS sp_app_settings_u AFTER UPDATE ON app_settings BEGIN
+      DELETE FROM sync_pending_settings WHERE key = NEW.key;
+      INSERT INTO sync_pending_settings (key) VALUES (NEW.key);
+    END;
+    CREATE TRIGGER IF NOT EXISTS sp_app_settings_d AFTER DELETE ON app_settings BEGIN
+      DELETE FROM sync_pending_settings WHERE key = OLD.key;
+      INSERT INTO sync_pending_settings (key) VALUES (OLD.key);
+    END;
+  `);
+  let pendingSchedSql = '';
+  for (const k of ['i', 'u', 'd']) {
+    const ev = k === 'i' ? 'INSERT' : k === 'u' ? 'UPDATE' : 'DELETE';
+    pendingSchedSql +=
+      `CREATE TRIGGER IF NOT EXISTS sp_notification_schedules_${k} AFTER ${ev} ON notification_schedules BEGIN ` +
+      `DELETE FROM sync_pending_settings WHERE key = '${PENDING_SCHEDULES_KEY}'; ` +
+      `INSERT INTO sync_pending_settings (key) VALUES ('${PENDING_SCHEDULES_KEY}'); END;\n`;
+  }
+  await db.execAsync(pendingSchedSql);
 }
 
 /**
@@ -336,3 +371,6 @@ export const SETTINGS_SYNC_TABLES: readonly string[] = ['app_settings', 'notific
 
 /** 066：設定以外の同期するテーブル（dataVersion を進める）。新しいユーザーデータのテーブルは自動でこちらに入る */
 export const DATA_SYNC_TABLES: readonly string[] = SYNC_TRACKED_TABLES.filter((t) => !SETTINGS_SYNC_TABLES.includes(t));
+
+/** 066：通知のスケジュールの「上げていない」印のキー（設定のキー＝AsyncStorage のキーと重ならない名前） */
+export const PENDING_SCHEDULES_KEY = '#notification_schedules';

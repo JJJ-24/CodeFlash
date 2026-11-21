@@ -1,7 +1,7 @@
 # 066 設定の同期で、この端末の設定の変更を上書きしない（キーごとに残す）
 
 **フェーズ:** Phase 0〜4
-**ステータス:** 起票（2026-11-21）・Phase 0 完了（2026-11-21）・Phase 1 完了（2026-11-21）
+**ステータス:** 起票（2026-11-21）・Phase 0 完了（2026-11-21）・Phase 1 完了（2026-11-21）・Phase 2 完了（2026-11-21）
 **要ネイティブ再ビルド:** 不要（JS だけ）
 **DB 変更:** あり（`sync_state` に `dataVersion`・`dataChangedAt` 列＋設定以外のテーブルに追加のトリガー／端末だけのテーブル `sync_pending_settings`）
 **依存:** 014（iCloud 同期）・064（設定の iCloud 同期＝`app_settings`・`notification_schedules` の同期）
@@ -106,13 +106,19 @@
 - [x] 判定（`decideDirection`・`isRemoteNew`・`remoteMetaId`）と `SYNC_SCHEMA_VERSION`・`SyncAction`・`SchemaVersionMismatchError`・`NoRemoteBackupError` を `lib/sync/direction.ts` へ切り出した（中身は変えていない・`syncEngine.ts` から再エクスポート）
 - [x] `verify:db` T33：デッキの作成で両方進む／設定の写し・スケジュールの変更は `localVersion` だけ／`seedAppSettingsSilently` ではどちらも動かない／テーブルの一覧の対応（設定＋設定以外＝全部＝入れ替えるテーブル）／旧 DB から更新しても列が足されてトリガーで進む／問題3 が今の判定で起きる（Phase 3 で期待値を download に変える）。問題1（入れ替えで相手の値になる）は既存の T28 が確かめている（Phase 2 で期待値を変える）
 
-## Phase 2：上げていない設定を控えて、ダウンロード後に書き戻す
+## Phase 2：上げていない設定を控えて、ダウンロード後に書き戻す（2026-11-21）
 
-- [ ] `sync_pending_settings` テーブル。設定を DB に写すとき（`upsertAppSetting`＝`lib/settingsSync.ts` の `onSettingWritten`・`pushLocalSettingsToDb`）と、スケジュールの読み書き（`lib/database/notifications.ts`）で、同じトランザクションで印を付ける（`seedAppSettingsSilently` では付けない）
-- [ ] アップロードが終わったら、アップロードを始めた時点の `localVersion` 以下の印を消す
-- [ ] ダウンロード：`replaceLocalDataFromDownloadedDb` の同じトランザクションの中で、印の付いたキー・スケジュールをこの端末の値で書き戻す。書き戻しは次の同期で上がるように数える（`syncedVersion` は書き戻しの前の値）
-- [ ] 書き戻した後の反映（`useSettingsSyncBridge`）が、この端末の値のまま変わらないこと（一瞬でも相手の値に戻らない）
-- [ ] 同期のトグルが OFF の項目は対象外（もともと DB に書かない）
+- [x] `sync_pending_settings`（`seq INTEGER PRIMARY KEY AUTOINCREMENT`・`key UNIQUE`）。印は**トリガー**で付ける（`sp_app_settings_*`・`sp_notification_schedules_*`）＝設定の写しへの書き込みと同じ文の中なので食い違わず、書く経路（設定の変更・JSON インポート後の書き直し・スケジュールの追加/変更/削除・インポート）を漏らさない。スケジュールは1つのキー `PENDING_SCHEDULES_KEY`（`#notification_schedules`）
+  - 番号は AUTOINCREMENT＝使い回さない（印が全部消えた後に番号が 1 からやり直すと、アップロード中に付いた印を「始めた時点までの印」と取り違えて消してしまう）
+  - `seedAppSettingsSilently`（変更として数えずに置く）は、置いた行に付いた印をその場で消す
+- [x] アップロード：スナップショットの直前に印の最大の番号を控え（`maxPendingSeq`）、アップロードが終わったらそこまでの印を消す（`clearPendingUpTo`）。アップロード中に付いた印は残り、次の同期で上がる
+- [x] ダウンロード：`replaceLocalDataFromDownloadedDb(db, path, { keepPendingSettings: true })`。入れ替えの前に印の付いたキーの値（DB の写し＝AsyncStorage と同じ値）とスケジュールの行を読み、入れ替えの後に書き戻す（同じトランザクション）。入れ替えのトリガーが付けた印は消し、書き戻した行にだけ印が付き直る。相手と同じ値なら書かない（印も残らない）
+  - 返り値＝**書き戻す前**の `localVersion`・`dataVersion`。`syncEngine` はこれを同期済みとして記録する＝書き戻しのぶん `localVersion` が先へ進み、次の同期で上がる
+  - ⚠️ 値は AsyncStorage ではなく DB の写しから読む（チケットの「決めたこと B」では AsyncStorage としていた）＝印が付くのは写しを書いたときだけなので値は同じで、入れ替えの処理を DB だけで閉じられる（検証から呼べる）
+- [x] 書き戻した後の反映（`useSettingsSyncBridge`）：同じトランザクションで書き戻すので、反映が読む DB は既にこの端末の値＝一瞬でも相手の値に戻らない
+- [x] 自動バックアップからの「すべて置き換え」（`restoreFromLocalBackup`）は `keepPendingSettings` なし＝今までどおりバックアップの時点に戻し、印も消す（戻すのが目的の操作なので、上げていない設定も戻す）
+- [x] 「設定の同期」で項目を OFF にしたら、その項目の印を消す（`clearPendingForKeys`・通知ならスケジュールの印も）＝OFF の端末がダウンロードのときに DB へ書き戻すと、次のアップロードで ON の端末へ配られる
+- [x] `verify:db` T34：印の付き方（同じ値なら付けない・変えたら後ろへ・seed では付かない・スケジュール）／アップロード後の消し方／ダウンロードでの書き戻し（上げていない設定とスケジュールはこの端末の値・上げ済みの設定とデッキは相手の版・印が付き直る・返す番号は書き戻す前・dataVersion は進まない）／相手と同じ値なら書かない／すべて置き換えは書き戻さない／OFF の項目の印を消す。T28 の「入れ替えで相手の値になる」は `keepPendingSettings` なし（すべて置き換え）の確認としてそのまま有効
 
 ## Phase 3：向きの判定と案内
 

@@ -1,6 +1,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 import type { SQLiteDatabase } from "expo-sqlite";
 
+import { clearPendingUpTo, maxPendingSeq } from "@/lib/database/appSettings";
 import { getAllDecks } from "@/lib/database/decks";
 import { getAllTags } from "@/lib/database/tags";
 import {
@@ -519,6 +520,9 @@ export async function syncNow(
     if (direction === "upload") {
       // VACUUM INTO でトランザクション的に一貫した完全コピーを別ファイルに作成。
       // 直接 codeflash.db を上げると WAL の未統合分が抜け落ちる可能性がある。
+      // 066：スナップショットの直前に「上げていない設定」の印の番号を控える＝この番号までの変更は
+      // スナップショットに入っている。アップロードが終わったらここまでの印を消す（後から付いた印は残る）
+      const pendingSeq = await maxPendingSeq(db);
       await createDbSnapshot(db);
       // 参照画像を先に追加アップロード（meta より前）。失敗すれば throw して meta を書かない。
       await uploadReferencedImages(db);
@@ -565,6 +569,8 @@ export async function syncNow(
       } catch {
         // 掃除の失敗で同期全体を失敗させない
       }
+      // 066：上げた設定は「上げていない」ではなくなった
+      await clearPendingUpTo(db, pendingSeq);
       // スナップショット時点の version を同期済みとして記録
       syncedVersion = localInfo.version;
       syncedDataVersion = localInfo.dataVersion;
@@ -588,6 +594,8 @@ export async function syncNow(
         downloadDb(dbFilename),
         transferTimeout,
       );
+      // 入れ替えの直後（設定を書き戻す前）の番号＝同期済みとして記録する値
+      let replaced: { version: number; dataVersion: number } | null = null;
       // 一時コピーは入れ替えの材料に読むだけ＝成功・失敗・中断のどれでも最後に消す
       // （入れ替えはトランザクションで巻き戻るので、失敗してもコピーは要らない）。
       try {
@@ -606,7 +614,8 @@ export async function syncNow(
         // 上書きでローカルの内容が失われる直前に、現在のローカルを端末へ退避（安全網）
         await backupLocalDbBeforeReplace(db);
         // 接続を開いたまま ATTACH でデータを入れ替える（ツリー再マウントを伴わずクラッシュしない）
-        await replaceLocalDataFromDownloadedDb(db, downloadedPath);
+        // 066：まだ上げていないこの端末の設定は、相手の値で上書きせずに書き戻す（keepPendingSettings）
+        replaced = await replaceLocalDataFromDownloadedDb(db, downloadedPath, { keepPendingSettings: true });
       } finally {
         // DETACH 済み（replaceLocalDataFromDownloadedDb の finally）なので消してよい
         await deleteDownloadedDb(dbFilename).catch(() => {});
@@ -624,8 +633,9 @@ export async function syncNow(
       } catch {
         // 画像処理の失敗で同期全体をエラーにしない
       }
-      // 入れ替えでトリガーが version を進めるので、入れ替え後の値を同期済みとして記録
-      const afterReplace = await getLocalChangeInfo(db);
+      // 入れ替えでトリガーが version を進めるので、入れ替え後の値を同期済みとして記録。
+      // 066：設定を書き戻したぶんは含めない（含めると、書き戻した設定が次の同期で上がらない）
+      const afterReplace = replaced ?? (await getLocalChangeInfo(db));
       syncedVersion = afterReplace.version;
       syncedDataVersion = afterReplace.dataVersion;
       // 取り込んだリモート版を「追いついている版」として記録（強制DLで meta 欠落時のみ now/合成IDで代替）

@@ -45,11 +45,16 @@ export async function seedAppSettingsSilently(
     const before = await db.getFirstAsync<{ localVersion: number; localChangedAt: number }>(
       'SELECT localVersion, localChangedAt FROM sync_state WHERE id = 1',
     );
+    const pendingBefore = await maxPendingSeq(db);
     for (const [key, value] of entries) {
       const exists = await db.getFirstAsync<{ x: number }>('SELECT 1 AS x FROM app_settings WHERE key = ?', [key]);
       if (exists) continue;
       await db.runAsync('INSERT INTO app_settings (key, value) VALUES (?, ?)', [key, value]);
       inserted++;
+    }
+    // 066：置いた行に付いた「上げていない」印も消す（変更ではないので、ダウンロードで書き戻す対象にしない）
+    if (inserted > 0) {
+      await db.runAsync('DELETE FROM sync_pending_settings WHERE seq > ?', [pendingBefore]);
     }
     if (inserted > 0 && before) {
       // SET の右辺は更新前の値で評価される＝CASE の localVersion は戻す前の値
@@ -63,4 +68,28 @@ export async function seedAppSettingsSilently(
     }
   });
   return inserted;
+}
+
+// === 066：まだ iCloud に上げていない設定の印（sync_pending_settings・トリガーが付ける）===
+
+/** いま付いている印の最大の番号（無ければ 0）。アップロードを始める直前に読む。 */
+export async function maxPendingSeq(db: SQLiteDatabase): Promise<number> {
+  const row = await db.getFirstAsync<{ m: number | null }>('SELECT MAX(seq) AS m FROM sync_pending_settings');
+  return row?.m ?? 0;
+}
+
+/** アップロードが終わったら、始めた時点までの印を消す（アップロード中に付いた印は残す＝次の同期で上がる）。 */
+export async function clearPendingUpTo(db: SQLiteDatabase, seq: number): Promise<void> {
+  await db.runAsync('DELETE FROM sync_pending_settings WHERE seq <= ?', [seq]);
+}
+
+/** 指定したキーの印を消す（「設定の同期」で項目を OFF にしたとき＝OFF の端末は DB に書き戻さない）。 */
+export async function clearPendingForKeys(db: SQLiteDatabase, keys: readonly string[]): Promise<void> {
+  for (const k of keys) await db.runAsync('DELETE FROM sync_pending_settings WHERE key = ?', [k]);
+}
+
+/** いま印の付いているキー（検証・調査用） */
+export async function getPendingKeys(db: SQLiteDatabase): Promise<string[]> {
+  const rows = await db.getAllAsync<{ key: string }>('SELECT key FROM sync_pending_settings ORDER BY seq');
+  return rows.map((r) => r.key);
 }

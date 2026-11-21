@@ -640,6 +640,19 @@ export async function getCardNextReviewDate(
   return row?.nextReviewDate ?? null;
 }
 
+/** カード統計の習熟度用の値（未学習＝null）。stability が無い行（FSRS 移行前に学習し、その後復習していないカード）は interval で代用する */
+export async function getCardMasteryInputs(
+  db: SQLiteDatabase,
+  cardId: string
+): Promise<{ easeFactor: number; stabilityDays: number | null } | null> {
+  const row = await db.getFirstAsync<{ easeFactor: number; stability: number | null; interval: number | null }>(
+    `SELECT easeFactor, stability, interval FROM reviews WHERE cardId = ?`,
+    [cardId]
+  );
+  if (!row) return null;
+  return { easeFactor: row.easeFactor, stabilityDays: row.stability ?? row.interval ?? null };
+}
+
 /** カードの評価履歴（散布図用・古い順） */
 export async function getCardGradeHistory(
   db: SQLiteDatabase,

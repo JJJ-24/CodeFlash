@@ -16,6 +16,7 @@ import { centeredScrollY } from '@/lib/scrollCenter';
 import { DONUT_CX, DONUT_CY, DONUT_INNER_R, DONUT_R, DONUT_SIZE, donutArcPath } from '@/lib/donut';
 import { DECK_THEME_COLOR, resolveDeckIconColors } from '@/lib/deckIconColors';
 import { scrollTargetForRow } from '@/lib/pickerScroll';
+import { easeMasteryPercent, masteryColor } from '@/lib/mastery';
 import { useTheme, type AppTheme, FILTER_COLORS, GRADE_COLORS, MAX_FONT_MULTIPLIER, SHADOW, themedFrameBorder } from '@/lib/theme';
 import { useResponsiveSize } from '@/lib/useResponsiveSize';
 import { useBlockMetrics } from '@/lib/blockMetrics';
@@ -124,8 +125,6 @@ const BAR_MAX_HEIGHT = 60;
 // 046: 目標ラインの破線1本ぶんの長さと間隔。
 const GOAL_DASH_W = 4;
 const GOAL_DASH_GAP = 3;
-const EASE_MIN = 1.3;
-const EASE_MAX = 3.0;
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 type MedalInfo = { name: IoniconName ; color: string } | null;
@@ -143,18 +142,6 @@ function getStreakMedal(streak: number): MedalInfo {
     }
   }
   return null;
-}
-
-function masteryPercent(avgEase: number | null): number {
-  if (avgEase == null) return 0;
-  return Math.min(100, Math.round(((avgEase - EASE_MIN) / (EASE_MAX - EASE_MIN)) * 100));
-}
-
-function masteryColor(pct: number): string {
-  if (pct >= 90) return '#1976D2';
-  if (pct >= 70) return FILTER_COLORS.learned;
-  if (pct >= 40) return '#FF9800';
-  return '#E53935';
 }
 
 type ScheduleItem = { date: string; count: number };
@@ -528,7 +515,7 @@ function MonthBarChart({
 
 function DeckMasteryRow({ deck, mastery, theme, onPress }: { deck: Deck; mastery: MasteryItem; theme: AppTheme; onPress: () => void }) {
   const { t } = useTranslation();
-  const pct = masteryPercent(mastery.avgEase);
+  const pct = easeMasteryPercent(mastery.avgEase);
   const color = masteryColor(pct);
 
   return (

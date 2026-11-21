@@ -22,6 +22,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 
+import { InfoContent } from '@/components/InfoContent';
 import { HeaderGlassButton } from '@/components/GlassBackButton';
 import { useBandAvoidingStyle } from '@/components/HorizontalSafeAreaLayout';
 import { gradeCountGap, statsPanelWidth, STATS_PANEL_PADDING_H, useDigitEm, useGradeCountFontSize } from '@/components/stats/gradeCountSize';
@@ -30,7 +31,8 @@ import { getCardById } from '@/lib/database/cards';
 import { getDeckById } from '@/lib/database/decks';
 import { resolveDeckIconColors } from '@/lib/deckIconColors';
 import { GRADE_COLORS, MAX_FONT_MULTIPLIER, useTheme } from '@/lib/theme';
-import { getCardGradeHistory, getCardGradeStats, getCardNextReviewDate } from '@/lib/database/reviews';
+import { getCardGradeHistory, getCardGradeStats, getCardMasteryInputs, getCardNextReviewDate } from '@/lib/database/reviews';
+import { easeMasteryPercent, masteryColor, stabilityMasteryPercent } from '@/lib/mastery';
 import { localDateDiffDays, localDateOfStored, localDateStr } from '@/lib/database/utils';
 import type { CardGradeStats } from '@/lib/database/reviews';
 import type { Card, Deck } from '@/types';
@@ -62,6 +64,8 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
   const [stats, setStats] = useState<CardGradeStats | null>(null);
   const [history, setHistory] = useState<{ grade: number; reviewedAt: string }[]>([]);
   const [nextReviewDate, setNextReviewDate] = useState<string | null>(null);
+  const [showMasteryInfo, setShowMasteryInfo] = useState(false);
+  const [masteryInputs, setMasteryInputs] = useState<{ easeFactor: number; stabilityDays: number | null } | null>(null);
   const [card, setCard] = useState<Card | null>(null);
   const [deck, setDeck] = useState<Deck | null>(null);
 
@@ -116,6 +120,7 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
       // 前に開いたカードの名前が一瞬出ないように（数字は loading が隠すが、カードの行は固定部分なので隠れない）
       setCard(null);
       setDeck(null);
+      setShowMasteryInfo(false);
     }
   }
   useEffect(() => {
@@ -124,15 +129,17 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
       getCardGradeStats(db, cardId),
       getCardGradeHistory(db, cardId),
       getCardNextReviewDate(db, cardId),
+      getCardMasteryInputs(db, cardId),
       getCardById(db, cardId).then(async (c) => ({
         c,
         d: c ? await getDeckById(db, c.deckId) : null,
       })),
     ])
-      .then(([s, h, n, { c, d }]) => {
+      .then(([s, h, n, m, { c, d }]) => {
         setStats(s);
         setHistory(h);
         setNextReviewDate(n);
+        setMasteryInputs(m);
         setCard(c);
         setDeck(d);
       })
@@ -164,6 +171,22 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
   const nextReviewUnit = nextReviewDiffDays !== null && nextReviewDiffDays > 1
     ? t('stats.unitDaysLater')
     : '';
+
+  // 習熟度の2つの指標（見比べ用）：現行＝難易度から（表示名は「易しさ」）／案A＝安定度から（lib/mastery.ts）
+  const masteryRows = masteryInputs
+    ? [
+        { key: 'ease', label: t('stats.cardMasteryEase'), pct: easeMasteryPercent(masteryInputs.easeFactor) },
+        {
+          key: 'stability',
+          label: t('stats.cardMasteryStability', {
+            days: masteryInputs.stabilityDays == null ? '—'
+              : masteryInputs.stabilityDays < 10 ? masteryInputs.stabilityDays.toFixed(1)
+              : String(Math.round(masteryInputs.stabilityDays)),
+          }),
+          pct: stabilityMasteryPercent(masteryInputs.stabilityDays),
+        },
+      ]
+    : [];
 
   if (!mounted) return null;
 
@@ -246,6 +269,51 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
                 {t('stats.totalUnit')}
               </Text>
             </Text>
+
+            {/* 習熟度（デッキ別習熟度の1行と同じ形＝デッキの帯はこの値の平均） */}
+            {masteryRows.length > 0 && (
+              <View style={styles.masteryTitleRow}>
+                <Text style={[styles.masteryTitle, { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
+                  {t('stats.cardMasteryTitle')}
+                </Text>
+                {/* ⓘ はアイコンだけで開く・すぐ下に展開（設定の ⓘ と同じ＝塗りで開いていることを示す） */}
+                <Pressable onPress={() => setShowMasteryInfo((v) => !v)} hitSlop={8}>
+                  <Ionicons
+                    name={showMasteryInfo ? 'information-circle' : 'information-circle-outline'}
+                    size={Math.max(theme.fontSize.md, 18)}
+                    color={theme.colors.textTertiary}
+                  />
+                </Pressable>
+              </View>
+            )}
+            {/* 説明は帯（幅 2/3）ではなく枠の幅で出す＝iPhone で帯の幅だと1行が短すぎる */}
+            {masteryRows.length > 0 && showMasteryInfo && (
+              <View style={[styles.masteryInfoBox, { backgroundColor: theme.colors.background }]}>
+                <InfoContent text={t('stats.cardMasteryInfo')} />
+              </View>
+            )}
+            {masteryRows.length > 0 && (
+              <View style={styles.masteryBlock}>
+                {masteryRows.map((r) => {
+                  const color = masteryColor(r.pct);
+                  return (
+                    <View key={r.key}>
+                      <View style={styles.masteryHeader}>
+                        <Text style={[styles.masteryLabel, { color: theme.colors.text, fontSize: theme.fontSize.sm }]} numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
+                          {r.label}
+                        </Text>
+                        <Text style={[styles.masteryPct, { color, fontSize: theme.fontSize.md }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>
+                          {r.pct}%
+                        </Text>
+                      </View>
+                      <View style={[styles.masteryBarBg, { backgroundColor: theme.colors.progressBg }]}>
+                        <View style={[styles.masteryBarFill, { width: `${r.pct}%`, backgroundColor: color }]} />
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
 
             <View style={[styles.sectionSeparator, { backgroundColor: theme.colors.border, marginTop: 12 }]} />
 
@@ -508,6 +576,17 @@ const styles = StyleSheet.create({
   gradeGrid: {
     flexDirection: 'row',
   },
+  // 習熟度（統計タブのデッキ別習熟度の行と同じ帯）
+  // 幅は下の3つ並び（statRow＝3等分）の「正答率の中心〜平均の中心」＝2/3・中央寄せ（端末の幅・文字サイズによらず揃う）
+  masteryBlock: { marginTop: 12, gap: 10, width: `${200 / 3}%`, alignSelf: 'center' },
+  masteryTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12 },
+  masteryTitle: { fontWeight: '700' },
+  masteryInfoBox: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, marginTop: 8 },
+  masteryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 },
+  masteryLabel: { fontWeight: '600', flex: 1, marginRight: 8 },
+  masteryPct: { fontWeight: '700', fontVariant: ['tabular-nums'] },
+  masteryBarBg: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  masteryBarFill: { height: '100%', borderRadius: 4 },
   gradeCell: {
     flex: 1,
     alignItems: 'center',

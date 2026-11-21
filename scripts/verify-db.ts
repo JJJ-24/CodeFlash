@@ -51,7 +51,7 @@ const { updateDeckSortOrders } = require('@/lib/database/decks');
 const { listDecksInBackup, mergeDeckFromBackup, inspectBackupReplace } = require('@/lib/sync/deckMerge');
 const { upsertAppSetting, getAppSettings, seedAppSettingsSilently, maxPendingSeq, clearPendingUpTo, clearPendingForKeys, getPendingKeys } = require('@/lib/database/appSettings');
 const { replaceLocalDataFromDownloadedDb, SYNC_TABLES } = require('@/lib/sync/replaceTables');
-const { decideDirection, localWorkSince } = require('@/lib/sync/direction');
+const { decideDirection, localWorkSince, uploadVersionTime, confirmedUploadedPending } = require('@/lib/sync/direction');
 const { SYNC_TRACKED_TABLES, SETTINGS_SYNC_TABLES, DATA_SYNC_TABLES, PENDING_SCHEDULES_KEY } = require('@/lib/database/schema');
 const { SETTINGS_SYNC_GROUPS, syncedKeys, groupOfKey, planApplyFromDb, planSeed } = require('@/lib/settingsSyncGroups');
 const { SETTINGS_ASYNC_STORAGE_KEYS } = require('@/lib/settings-keys');
@@ -1664,6 +1664,37 @@ async function main() {
   eq('控えが無い（066 へ更新した直後）：今までどおり localVersion で見る（設定だけでも作業あり）',
     localWorkSince({ version: 11, changedAt: 0, dataVersion: 0, dataChangedAt: 0 }, { ...marks35, lastSyncedDataVersion: null, lastDownloadedDataVersion: null }),
     { sinceDownload: true, sinceSync: true });
+
+
+  // ===========================================================================
+  console.log('\n[T36] 066 Phase 3b・上げる版の時刻を作業の時刻で付ける（X）／上げた設定の印を届いたと分かるまで残す（Y）');
+  // ===========================================================================
+  const loc36 = (changedAt: number, dataChangedAt: number) => ({ version: 20, changedAt, dataVersion: 9, dataChangedAt });
+  eq('X：設定だけ変えて上げる版の時刻は、カードなどの作業の時刻（基準の版より古ければ base+1）',
+    uploadVersionTime(loc36(10_050, 9_000), 9_500, 20_000, 9), 9_501);
+  eq('X：カードを変えていれば、その時刻', uploadVersionTime(loc36(10_050, 9_800), 9_500, 20_000, 9), 9_800);
+  eq('X：066 へ更新してから設定以外を変えていない（dataChangedAt=0）→ base+1', uploadVersionTime(loc36(10_050, 0), 9_500, 20_000, 9), 9_501);
+  eq('X：控えが無い（更新直後）→ 今までどおり全部の変更の時刻', uploadVersionTime(loc36(10_050, 9_000), 9_500, 20_000, null), 10_050);
+  eq('X：初めて上げる（base=0）→ 今までどおり（1970 年にしない）', uploadVersionTime(loc36(10_050, 9_000), 0, 20_000, 9), 10_050);
+  eq('X：未来の時刻は now で頭打ち（時計のずれの備えは今までどおり）', uploadVersionTime(loc36(99_999, 99_999), 9_500, 20_000, 9), 20_000);
+
+  // 逆向きのケース：iPhone が 10:05 に設定だけ変えて上げた版（X で時刻は base+1）と、iPad の 10:00 のカード編集
+  const iphoneVer36 = uploadVersionTime(loc36(1005, 800), 900, 2000, 9);  // iPhone の作業は 800・追いついた版は 900
+  const ipadDir36 = decideDirection('auto', { exists: true, meta: { updatedAt: iphoneVer36, deviceId: 'iPhone', schemaVersion: 1 } },
+    { version: 30, changedAt: 1000, dataVersion: 12, dataChangedAt: 1000 }, 1, 29, 900, 'iPhone:900', 11);
+  eq('逆向きのケース：iPad の 10:00 のカード編集は、iPhone の設定だけの版（時刻は 10:05 ではない）に負けない＝upload', ipadDir36, 'upload');
+
+  // Y：届いたかの判定
+  const ent36 = [{ updatedAt: 100, seq: 3 }, { updatedAt: 200, seq: 7 }, { updatedAt: 300, seq: 9 }];
+  eq('Y：相手の版が 200 をもとに → 200 まで届いた（印は 7 まで消す・300 は残す）',
+    confirmedUploadedPending(ent36, { updatedAt: 250, deviceId: 'B', schemaVersion: 1, baseUpdatedAt: 200 }, 'A'), { seq: 7, rest: [{ updatedAt: 300, seq: 9 }] });
+  eq('Y：相手が自分の版を見ないまま上げた（もとが 50）→ 届いていない＝印を残して書き戻す',
+    confirmedUploadedPending(ent36, { updatedAt: 250, deviceId: 'B', schemaVersion: 1, baseUpdatedAt: 50 }, 'A'), null);
+  eq('Y：印の無い版（古いアプリ）→ 届いていない扱い', confirmedUploadedPending(ent36, { updatedAt: 250, deviceId: 'B', schemaVersion: 1 }, 'A'), null);
+  eq('Y：自分の上げた版そのものを取り込む → そこまで届いている',
+    confirmedUploadedPending(ent36, { updatedAt: 300, deviceId: 'A', schemaVersion: 1, baseUpdatedAt: 200 }, 'A'), { seq: 9, rest: [] });
+  eq('Y：同じ時刻でも別の端末の版そのものは「自分の版」ではない',
+    confirmedUploadedPending(ent36, { updatedAt: 300, deviceId: 'B', schemaVersion: 1, baseUpdatedAt: 50 }, 'A'), null);
 
   report();
 }

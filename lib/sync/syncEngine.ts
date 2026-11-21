@@ -35,9 +35,11 @@ import {
   type RemoteDbMeta,
 } from "./icloud";
 import {
+  confirmedUploadedPending,
   decideDirection,
   localWorkSince,
   NoRemoteBackupError,
+  uploadVersionTime,
   remoteMetaId,
   SchemaVersionMismatchError,
   SYNC_SCHEMA_VERSION,
@@ -207,6 +209,8 @@ export async function restoreFromLocalBackup(
   backupPath: string,
 ): Promise<void> {
   await replaceLocalDataFromDownloadedDb(db, backupPath);
+  // 066：すべて置き換えは上げていない設定の印も消す＝上げた版の控えも要らない
+  useSyncStore.getState().setUploadedPending([]);
   await refreshGlobalCaches(db);
 }
 
@@ -523,7 +527,8 @@ export async function syncNow(
       // VACUUM INTO でトランザクション的に一貫した完全コピーを別ファイルに作成。
       // 直接 codeflash.db を上げると WAL の未統合分が抜け落ちる可能性がある。
       // 066：スナップショットの直前に「上げていない設定」の印の番号を控える＝この番号までの変更は
-      // スナップショットに入っている。アップロードが終わったらここまでの印を消す（後から付いた印は残る）
+      // スナップショットに入っている。3b：印はすぐには消さず、相手がこの版をもとにした版を上げてきたら消す
+      // （uploadedPending・confirmedUploadedPending）
       const pendingSeq = await maxPendingSeq(db);
       await createDbSnapshot(db);
       // 参照画像を先に追加アップロード（meta より前）。失敗すれば throw して meta を書かない。
@@ -545,12 +550,14 @@ export async function syncNow(
       //   そのまま base+1 すると未来版を再生産してしまうため、base も now でクランプする。
       //   これにより、時計を正した後の（強制）アップロードは必ず now 以下の正常な時刻になる。
       // changedAt=0（変更が無いまま強制アップロード）のときは now を基準にする。
-      const nowMs = Date.now();
-      const base = sync.lastRemoteUpdatedAt ?? 0;
-      const rawChangedAt = localInfo.changedAt || nowMs;
-      const effectiveUpdatedAt = Math.max(
-        Math.min(rawChangedAt, nowMs),
-        Math.min(base, nowMs) + 1,
+      // 066 3b：基準の時刻は「設定以外の作業の時刻」（dataChangedAt）＝相手が自分の作業の時刻と比べる LWW が
+      // 作業どうしの比較になる（設定だけ変えて上げた版が、相手のまだ上げていないカード編集に時刻で勝たない）。
+      // 計算は uploadVersionTime（lib/sync/direction.ts）。
+      const effectiveUpdatedAt = uploadVersionTime(
+        localInfo,
+        sync.lastRemoteUpdatedAt ?? 0,
+        Date.now(),
+        sync.lastSyncedDataVersion,
       );
       const meta: RemoteDbMeta = {
         updatedAt: effectiveUpdatedAt,
@@ -571,8 +578,10 @@ export async function syncNow(
       } catch {
         // 掃除の失敗で同期全体を失敗させない
       }
-      // 066：上げた設定は「上げていない」ではなくなった
-      await clearPendingUpTo(db, pendingSeq);
+      // 066 3b：上げた版と印の番号を控える（印はまだ消さない＝相手が自分の版を見ないまま上書きしたら書き戻す）
+      if (pendingSeq > 0) {
+        sync.setUploadedPending([...useSyncStore.getState().uploadedPending, { updatedAt: meta.updatedAt, seq: pendingSeq }]);
+      }
       // スナップショット時点の version を同期済みとして記録
       syncedVersion = localInfo.version;
       syncedDataVersion = localInfo.dataVersion;
@@ -612,6 +621,18 @@ export async function syncNow(
           }
           // ここからローカルを書き換える＝この瞬間だけ短時間ブロックする。
           sync.setStatus("syncing", "download");
+        }
+        // 066 3b：取り込む版がこの端末の上げた版をもとにしていれば、上げた設定は相手に届いている＝
+        // その版までの印を消す（書き戻すと相手の新しい変更を戻してしまう）。強制ダウンロードは印を全部消す
+        // （入れ替えで消える）ので控えも空にする
+        if (action === "download") {
+          sync.setUploadedPending([]);
+        } else if (remote.meta) {
+          const confirmed = confirmedUploadedPending(useSyncStore.getState().uploadedPending, remote.meta, sync.deviceId);
+          if (confirmed) {
+            await clearPendingUpTo(db, confirmed.seq);
+            sync.setUploadedPending(confirmed.rest);
+          }
         }
         // 上書きでローカルの内容が失われる直前に、現在のローカルを端末へ退避（安全網）
         await backupLocalDbBeforeReplace(db);

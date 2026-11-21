@@ -207,3 +207,54 @@ export function localWorkSince(
       : marks.lastSyncedVersion != null && local.version > marks.lastSyncedVersion;
   return { sinceDownload, sinceSync };
 }
+
+/**
+ * アップロードする版の時刻（`meta.updatedAt`）。式と時計のずれへの備えは `syncEngine.ts` のアップロードの
+ * コメントのとおり：`max(min(基準, now), min(base, now) + 1)`。
+ *
+ * 066 3b：基準は**設定以外の作業の時刻**（`dataChangedAt`）。相手はこの時刻を自分の作業の時刻
+ * （`dataChangedAt`）と比べる（`decideDirection`）ので、作業どうしの比較になる＝設定だけ変えて上げた版が、
+ * 相手のまだ上げていないカード編集に時刻で勝たない。設定だけの変更なら `base + 1`（追いついた版のすぐ後）。
+ * `dataChangedAt` が 0（066 へ更新してから設定以外を一度も変えていない）も設定だけの変更と同じ `base + 1`。
+ * 今までどおり（全部の変更の時刻）にする場合：
+ * - `dataVersion` の控えが無い（066 へ更新した直後）
+ * - 追いついた版が無い（`base === 0`＝初めて上げる）＝`base + 1` が 1970 年になってしまう
+ */
+export function uploadVersionTime(
+  local: LocalChangeInfo,
+  base: number,
+  now: number,
+  lastSyncedDataVersion: number | null,
+): number {
+  const useData = lastSyncedDataVersion != null && base > 0;
+  const raw = useData ? local.dataChangedAt : local.changedAt || now;
+  const clampedBase = Math.min(base, now) + 1;
+  if (useData && raw === 0) return clampedBase;
+  return Math.max(Math.min(raw, now), clampedBase);
+}
+
+/**
+ * 066 3b：取り込む版が、この端末の上げた版をもとにしているか＝上げた設定が相手に届いているか。
+ * 届いていれば、その版の時点までの「上げていない設定」の印を消してよい（書き戻すと相手の新しい変更を戻してしまう）。
+ * 届いていなければ印を残す＝ダウンロードで書き戻し、次の同期で上げ直す（相手が自分の版を見ないまま上書きしていた）。
+ *
+ * - 相手の版の `baseUpdatedAt` が、上げた版のどれかの時刻と同じ → その版まで届いている
+ * - 自分の上げた版そのもの（同じ端末・同じ時刻）を取り込む → その版まで届いている
+ * 上げた版は古い順に並んでいて、後の版は前の版を含む＝見つかった版より前の版も届いている。
+ *
+ * @returns 消してよい印の番号の上限と、残りの上げた版（届いていなければ null）
+ */
+export function confirmedUploadedPending<T extends { updatedAt: number; seq: number }>(
+  entries: readonly T[],
+  meta: RemoteDbMeta,
+  deviceId: string,
+): { seq: number; rest: T[] } | null {
+  let idx = -1;
+  entries.forEach((e, i) => {
+    const base = meta.baseUpdatedAt != null && e.updatedAt === meta.baseUpdatedAt;
+    const own = meta.deviceId === deviceId && e.updatedAt === meta.updatedAt;
+    if (base || own) idx = i;
+  });
+  if (idx < 0) return null;
+  return { seq: entries[idx].seq, rest: entries.slice(idx + 1) };
+}

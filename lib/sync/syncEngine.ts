@@ -4,6 +4,7 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import { clearPendingUpTo, maxPendingSeq } from "@/lib/database/appSettings";
 import { getAllDecks } from "@/lib/database/decks";
 import { getAllTags } from "@/lib/database/tags";
+import { purgeExpiredTrash } from "@/lib/database/trash";
 import {
   cleanupOrphanImages,
   ensureImageDir,
@@ -211,6 +212,9 @@ export async function restoreFromLocalBackup(
   await replaceLocalDataFromDownloadedDb(db, backupPath);
   // 066：すべて置き換えは上げていない設定の印も消す＝上げた版の控えも要らない
   useSyncStore.getState().setUploadedPending([]);
+  // 067：ゴミ箱もバックアップの時点に戻る。期限は「今」で判定する＝期限切れはここで消す
+  // （次の起動まで件数に数えられないように）。作業には数えない。
+  await purgeExpiredTrash(db).catch(() => 0);
   await refreshGlobalCaches(db);
 }
 
@@ -651,6 +655,8 @@ export async function syncNow(
       sync.bumpDataRevision();
       // 新しい DB が参照する画像を取得し、参照されなくなったローカル画像を掃除する。
       // どちらも best-effort（DB は入れ替え済み＝データは安全。画像不足は次回同期で回復）。
+      // 067：入れ替えたゴミ箱の期限切れを消す（作業に数えない）。画像の掃除より前＝消えた行の画像も拾う
+      await purgeExpiredTrash(db).catch(() => 0);
       try {
         await downloadReferencedImages(db);
         // 保持中の自動バックアップが参照する画像は温存する（029 案B：マージ復元の素材を残す）。

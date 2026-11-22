@@ -55,6 +55,12 @@ const { decideDirection, localWorkSince, uploadVersionTime, confirmedUploadedPen
 const { SYNC_TRACKED_TABLES, SETTINGS_SYNC_TABLES, DATA_SYNC_TABLES, PENDING_SCHEDULES_KEY } = require('@/lib/database/schema');
 const { SETTINGS_SYNC_GROUPS, syncedKeys, groupOfKey, planApplyFromDb, planSeed } = require('@/lib/settingsSyncGroups');
 const { SETTINGS_ASYNC_STORAGE_KEYS } = require('@/lib/settings-keys');
+const { getTrashDeckState, restoreFromTrash, TrashTargetDeckMissingError, purgeExpiredTrash, deleteTrashPermanently, countTrash, listTrash,
+  TRASH_RETENTION_DAYS } = require('@/lib/database/trash');
+const { deleteCardsBulk } = require('@/lib/database/cards');
+const { deleteDecksBulk } = require('@/lib/database/decks');
+const { deleteTag } = require('@/lib/database/tags');
+const { getReferencedImageFilenames } = require('@/lib/image');
 
 const { check, eq, report } = createAsserts();
 
@@ -1545,7 +1551,8 @@ async function main() {
 
   eq('設定以外のテーブル＋設定のテーブル＝変更を追跡するテーブル全部（重複なし）',
     [...DATA_SYNC_TABLES, ...SETTINGS_SYNC_TABLES].sort(), [...SYNC_TRACKED_TABLES].sort());
-  eq('入れ替えるテーブル（SYNC_TABLES）と変更を追跡するテーブルが同じ', [...SYNC_TABLES].sort(), [...SYNC_TRACKED_TABLES].sort());
+  eq('入れ替えるテーブル（SYNC_TABLES）と変更を追跡するテーブルが同じ（067 の trash だけ入れ替えにだけある）',
+    [...SYNC_TABLES].filter((t: string) => t !== 'trash').sort(), [...SYNC_TRACKED_TABLES].sort());
 
   // 066 より前の DB（列もトリガーも無い）から更新しても動く
   const db33o = makeDb();
@@ -1695,6 +1702,168 @@ async function main() {
     confirmedUploadedPending(ent36, { updatedAt: 300, deviceId: 'A', schemaVersion: 1, baseUpdatedAt: 200 }, 'A'), { seq: 9, rest: [] });
   eq('Y：同じ時刻でも別の端末の版そのものは「自分の版」ではない',
     confirmedUploadedPending(ent36, { updatedAt: 300, deviceId: 'B', schemaVersion: 1, baseUpdatedAt: 50 }, 'A'), null);
+
+  // ===========================================================================
+  console.log('\n[T37] 067 Phase 1・ゴミ箱（移す・戻す・期限切れ・完全に削除・画像の参照・同期）');
+  // ===========================================================================
+  const db37 = makeDb();
+  await migrateDbIfNeeded(db37);
+  const st37 = async () => (await db37.getFirstAsync('SELECT localVersion, dataVersion FROM sync_state WHERE id = 1')) as
+    { localVersion: number; dataVersion: number };
+  const n37 = async (sql: string, p: unknown[] = []) => ((await db37.getFirstAsync(sql, p)) as { n: number }).n;
+  const img37 = (name: string) => JSON.stringify([{ type: 'image', uri: `local://images/${name}` }]);
+  const deckA_37 = await createDeck(db37, { name: 'A', description: '', language: 'ja' });
+  const deckB_37 = await createDeck(db37, { name: 'B', description: '', language: 'ja' });
+  const c1_37 = await createCard(db37, { deckId: deckA_37.id, frontContent: [{ type: 'image', uri: 'local://images/shared.png' }], backContent: [], memoContent: [] });
+  const c2_37 = await createCard(db37, { deckId: deckA_37.id, frontContent: [{ type: 'text', content: '二枚目' }], backContent: [], memoContent: [] });
+  // c3_37＝c1_37 の複製（同じ画像ファイルを指す＝duplicateCard と同じ形）
+  const c3_37 = await createCard(db37, { deckId: deckA_37.id, frontContent: [{ type: 'image', uri: 'local://images/shared.png' }], backContent: [], memoContent: [] });
+  const tag37 = await createTag(db37, { name: 'T', color: '#ff0000' });
+  await addTagToCard(db37, c1_37.id, tag37.id);
+  await db37.runAsync("INSERT INTO reviews (cardId, nextReviewDate, lastReviewDate, fsrsState) VALUES (?, '2026-11-20T00:00:00.000Z', '2026-11-10T00:00:00.000Z', 2)", [c1_37.id]);
+  await db37.runAsync("INSERT INTO review_logs (cardId, reviewedDate) VALUES (?, '2026-11-10'), (?, '2026-11-11')", [c1_37.id, c1_37.id]);
+  await db37.runAsync("INSERT INTO grade_logs (cardId, grade, reviewedAt) VALUES (?, 2, '2026-11-10T00:00:00.000Z'), (?, 3, '2026-11-11T00:00:00.000Z')", [c1_37.id, c1_37.id]);
+  const order1_37 = ((await db37.getFirstAsync('SELECT sortOrder FROM cards WHERE id = ?', [c1_37.id])) as { sortOrder: number }).sortOrder;
+
+  // --- カードをゴミ箱へ ---
+  const s37a = await st37();
+  await deleteCard(db37, c1_37.id, deckA_37.id);
+  const s37b = await st37();
+  eq('カードを削除するとゴミ箱に1行・一覧から消える', [await countTrash(db37), await n37('SELECT COUNT(*) n FROM cards WHERE id = ?', [c1_37.id])], [{ decks: 0, cards: 1 }, 0]);
+  eq('学習の記録・タグ・本文も一覧のテーブルから消える',
+    [await n37('SELECT COUNT(*) n FROM reviews WHERE cardId = ?', [c1_37.id]), await n37('SELECT COUNT(*) n FROM review_logs WHERE cardId = ?', [c1_37.id]),
+     await n37('SELECT COUNT(*) n FROM grade_logs WHERE cardId = ?', [c1_37.id]), await n37('SELECT COUNT(*) n FROM card_tags WHERE cardId = ?', [c1_37.id]),
+     await n37('SELECT COUNT(*) n FROM card_contents WHERE cardId = ?', [c1_37.id])], [0, 0, 0, 0, 0]);
+  eq('デッキの cardCount を数え直す', (await getDeckById(db37, deckA_37.id))?.cardCount, 2);
+  check('ゴミ箱へ移すのは作業として数えられる（localVersion・dataVersion が進む）', s37b.localVersion > s37a.localVersion && s37b.dataVersion > s37a.dataVersion);
+  const items37 = await listTrash(db37);
+  eq('一覧の行：元のデッキ名・表面の本文・期限（7日後）',
+    [items37[0].kind, items37[0].itemId, items37[0].deckName, items37[0].display.frontContent,
+     Date.parse(items37[0].expiresAt) - Date.parse(items37[0].deletedAt)],
+    ['card', c1_37.id, 'A', img37('shared.png'), TRASH_RETENTION_DAYS * 86400000]);
+  check('ゴミ箱のカードの画像は参照として数える（起動時の掃除で消えない）', (await getReferencedImageFilenames(db37)).has('shared.png'));
+
+  // --- 戻す（学習の記録ごと・元の位置） ---
+  const s37c = await st37();
+  const r37 = await restoreFromTrash(db37, [{ trashId: items37[0].id }]);
+  eq('戻した結果', r37, { restoredCards: 1, skippedCards: 0, restoredDecks: 0 });
+  eq('学習の記録・タグ・本文が元どおり',
+    [await n37('SELECT COUNT(*) n FROM reviews WHERE cardId = ? AND fsrsState = 2', [c1_37.id]), await n37('SELECT COUNT(*) n FROM review_logs WHERE cardId = ?', [c1_37.id]),
+     await n37('SELECT COUNT(*) n FROM grade_logs WHERE cardId = ?', [c1_37.id]), await n37('SELECT COUNT(*) n FROM card_tags WHERE cardId = ?', [c1_37.id]),
+     (await db37.getFirstAsync('SELECT frontContent FROM card_contents WHERE cardId = ?', [c1_37.id]) as { frontContent: string }).frontContent],
+    [1, 2, 2, 1, img37('shared.png')]);
+  eq('元の並び順（番号が空いていた）・cardCount・ゴミ箱は空',
+    [((await db37.getFirstAsync('SELECT sortOrder FROM cards WHERE id = ?', [c1_37.id])) as { sortOrder: number }).sortOrder,
+     (await getDeckById(db37, deckA_37.id))?.cardCount, await countTrash(db37)],
+    [order1_37, 3, { decks: 0, cards: 0 }]);
+  check('戻すのも作業として数えられる', (await st37()).dataVersion > s37c.dataVersion);
+
+  // --- 並び順が埋まっていたら末尾・タグが消えていたら紐付けだけ飛ばす ---
+  await deleteCard(db37, c1_37.id, deckA_37.id);
+  await updateCardSortOrders(db37, [c3_37.id, c2_37.id]); // 0,1 に振り直す
+  await db37.runAsync('UPDATE cards SET sortOrder = ? WHERE id = ?', [order1_37, c2_37.id]); // 元の番号を埋める
+  await deleteTag(db37, tag37.id);
+  await restoreFromTrash(db37, [{ trashId: (await listTrash(db37))[0].id }]);
+  const max37 = ((await db37.getFirstAsync('SELECT MAX(sortOrder) m FROM cards WHERE deckId = ? AND id != ?', [deckA_37.id, c1_37.id])) as { m: number }).m;
+  eq('元の番号が埋まっていたら末尾・消えたタグの紐付けは戻さない',
+    [((await db37.getFirstAsync('SELECT sortOrder FROM cards WHERE id = ?', [c1_37.id])) as { sortOrder: number }).sortOrder,
+     await n37('SELECT COUNT(*) n FROM card_tags WHERE cardId = ?', [c1_37.id])], [max37 + 1, 0]);
+
+  // --- 複製と画像を共有していても、削除で画像ファイルを消さない（今までの不具合）---
+  fsFiles['/doc/images/shared.png'] = 'png';
+  await deleteCard(db37, c3_37.id, deckA_37.id);
+  check('カードを削除しても画像ファイルは消さない（複製と共有している）', '/doc/images/shared.png' in fsFiles);
+  delete fsFiles['/doc/images/shared.png'];
+
+  // --- 別のデッキへ戻す ---
+  const c3Trash_37 = (await listTrash(db37, 'card')).find((i: { itemId: string }) => i.itemId === c3_37.id)!;
+  await restoreFromTrash(db37, [{ trashId: c3Trash_37.id, targetDeckId: deckB_37.id }]);
+  eq('別のデッキへ戻す＝そのデッキの末尾・両方のデッキの cardCount',
+    [((await db37.getFirstAsync('SELECT deckId FROM cards WHERE id = ?', [c3_37.id])) as { deckId: string }).deckId,
+     (await getDeckById(db37, deckB_37.id))?.cardCount, (await getDeckById(db37, deckA_37.id))?.cardCount],
+    [deckB_37.id, 1, 2]);
+
+  // --- 元のデッキの状態（B）：カードだけ先に消し、後でデッキも消す ---
+  await deleteCard(db37, c2_37.id, deckA_37.id);
+  eq('元のデッキが一覧にある', await getTrashDeckState(db37, deckA_37.id), { state: 'live' });
+  await deleteDecksBulk(db37, [deckA_37.id]);
+  const deckTrash37 = (await listTrash(db37, 'deck'))[0];
+  eq('デッキの行：配下のカードの枚数・デッキ名', [deckTrash37.itemId, deckTrash37.cardCount, deckTrash37.display.name], [deckA_37.id, 1, 'A']);
+  eq('元のデッキもゴミ箱にある', await getTrashDeckState(db37, deckA_37.id), { state: 'trash', trashId: deckTrash37.id });
+  eq('デッキを消すと一覧から配下ごと消える', [await n37('SELECT COUNT(*) n FROM decks WHERE id = ?', [deckA_37.id]), await n37('SELECT COUNT(*) n FROM cards WHERE deckId = ?', [deckA_37.id])], [0, 0]);
+  const c2Trash_37 = (await listTrash(db37, 'card')).find((i: { itemId: string }) => i.itemId === c2_37.id)!;
+  let threw37 = false;
+  const before37 = await st37();
+  try { await restoreFromTrash(db37, [{ trashId: c2Trash_37.id }]); } catch (e) { threw37 = e instanceof TrashTargetDeckMissingError; }
+  check('戻す先のデッキが無ければエラー（何も書かない）', threw37 && JSON.stringify(await st37()) === JSON.stringify(before37));
+  const r37b = await restoreFromTrash(db37, [{ trashId: c2Trash_37.id }, { trashId: deckTrash37.id }]);
+  eq('［デッキも戻す］＝デッキとカードを一緒に渡せる（デッキが先に戻る）', r37b, { restoredCards: 2, skippedCards: 0, restoredDecks: 1 });
+  eq('デッキの cardCount・ゴミ箱は空', [(await getDeckById(db37, deckA_37.id))?.cardCount, await countTrash(db37)], [2, { decks: 0, cards: 0 }]);
+
+  // --- C：同じ id が既にあれば丸ごと飛ばす ---
+  await deleteCard(db37, c2_37.id, deckA_37.id);
+  await db37.runAsync("INSERT INTO cards (id, deckId, sortOrder, createdAt, updatedAt) VALUES (?, ?, 99, '2026-11-22', '2026-11-22')", [c2_37.id, deckA_37.id]);
+  await db37.runAsync("INSERT INTO card_contents (cardId, frontContent) VALUES (?, '[\"いまの本文\"]')", [c2_37.id]);
+  const r37c = await restoreFromTrash(db37, [{ trashId: (await listTrash(db37))[0].id }]);
+  eq('既にあるカードは飛ばす・今の本文は触らない・ゴミ箱からは外す',
+    [r37c, ((await db37.getFirstAsync('SELECT frontContent FROM card_contents WHERE cardId = ?', [c2_37.id])) as { frontContent: string }).frontContent, await countTrash(db37)],
+    [{ restoredCards: 0, skippedCards: 1, restoredDecks: 0 }, '["いまの本文"]', { decks: 0, cards: 0 }]);
+  // デッキが既にあるとき：設定は今のまま・無いカードだけ足す
+  await deleteDecksBulk(db37, [deckA_37.id]);
+  const dTrash37 = (await listTrash(db37, 'deck'))[0];
+  await db37.runAsync("INSERT INTO decks (id, name, description, language, cardCount, sortOrder, createdAt, updatedAt) VALUES (?, 'いまのA', '', 'ja', 0, 50, '2026-11-22', '2026-11-22')", [deckA_37.id]);
+  await db37.runAsync("INSERT INTO cards (id, deckId, sortOrder, createdAt, updatedAt) VALUES (?, ?, 0, '2026-11-22', '2026-11-22')", [c1_37.id, deckA_37.id]);
+  const r37d = await restoreFromTrash(db37, [{ trashId: dTrash37.id }]);
+  eq('デッキが既にある＝名前は今のまま・無いカード（c2_37）だけ足す',
+    [r37d, (await getDeckById(db37, deckA_37.id))?.name, (await getDeckById(db37, deckA_37.id))?.cardCount],
+    [{ restoredCards: 1, skippedCards: 1, restoredDecks: 0 }, 'いまのA', 2]);
+
+  // --- 期限切れの掃除（作業に数えない）・手で完全に削除（作業に数える）---
+  const now37 = new Date('2026-11-22T12:00:00.000Z');
+  await deleteCardsBulk(db37, [c1_37.id, c2_37.id], deckA_37.id, );
+  await db37.runAsync('UPDATE trash SET deletedAt = ? WHERE itemId = ?', [new Date(now37.getTime() - 7 * 86400000 - 1).toISOString(), c1_37.id]);
+  await db37.runAsync('UPDATE trash SET deletedAt = ? WHERE itemId = ?', [new Date(now37.getTime() - 7 * 86400000 + 60000).toISOString(), c2_37.id]);
+  const s37d = await st37();
+  eq('7日を過ぎたものだけ消す', await purgeExpiredTrash(db37, now37), 1);
+  eq('残ったのは期限前のもの', (await listTrash(db37)).map((i: { itemId: string }) => i.itemId), [c2_37.id]);
+  eq('期限切れの掃除は作業に数えない（番号が動かない）', await st37(), s37d);
+  check('期限切れで消えても、一覧のカード（別のデッキへ戻した複製 c3）が同じ画像を使っていれば参照に残る',
+    (await getReferencedImageFilenames(db37)).has('shared.png'));
+  await db37.runAsync("UPDATE card_contents SET frontContent = '[]' WHERE cardId = ?", [c3_37.id]);
+  check('どこからも使われなくなった画像は参照から外れる（起動時の掃除で消える）', !(await getReferencedImageFilenames(db37)).has('shared.png'));
+  await deleteTrashPermanently(db37, [(await listTrash(db37))[0].id]);
+  const s37e = await st37();
+  check('手で完全に削除＝作業に数える（localVersion・dataVersion が進む）', s37e.localVersion > s37d.localVersion && s37e.dataVersion > s37d.dataVersion);
+  eq('ゴミ箱は空', await countTrash(db37), { decks: 0, cards: 0 });
+
+  // --- 同期：入れ替えでゴミ箱も相手の中身に・古い版（trash 無し）なら空 ---
+  check('trash は入れ替えるテーブルにあり、変更の追跡には無い', SYNC_TABLES.includes('trash') && !SYNC_TRACKED_TABLES.includes('trash'));
+  const remote37 = `${require('node:os').tmpdir()}/verify-db-trash-${Date.now()}.db`;
+  require('node:fs').rmSync(remote37, { force: true });
+  const other37 = makeDb();
+  await migrateDbIfNeeded(other37);
+  const od37 = await createDeck(other37, { name: '相手', description: '', language: 'ja' });
+  const oc37 = await createCard(other37, { deckId: od37.id, frontContent: [], backContent: [], memoContent: [] });
+  await deleteCard(other37, oc37.id, od37.id);
+  other37.raw.exec(`VACUUM INTO '${remote37}'`);
+  await replaceLocalDataFromDownloadedDb(db37, remote37);
+  eq('入れ替えでゴミ箱も相手の中身になる', (await listTrash(db37)).map((i: { itemId: string }) => i.itemId), [oc37.id]);
+  require('node:fs').rmSync(remote37, { force: true });
+  const old37 = `${require('node:os').tmpdir()}/verify-db-trash-old-${Date.now()}.db`;
+  require('node:fs').rmSync(old37, { force: true });
+  const oldDb37 = makeDb();
+  await migrateDbIfNeeded(oldDb37);
+  oldDb37.raw.exec('DROP TABLE trash');
+  oldDb37.raw.exec(`VACUUM INTO '${old37}'`);
+  await replaceLocalDataFromDownloadedDb(db37, old37);
+  eq('trash の無い版（古いアプリ）を取り込むとゴミ箱は空（落ちない）', await countTrash(db37), { decks: 0, cards: 0 });
+  require('node:fs').rmSync(old37, { force: true });
+
+  // --- 古いバックアップ（trash 無し）でも画像の参照集計は落ちない ---
+  const bk37 = makeDb();
+  await migrateDbIfNeeded(bk37);
+  bk37.raw.exec('DROP TABLE trash');
+  check('trash の無い DB でも参照集計が動く', (await getReferencedImageFilenames(bk37)) instanceof Set);
 
   report();
 }

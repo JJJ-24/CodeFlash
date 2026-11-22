@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { imageUrisInTrashPayload } from '@/lib/database/trash';
 import type { DeckImage } from '@/types';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB
@@ -127,25 +128,6 @@ export function resolveImageUri(localUri: string): string {
   return localUri;
 }
 
-/** ローカル保存画像を削除する */
-export async function deleteImage(localUri: string): Promise<void> {
-  if (!localUri.startsWith('local://images/')) return;
-  const fsUri = resolveImageUri(localUri);
-  const info = await FileSystem.getInfoAsync(fsUri);
-  if (info.exists) {
-    await FileSystem.deleteAsync(fsUri, { idempotent: true });
-  }
-}
-
-/** ブロック配列から画像URIをすべて抽出して削除する */
-export async function deleteImagesInBlocks(blocks: { type: string; uri?: string }[]): Promise<void> {
-  await Promise.all(
-    blocks
-      .filter((b) => b.type === 'image' && b.uri)
-      .map((b) => deleteImage(b.uri!))
-  );
-}
-
 /** `decks.htmlImages`（JSON文字列）を `DeckImage[]` へ正規化する（043）。
  *  NULL・壊れた JSON・非配列・欠けた要素はすべて捨てて `[]` に倒す（表示側で例外を出さないため）。 */
 export function parseDeckImages(raw: string | null | undefined): DeckImage[] {
@@ -170,9 +152,10 @@ export function serializeDeckImages(images: DeckImage[] | null | undefined): str
 
 /** DB 上のユーザーデータから参照されている画像ファイル名（`local://images/` の後ろ）を収集する。
  *
- *  **参照元は2系統ある（043 で追加）**：
+ *  **参照元は3系統ある**：
  *  1. `card_contents` の image ブロック（画像ブロック）
- *  2. `decks.htmlImages` の HTML 画像ライブラリ
+ *  2. `decks.htmlImages` の HTML 画像ライブラリ（043）
+ *  3. `trash.payload` の中の 1・2（067・ゴミ箱）
  *
  *  この集合に入らないファイルは `cleanupOrphanImages` に削除され、iCloud 同期の対象にもならない
  *  （`lib/sync/syncEngine.ts` の上り/下り/リモート整理が本関数を使う）。**新しい画像の持ち方を
@@ -210,6 +193,16 @@ export async function getReferencedImageFilenames(
     );
     for (const row of deckRows) {
       for (const image of parseDeckImages(row.htmlImages)) addUri(image.uri);
+    }
+  } catch {}
+
+  // 067：ゴミ箱。戻すまで（または期限切れ・完全に削除まで）画像を残す。自動バックアップ（'bkimg.'）の
+  // ゴミ箱も数える＝「すべて置き換え」でゴミ箱ごと戻ったときに画像が切れないように。
+  // 067 より前のスキーマ（バックアップ）には trash が無く SELECT が落ちるので握り潰す。
+  try {
+    const trashRows = await db.getAllAsync<{ payload: string }>(`SELECT payload FROM ${schema}trash`);
+    for (const row of trashRows) {
+      for (const uri of imageUrisInTrashPayload(row.payload, parseDeckImages)) addUri(uri);
     }
   } catch {}
 

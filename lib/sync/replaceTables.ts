@@ -11,7 +11,7 @@ import { PENDING_SCHEDULES_KEY } from "@/lib/database/schema";
 
 // ダウンロード DB から入れ替えるテーブル（親→子の順。FK は未設定だが論理順を維持）
 // ⚠️ lib/database/schema.ts の SYNC_TRACKED_TABLES（トリガー）と対にする＝片方だけだと
-//    「変更で同期は始まるのに、受け取る側がコピーしない」になる。
+//    「変更で同期は始まるのに、受け取る側がコピーしない」になる。唯一の例外は 067 の trash（下）。
 // 064：app_settings は端末の「設定の同期」のトグルに関係なく常に入れ替える（DB は全端末共通の写しのまま
 //      保つ。トグルが効くのは DB から設定へ反映するかどうかだけ＝lib/settingsSync.ts）。
 export const SYNC_TABLES = [
@@ -27,6 +27,10 @@ export const SYNC_TABLES = [
   // 064 Phase 3：通知のスケジュール。通知を同期しない端末はスケジュールを AsyncStorage に退避して
   // そちらを使うので、ここでは常に入れ替える（lib/database/notifications.ts）。
   "notification_schedules",
+  // 067：ゴミ箱。⚠️ ここ（入れ替え）にだけ入れ、SYNC_TRACKED_TABLES（変更の追跡）には入れない＝
+  // 「必ず対にする」の唯一の例外。期限切れの掃除を作業に数えないため（docs/067 の D）。
+  // ほかのテーブルと親子関係が無いので位置はどこでもよい。
+  "trash",
 ] as const;
 
 async function tableColumns(

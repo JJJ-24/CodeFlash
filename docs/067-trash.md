@@ -1,7 +1,7 @@
 # 067 ゴミ箱（削除したデッキ・カードを7日間戻せる）
 
 **フェーズ:** Phase 0〜4
-**ステータス:** 起票（2026-11-22）・未決 A〜I 決定（2026-11-22）・Phase 0 完了（2026-11-22）
+**ステータス:** 起票（2026-11-22）・未決 A〜I 決定（2026-11-22）・Phase 0 完了（2026-11-22）・Phase 1 完了（2026-11-22）
 **要ネイティブ再ビルド:** 不要（JS だけの見込み）
 **DB 変更:** あり（テーブル `trash` の追加）
 **依存:** 032（アーカイブ）・042（アーカイブ一覧＝画面の作りを流用・入口をデータ管理へ移す）・014/064/066（iCloud 同期）
@@ -120,14 +120,17 @@
 **Phase 0 で出た未決 → 決定**
 - **J. JSON インポートの「置き換え」とゴミ箱 → 決定（2026-11-22）＝ゴミ箱に触らない**。ゴミ箱は「最近消したもの」の安全網でインポートの対象ではない。インポートしたものと同じ id がゴミ箱にあれば、戻すときに C の規則で飛ばされる。merge も同じく触らない。⚠️ 不採用：置き換えでゴミ箱も空にする（安全網が置き換えの操作で消える）。
 
-## Phase 1：DB（ゴミ箱へ移す・戻す・掃除）
+## Phase 1：DB（ゴミ箱へ移す・戻す・掃除）（2026-11-22）
 
-- [ ] `trash` テーブル（`migrateDbIfNeeded`）
-- [ ] 削除関数の中で退避してから消す（同じトランザクション）。画像は消さない
-- [ ] 戻す関数（デッキ／カード・一括）＝挿入し直し・`cardCount` の数え直し・C の扱い
-- [ ] 完全に削除する関数＋期限切れの掃除（画像も消す）
-- [ ] `getReferencedImageFilenames()` にゴミ箱を足す（`bkimg.` も）
-- [ ] `verify:db`：退避→戻すで全テーブルが元どおり（学習履歴・タグ・並び順・`cardCount`）／期限切れの掃除／画像の参照／id が既にあるとき／旧 DB からの更新
+- [x] `trash` テーブル（`migrateDbIfNeeded`・列＝`id`・`kind`・`itemId`・`deckId`・`deckName`・`cardCount`・`deletedAt`・`display`〈一覧に出す小さな JSON＝payload を読まずに済む〉・`payload`）。`SYNC_TABLES` の末尾に入れ、`SYNC_TRACKED_TABLES` には入れない（両方のコメントに「唯一の例外」と書いた）
+- [x] `lib/database/trash.ts`：`moveDecksToTrash`／`moveCardsToTrash`（退避と削除を1回の BEGIN〜COMMIT にまとめ、失敗したら ROLLBACK）。削除の4関数（`deleteDeck`・`deleteDecksBulk`・`deleteCard`・`deleteCardsBulk`）はこれに委譲するだけにした＝呼び出し元は変えていない。`deleteCard` もトランザクションに入った
+- [x] 画像を直接消す処理を撤去（`deleteImagesOfDecks`・`deleteImagesInBlocks`・`deleteImage` を削除）。複製と画像を共有しているカードを消すと画像が切れる不具合もこれで直った
+- [x] `restoreFromTrash(db, [{ trashId, targetDeckId? }])`：デッキの行を先に処理（［デッキも戻す］＝デッキとカードを一緒に渡す）・C の規則（既にあるカードは丸ごと飛ばす／デッキが既にあれば設定は今のまま無いカードだけ足す／消えたタグの紐付けは飛ばす）・並び順（元の番号が空いていればそこ・埋まっていれば末尾／別のデッキへは末尾）・`cardCount` の数え直し・処理した行はゴミ箱から外す。戻す先のデッキが無ければ `TrashTargetDeckMissingError`（何も書かない）。`grade_logs` の `id`（連番）は付け直す
+- [x] `getTrashDeckState(db, deckId)`（B の判定＝`live`／`trash`〈ゴミ箱の行の id つき〉／`gone`）・`listTrash`・`countTrash`・`trashExpiresAt`
+- [x] `deleteTrashPermanently`（同期の番号を `SYNC_BUMP_SQL`・`DATA_BUMP_SQL` で明示的に進める＝2文は `schema.ts` の定数にしてトリガーと共用）・`purgeExpiredTrash`（作業に数えない）
+- [x] 掃除を差し込んだ：起動時（`app/_layout.tsx`・画像の掃除の前）・iCloud のダウンロードの後（`syncEngine.ts`・画像の掃除の前）・`restoreFromLocalBackup` の後。ゴミ箱の画面を開いたときは Phase 2
+- [x] `getReferencedImageFilenames()` にゴミ箱を足した（`bkimg.` も。`trash` の無い DB は握り潰す）
+- [x] `verify:db` T37（36項目）：移す（一覧から消える・cardCount・作業に数える・一覧の行・画像の参照）／戻す（学習の記録・タグ・本文・元の並び順・作業に数える）／並び順が埋まっていたら末尾・消えたタグ／削除で画像ファイルを消さない／別のデッキへ／B の3状態・戻す先が無ければエラー・デッキも戻す／C（既にあるカード・既にあるデッキ）／期限切れ（7日ちょうどの前後・作業に数えない・画像の参照）／完全に削除（作業に数える）／同期（入れ替え・trash の無い版）／trash の無い DB の参照集計。T33 は「trash を除いて同じ」に直した
 
 ## Phase 2：画面
 

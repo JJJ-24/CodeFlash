@@ -11,6 +11,7 @@ import { ConfirmModal } from '@/components/ConfirmModal';
 import { horizontalSafeAreaLayout } from '@/components/HorizontalSafeAreaLayout';
 import { cleanupCacheLeftovers } from '@/lib/cacheCleanup';
 import { migrateDbIfNeeded } from '@/lib/database/schema';
+import { purgeExpiredTrash } from '@/lib/database/trash';
 import { cleanupOrphanImages } from '@/lib/image';
 import { cancelAllScheduledNotifications, cancelBreakEndNotification, scheduleFromDb, syncBreakEndNotification, updateBadgeCount } from '@/lib/notifications';
 import { refreshTrial } from '@/lib/proTrial';
@@ -49,8 +50,11 @@ function RootStack() {
   useSettingsSyncBridge(db);
 
   useEffect(() => {
+    // 067：先にゴミ箱の期限切れを消す（消えた行の画像を、続く画像の掃除で拾うため＝逆だと次の起動まで残る）。
     // 保持中の自動バックアップが参照する画像は温存する（029 案B）。
-    listLocalBackups()
+    purgeExpiredTrash(db)
+      .catch(() => 0)
+      .then(() => listLocalBackups())
       .then((backups) => cleanupOrphanImages(db, backups.map((b) => b.path)))
       .catch(() => {});
     // 書き出しと、ファイル選択・写真選択が残した一時ファイルを消す（lib/cacheCleanup.ts）。

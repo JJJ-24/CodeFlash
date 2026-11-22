@@ -1,9 +1,9 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { deleteImagesInBlocks } from '@/lib/image';
 import type { Block, Card } from '@/types';
 import { activeCardCond, generateId, isSameSortOrder, localDateStr, localDayRange, todayISO, todayLocalRange } from './utils';
 import { addTagToCard, getTagsByCardId } from './tags';
+import { moveCardsToTrash } from './trash';
 
 type RawCard = {
   id: string;
@@ -492,60 +492,20 @@ export async function duplicateCard(db: SQLiteDatabase, cardId: string): Promise
   return newCard;
 }
 
+/** カードを削除する＝ゴミ箱へ移す（067）。本文・タグの紐付け・学習履歴ごと退避してから消し、cardCount を数え直す。
+ *  画像ファイルはここでは消さない（複製したカードと同じファイルを指していることがある＝参照を数えて消す
+ *  起動時の cleanupOrphanImages に任せる）。 */
 export async function deleteCard(db: SQLiteDatabase, id: string, deckId: string): Promise<void> {
-  const card = await getCardById(db, id);
-  if (card) {
-    const allBlocks = [...card.frontContent, ...card.backContent, ...card.memoContent];
-    await deleteImagesInBlocks(allBlocks).catch(() => {});
-  }
-  await db.runAsync('DELETE FROM card_contents WHERE cardId = ?', [id]);
-  await db.runAsync('DELETE FROM card_tags WHERE cardId = ?', [id]);
-  await db.runAsync('DELETE FROM reviews WHERE cardId = ?', [id]);
-  await db.runAsync('DELETE FROM review_logs WHERE cardId = ?', [id]);
-  await db.runAsync('DELETE FROM grade_logs WHERE cardId = ?', [id]);
-  await db.runAsync('DELETE FROM cards WHERE id = ?', [id]);
-  const now = new Date().toISOString();
-  await db.runAsync(
-    'UPDATE decks SET cardCount = (SELECT COUNT(*) FROM cards WHERE deckId = ?), updatedAt = ? WHERE id = ?',
-    [deckId, now, deckId]
-  );
+  await moveCardsToTrash(db, [id], deckId);
 }
 
-/** カードを一括削除する。
+/** カードを一括削除する＝ゴミ箱へ移す（067・1枚ずつ別の行＝1枚ずつ戻せる）。
  *  `deckIds` は cardCount を数え直す対象デッキ。カード一覧からは単一デッキ、
- *  アーカイブ一覧（042）のように複数デッキのカードが混ざる場合は配列で渡す。 */
+ *  アーカイブ一覧（042）のように複数デッキのカードが混ざる場合は配列で渡す（カードの元のデッキも数え直す）。 */
 export async function deleteCardsBulk(
   db: SQLiteDatabase,
   cardIds: string[],
   deckIds: string | string[]
 ): Promise<void> {
-  if (cardIds.length === 0) return;
-  const targetDeckIds = Array.from(new Set(typeof deckIds === 'string' ? [deckIds] : deckIds));
-  const cards = await getCardsByIds(db, cardIds);
-  await Promise.all(
-    cards.map((card) => {
-      const blocks = [...card.frontContent, ...card.backContent, ...card.memoContent];
-      return deleteImagesInBlocks(blocks).catch(() => {});
-    })
-  );
-  const CHUNK = 500;
-  const now = new Date().toISOString();
-  await db.withTransactionAsync(async () => {
-    for (let i = 0; i < cardIds.length; i += CHUNK) {
-      const chunk = cardIds.slice(i, i + CHUNK);
-      const placeholders = chunk.map(() => '?').join(',');
-      await db.runAsync(`DELETE FROM card_contents WHERE cardId IN (${placeholders})`, chunk);
-      await db.runAsync(`DELETE FROM card_tags WHERE cardId IN (${placeholders})`, chunk);
-      await db.runAsync(`DELETE FROM reviews WHERE cardId IN (${placeholders})`, chunk);
-      await db.runAsync(`DELETE FROM review_logs WHERE cardId IN (${placeholders})`, chunk);
-      await db.runAsync(`DELETE FROM grade_logs WHERE cardId IN (${placeholders})`, chunk);
-      await db.runAsync(`DELETE FROM cards WHERE id IN (${placeholders})`, chunk);
-    }
-    for (const deckId of targetDeckIds) {
-      await db.runAsync(
-        'UPDATE decks SET cardCount = (SELECT COUNT(*) FROM cards WHERE deckId = ?), updatedAt = ? WHERE id = ?',
-        [deckId, now, deckId]
-      );
-    }
-  });
+  await moveCardsToTrash(db, cardIds, deckIds);
 }

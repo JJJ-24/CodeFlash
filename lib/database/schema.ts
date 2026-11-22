@@ -282,9 +282,7 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
   `);
 
   // ⚠️ 同期するテーブルの一覧は下の SYNC_TRACKED_TABLES（定数）。設定の写しは SETTINGS_SYNC_TABLES。
-  const bumpBody =
-    "UPDATE sync_state SET localVersion = localVersion + 1, " +
-    "localChangedAt = CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER) WHERE id = 1;";
+  const bumpBody = SYNC_BUMP_SQL;
   let triggerSql = '';
   for (const t of SYNC_TRACKED_TABLES) {
     triggerSql +=
@@ -307,9 +305,7 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
   if (!syncCols.some((c) => c.name === 'dataChangedAt')) {
     await db.execAsync('ALTER TABLE sync_state ADD COLUMN dataChangedAt INTEGER NOT NULL DEFAULT 0;');
   }
-  const dataBumpBody =
-    "UPDATE sync_state SET dataVersion = dataVersion + 1, " +
-    "dataChangedAt = CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER) WHERE id = 1;";
+  const dataBumpBody = DATA_BUMP_SQL;
   let dataTriggerSql = '';
   for (const t of DATA_SYNC_TABLES) {
     dataTriggerSql +=
@@ -353,11 +349,47 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
       `INSERT INTO sync_pending_settings (key) VALUES ('${PENDING_SCHEDULES_KEY}'); END;\n`;
   }
   await db.execAsync(pendingSchedSql);
+
+  // === 067：ゴミ箱（削除したデッキ・カードを7日間戻せる）===
+  // 削除の時点で関連する行（decks・cards・card_contents・card_tags・reviews・review_logs・grade_logs）を
+  // payload（JSON）へ退避し、元のテーブルからは今までどおり消す＝今あるクエリは一切変えない（docs/067）。
+  // 1行＝削除した単位1つ（デッキ1つ／カード1枚）。itemId＝元のデッキ／カードの id。deckId・deckName＝
+  // カードなら元のデッキ（デッキが消えても名前を出せるように）。display＝一覧に出す小さな JSON（payload を読まずに済む）。
+  // ⚠️ SYNC_TABLES（入れ替え）には入れるが、SYNC_TRACKED_TABLES（変更の追跡）には入れない＝期限切れの掃除を
+  //    「この端末の作業」に数えない（2台とも同じ deletedAt で自分で掃除する）。ゴミ箱へ移す・戻すときは
+  //    cards などの行も変わるので、そちらのトリガーで作業として数えられる。手で完全に削除したときだけ
+  //    lib/database/trash.ts が SYNC_BUMP_SQL・DATA_BUMP_SQL で明示的に進める。
+  // ⚠️ JSON エクスポートには入れない（エクスポートは「今のデータ」）。
+  await db.execAsync(`
+    CREATE TABLE IF NOT EXISTS trash (
+      id        TEXT PRIMARY KEY NOT NULL,
+      kind      TEXT NOT NULL,
+      itemId    TEXT NOT NULL,
+      deckId    TEXT,
+      deckName  TEXT,
+      cardCount INTEGER NOT NULL DEFAULT 0,
+      deletedAt TEXT NOT NULL,
+      display   TEXT NOT NULL DEFAULT '{}',
+      payload   TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_trash_deletedAt ON trash (deletedAt);
+  `);
 }
+
+/** 同期の変更の番号（localVersion）を進める文。トリガーの本体と、トリガーを通らない変更（067 の手での完全削除）で共用 */
+export const SYNC_BUMP_SQL =
+  "UPDATE sync_state SET localVersion = localVersion + 1, " +
+  "localChangedAt = CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER) WHERE id = 1;";
+
+/** 066：設定以外の変更の番号（dataVersion）を進める文。SYNC_BUMP_SQL と同じく共用 */
+export const DATA_BUMP_SQL =
+  "UPDATE sync_state SET dataVersion = dataVersion + 1, " +
+  "dataChangedAt = CAST((julianday('now') - 2440587.5) * 86400000.0 AS INTEGER) WHERE id = 1;";
 
 /**
  * iCloud 同期の変更追跡の対象（トリガーで sync_state.localVersion を進める）。
- * ⚠️ lib/sync/replaceTables.ts の SYNC_TABLES（入れ替え）と対にする。
+ * ⚠️ lib/sync/replaceTables.ts の SYNC_TABLES（入れ替え）と対にする。唯一の例外は 067 の trash
+ *    （入れ替えにだけ入れる＝期限切れの掃除を作業に数えない）。
  */
 export const SYNC_TRACKED_TABLES = [
   'decks', 'cards', 'card_contents', 'tags', 'card_tags', 'reviews', 'review_logs', 'grade_logs',

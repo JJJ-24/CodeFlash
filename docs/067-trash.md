@@ -1,7 +1,7 @@
 # 067 ゴミ箱（削除したデッキ・カードを7日間戻せる）
 
 **フェーズ:** Phase 0〜4
-**ステータス:** 起票（2026-11-22）・未決 A〜I 決定（2026-11-22）
+**ステータス:** 起票（2026-11-22）・未決 A〜I 決定（2026-11-22）・Phase 0 完了（2026-11-22）
 **要ネイティブ再ビルド:** 不要（JS だけの見込み）
 **DB 変更:** あり（テーブル `trash` の追加）
 **依存:** 032（アーカイブ）・042（アーカイブ一覧＝画面の作りを流用・入口をデータ管理へ移す）・014/064/066（iCloud 同期）
@@ -88,8 +88,37 @@
 ## Phase 0：準備
 
 - [x] 未決 A〜I をユーザーと決める（2026-11-22）
-- [ ] `docs/db-migration-checklist.md` に沿って、DB の変更（テーブル追加・同期のテーブル一覧・入れ替え・エクスポート/インポート）を確かめる
-- [ ] 削除の経路をすべて洗い出す（DB 関数と呼び出し元・画像の削除の場所）
+- [x] `docs/db-migration-checklist.md` に沿って、DB の変更（テーブル追加・同期のテーブル一覧・入れ替え・エクスポート/インポート）を確かめる（2026-11-22・下の「Phase 0 で確かめたこと」）
+- [x] 削除の経路をすべて洗い出す（DB 関数と呼び出し元・画像の削除の場所）（2026-11-22・同）
+
+### Phase 0 で確かめたこと（2026-11-22）
+
+**削除の経路**
+- DB で `cards`・`decks` の行を消しているのは4関数だけ：`deleteDeck`（→`deleteDecksBulk` に委譲）・`deleteDecksBulk`（`lib/database/decks.ts`）・`deleteCard`・`deleteCardsBulk`（`lib/database/cards.ts`）。ほかは JSON インポートの置き換え（`lib/import.ts`）と同期の入れ替え（`lib/sync/replaceTables.ts`）＝どちらもゴミ箱に入れない（決定済み）。
+- 呼び出し元：ホーム（`app/(tabs)/index.tsx`・`deleteDeck`）／デッキ編集（`app/deck/[id]/edit.tsx`・`deleteDeck`）／カード一覧（`app/deck/[id]/index.tsx`・`deleteCard` と選択モードの `deleteCardsBulk`）／カード編集（`app/deck/[id]/card/[cardId]/edit.tsx`・`deleteCard`）／タグ別カード一覧（`app/tags/[tagId]/cards.tsx`・`deleteCard`）／アーカイブ一覧（`app/archive/index.tsx`・`deleteDecksBulk`・`deleteCardsBulk`）。**4関数の中でゴミ箱へ移せば、呼び出し元は確認の文言（G）だけ直せばよい**。
+- ⚠️ `deleteCard` だけ1文ずつ `runAsync`（トランザクションなし）。退避を足すときに `deleteCardsBulk` と同じくトランザクションにまとめる（途中で落ちると「ゴミ箱にも一覧にもある」になる）。
+
+**画像**
+- 画像ファイルを直接消しているのは、この4関数の中の `deleteImagesInBlocks`・`deleteImagesOfDecks` だけ（エディタで画像ブロックを消しても直接は消さず、起動時の `cleanupOrphanImages` が参照の無いものを掃除する）。
+- ⚠️ **今ある不具合：カードの複製（`duplicateCard`）は本文の JSON をそのままコピーするので、元と複製が同じ画像ファイルを指す**。どちらかを削除すると `deleteImagesInBlocks` がそのファイルを消し、残ったほうの画像が切れる。
+- → **方針：完全に削除・期限切れの掃除でも画像を直接消さない**。ゴミ箱から外したら、参照の集計（`getReferencedImageFilenames`）で拾われなくなった画像を `cleanupOrphanImages` に任せる（参照を数えて消すので、複製と共有している画像は残る）。上の不具合もこれで直る。`deleteImagesOfDecks` と4関数の `deleteImagesInBlocks` の呼び出しは撤去する。
+- 掃除の順番：起動時は**期限切れの掃除 → `cleanupOrphanImages`** の順（逆だと消えたゴミ箱の画像が次の起動まで残る）。iCloud のダウンロード後（`syncEngine.ts` の `cleanupOrphanImages` の直前）も同じ順。手で完全に削除した画像は次の起動で消える（それまで残るだけで害はない）。
+- `getReferencedImageFilenames(db, 'bkimg.')`（自動バックアップの参照）にもゴミ箱を足す＝バックアップのゴミ箱の画像を残す（「すべて置き換え」でゴミ箱ごと戻ったときに画像が切れないように）。旧スキーマのバックアップには `trash` が無い＝try/catch。
+- `lib/export.ts` の `extractImageFilenames()` には足さない（エクスポートにゴミ箱を含めない＝決定済み）。
+
+**同期（D の実装の手がかり）**
+- 入れ替え（`replaceLocalDataFromDownloadedDb`）は、相手の DB にテーブルが無ければ DELETE だけして INSERT を飛ばす（064 で対応済み）＝`trash` の無い古い版を取り込んでもゴミ箱が空になるだけで落ちない。列は両方の積集合だけコピーする。
+- `SYNC_TABLES` の末尾に `trash` を足す（他のテーブルと親子関係が無いので位置はどこでもよい）。`SYNC_TRACKED_TABLES` には足さない＝`DATA_SYNC_TABLES` も自動で対象外。
+- 手で完全に削除したときの「番号を明示的に進める」は、トリガーと同じ2文（`schema.ts` の `bumpBody`＝`localVersion`/`localChangedAt` と `dataBumpBody`＝`dataVersion`/`dataChangedAt`）を実行すればよい。同期は `sync_state` を見て始まる（フォアグラウンド復帰・バックグラウンドへの移行）ので、ほかに知らせる処理は要らない。2文は定数に切り出して共用する。
+- 掃除を差し込む場所：起動時（`app/_layout.tsx` の `cleanupOrphanImages` の前）・ダウンロードの入れ替えの後（`syncEngine.ts`）・`restoreFromLocalBackup` の後・ゴミ箱の画面を開いたとき。
+
+**DB の変更のチェックリスト（`docs/db-migration-checklist.md`）**
+- ① 新しいテーブル：ユーザーデータだが**エクスポートしない**（決定済み）＝`lib/export.ts` の型・SELECT・`estimateExportSize` は変えない。`lib/import.ts` は下の未決。
+- ② 既存テーブルの列：変更なし。③ AsyncStorage のキー：追加なし（件数は DB から数える）。
+- TSV：対象外（ゴミ箱は一覧のデータではない）。
+
+**Phase 0 で出た未決 → 決定**
+- **J. JSON インポートの「置き換え」とゴミ箱 → 決定（2026-11-22）＝ゴミ箱に触らない**。ゴミ箱は「最近消したもの」の安全網でインポートの対象ではない。インポートしたものと同じ id がゴミ箱にあれば、戻すときに C の規則で飛ばされる。merge も同じく触らない。⚠️ 不採用：置き換えでゴミ箱も空にする（安全網が置き換えの操作で消える）。
 
 ## Phase 1：DB（ゴミ箱へ移す・戻す・掃除）
 

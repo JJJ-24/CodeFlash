@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
@@ -16,6 +16,7 @@ import { settingsStyles as styles } from '@/components/settings/styles';
 
 import { createDeck, getAllDecks } from '@/lib/database/decks';
 import { getAllTags } from '@/lib/database/tags';
+import { countTrash } from '@/lib/database/trash';
 import { estimateExportSize, exportDatabase } from '@/lib/export';
 import { importDatabase } from '@/lib/import';
 import { rescheduleNotifications } from '@/lib/settingsSync';
@@ -64,6 +65,28 @@ function DataRow({ row }: { row: DataRowSpec }) {
   );
 }
 
+/**
+ * 067：アーカイブ・ゴミ箱へ進む行（タイトル＋件数＋›）。説明はそれぞれの画面の ⓘ にあるのでここには持たない。
+ * 件数は中身があるときだけ出す（開かなくても何か入っているか分かる）。
+ */
+function NavRow({ title, count, onPress }: { title: string; count: number; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <SettingsFocusGroup>
+      <SettingsFocusRow onActivate={onPress}>
+        <Pressable style={styles.dataRow} onPress={onPress}>
+          <Text style={[styles.dataRowTitle, { color: theme.colors.text, fontSize: theme.fontSize.md, flexShrink: 1 }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>{title}</Text>
+          <View style={{ flex: 1 }} />
+          {count > 0 && (
+            <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.md }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>{count}</Text>
+          )}
+          <Ionicons name="chevron-forward" size={theme.fontSize.lg} color={theme.colors.iconSubtle} />
+        </Pressable>
+      </SettingsFocusRow>
+    </SettingsFocusGroup>
+  );
+}
+
 export default function DataSettingsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -78,6 +101,22 @@ export default function DataSettingsScreen() {
   const pendingTsvUriRef = useRef<string | null>(null);
 
   const tsvProcessingRef = useRef(false);
+
+  // 067：アーカイブ・ゴミ箱の件数（戻ってくるたびに数え直す＝その画面で解除・戻した結果を反映）
+  const [archiveCount, setArchiveCount] = useState(0);
+  const [trashCount, setTrashCount] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      db.getFirstAsync<{ n: number }>(
+        'SELECT (SELECT COUNT(*) FROM decks WHERE archived = 1) + (SELECT COUNT(*) FROM cards WHERE archived = 1) AS n'
+      )
+        .then((r) => setArchiveCount(r?.n ?? 0))
+        .catch(() => {});
+      countTrash(db)
+        .then((c) => setTrashCount(c.decks + c.cards))
+        .catch(() => {});
+    }, [db])
+  );
 
   async function doExport(includeImages: boolean) {
     try {
@@ -375,14 +414,22 @@ export default function DataSettingsScreen() {
           <ActivityIndicator color={theme.colors.primary} />
         </View>
       ) : (
-        rowPairs.map((pair, i) => (
+        <>
+        {/* 067：アーカイブとゴミ箱（押すと一覧の画面へ進む行＝ファイルを扱う下の行とは枠を分ける） */}
+        <SettingsFocusGroup frame bleed={24} style={[styles.card, { backgroundColor: theme.colors.surface, paddingVertical: 20 }]}>
+          <NavRow title={t('archive.title')} count={archiveCount} onPress={() => router.push('/archive')} />
+          <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 8 }} />
+          <NavRow title={t('trash.title')} count={trashCount} onPress={() => router.push('/trash')} />
+        </SettingsFocusGroup>
+        {rowPairs.map((pair, i) => (
           // 上下の余白を区切り線までの距離（gap 12＋区切り線の余白 8＝20）とそろえる＝青枠の中で文字が上下の真ん中に来る
           <SettingsFocusGroup key={i} frame bleed={24} style={[styles.card, { backgroundColor: theme.colors.surface, paddingVertical: 20 }]}>
             <DataRow row={pair[0]} />
             <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 8 }} />
             <DataRow row={pair[1]} />
           </SettingsFocusGroup>
-        ))
+        ))}
+        </>
       )}
     </SettingsDetail>
   );

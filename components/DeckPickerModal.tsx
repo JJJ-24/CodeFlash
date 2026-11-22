@@ -27,9 +27,11 @@ interface Props {
   emptyMessage?: string;
   /** 渡された場合「+ 新規作成」行を表示。作成された Deck を返すと自動的に onSelect が呼ばれる */
   onCreateDeck?: (name: string) => Promise<Deck>;
+  /** 067：新規作成を始めたときに名前の欄へ最初から入れる値（ゴミ箱から戻す先＝元のデッキ名）。省略＝空 */
+  initialNewName?: string;
 }
 
-export function DeckPickerModal({ visible, title, decks, onSelect, onClose, showCardCount = false, emptyMessage, onCreateDeck }: Props) {
+export function DeckPickerModal({ visible, title, decks, onSelect, onClose, showCardCount = false, emptyMessage, onCreateDeck, initialNewName }: Props) {
   const theme = useTheme();
   const bandAvoid = useBandAvoidingStyle();
   const sheetBottom = usePickerSheetBottom();
@@ -107,10 +109,14 @@ export function DeckPickerModal({ visible, title, decks, onSelect, onClose, show
       return next;
     });
   }
+  function startCreating() {
+    setNewName(initialNewName ?? '');
+    setCreating(true);
+  }
   /** Return/Space：行＝選ぶ（新規作成の行は入力欄を開く）・キャンセル／フォーカス無し＝何もせず閉じる */
   function activateFocused() {
     if (focusedIndex === null || focusedIndex === cancelIndex) { onClose(); return; }
-    if (hasCreateRow && focusedIndex === 0) { setCreating(true); return; }
+    if (hasCreateRow && focusedIndex === 0) { startCreating(); return; }
     const deck = sortedDecks[hasCreateRow ? focusedIndex - 1 : focusedIndex];
     if (deck) onSelect(deck);
   }
@@ -160,7 +166,7 @@ export function DeckPickerModal({ visible, title, decks, onSelect, onClose, show
     ) : (
       <Pressable
         style={[styles.item, { borderBottomColor: theme.colors.border }]}
-        onPress={() => setCreating(true)}
+        onPress={startCreating}
       >
         <Ionicons name="add" size={Math.round(theme.fontSize.xl)} color={theme.colors.primary} style={{ marginRight: 8 }} />
         <Text style={[styles.itemName, { color: theme.colors.primary, fontSize: theme.fontSize.md }]} numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}>

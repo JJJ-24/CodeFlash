@@ -64,7 +64,7 @@ export default function SettingsScreen() {
     // 画面の中で Pro 部分（FSRS・学習タイマー）だけをロックカードにして paywall へ誘導する。
     { key: 'study', label: t('settings.studySettings'), icon: 'school-outline', onPress: () => router.push('/settings/study') },
     { key: 'sync', label: t('sync.title'), icon: 'cloud-outline', locked: !isPro, onPress: () => router.push(isPro ? '/settings/sync' : '/paywall') },
-    { key: 'archive', label: t('archive.title'), icon: 'archive-outline', onPress: () => router.push('/archive') },
+    // 067：アーカイブとゴミ箱はデータ管理の中（普段は開かない画面をまとめて、この一覧を短く保つ）
     { key: 'data', label: t('dataManagement.title'), icon: 'folder-outline', onPress: () => router.push('/settings/data') },
     { key: 'about', label: t('about.title'), icon: 'information-circle-outline', onPress: () => router.push('/about') },
   ];

@@ -36,7 +36,8 @@ export function useArchivePill() {
  * 一覧のカードと同じ色になって埋もれるため使わない（実測。ライトテーマはどちらも白）。
  * 反転ならライト＝黒地に白、ダーク＝白地に黒となり、どちらでもカードから浮く。
  */
-export function ArchivePill({ archived }: { archived: null | boolean }) {
+/** `message`＝文言の差し替え（067 のゴミ箱の「戻しました」。アイコンは archived=false の ↩︎ のまま） */
+export function ArchivePill({ archived, message }: { archived: null | boolean; message?: string }) {
   const theme = useTheme();
   const { t } = useTranslation();
 
@@ -50,7 +51,7 @@ export function ArchivePill({ archived }: { archived: null | boolean }) {
           style={{ color: theme.colors.background, fontSize: theme.fontSize.sm, fontWeight: '600' }}
           maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
         >
-          {archived ? t('card.archivedPill') : t('card.unarchivedPill')}
+          {message ?? (archived ? t('card.archivedPill') : t('card.unarchivedPill'))}
         </Text>
       </View>
     </View>

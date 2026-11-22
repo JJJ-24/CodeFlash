@@ -795,34 +795,6 @@ export async function getTopCardsByGrade(
   return rows.map((r) => ({ ...r, archived: !!r.archived }));
 }
 
-export async function getCardCorrectRates(
-  db: SQLiteDatabase,
-  limit = 10
-): Promise<{ cardId: string; deckId: string; deckName: string; frontContent: string; correctRate: number; recentCorrectRate: number; totalReviews: number }[]> {
-  return db.getAllAsync(
-    `SELECT
-       c.id AS cardId,
-       c.deckId,
-       d.name AS deckName,
-       cc.frontContent,
-       COUNT(gl.id) AS totalReviews,
-       ROUND(100.0 * SUM(CASE WHEN gl.grade >= 2 THEN 1 ELSE 0 END) / COUNT(gl.id)) AS correctRate,
-       (
-         SELECT ROUND(100.0 * SUM(CASE WHEN g2.grade >= 2 THEN 1 ELSE 0 END) / COUNT(g2.id))
-         FROM (SELECT grade, id FROM grade_logs WHERE cardId = c.id ORDER BY id DESC LIMIT 10) g2
-       ) AS recentCorrectRate
-     FROM grade_logs gl
-     JOIN cards c ON gl.cardId = c.id
-     JOIN card_contents cc ON c.id = cc.cardId
-     JOIN decks d ON c.deckId = d.id
-     GROUP BY c.id
-     HAVING COUNT(gl.id) >= 3
-     ORDER BY correctRate ASC, totalReviews DESC
-     LIMIT ?`,
-    [limit]
-  );
-}
-
 /**
  * 学習ストリーク日数を計算する
  * 今日から過去に遡り、review_logs に学習記録がある日が連続している日数を返す

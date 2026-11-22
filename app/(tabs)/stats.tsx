@@ -222,8 +222,8 @@ function GradeDistPieChart({ dist, theme, extraStats, header, grayLabel, bottomS
 
   const learned = dist.again + dist.hard + dist.normal + dist.easy;
   const pct = total > 0 ? Math.round((learned / total) * 100) : 0;
-  // 正答率＝(わかった+バッチリ)/学習済み（学習完了画面と定義を揃える）。
-  const correctRate = learned > 0 ? Math.round(((dist.normal + dist.easy) / learned) * 100) : 0;
+  // 正答率＝再考以外の割合（FSRS は苦手も正解として扱う。学習完了画面・カードの統計と同じ定義）。
+  const correctRate = learned > 0 ? Math.round(((dist.hard + dist.normal + dist.easy) / learned) * 100) : 0;
 
   // グレースライス＝既定は「新規（未習）」。今日のサマリーでは「復習（残り）」に差し替わる
   const graySliceLabel = grayLabel ?? t('common.new');
@@ -1844,7 +1844,7 @@ export default function StatsScreen() {
   const todayBottomStats: PieBottomStat[] | null =
     activeSheet === 'today' && sheetDist && todaySheetStats
       ? [
-          { value: String(todaySheetGraded > 0 ? Math.round(((sheetDist.normal + sheetDist.easy) / todaySheetGraded) * 100) : 0), label: t('stats.correctRate'), unit: t('stats.unitPercent') },
+          { value: String(todaySheetGraded > 0 ? Math.round(((sheetDist.hard + sheetDist.normal + sheetDist.easy) / todaySheetGraded) * 100) : 0), label: t('stats.correctRate'), unit: t('stats.unitPercent') },
           { value: String(todaySheetStats.firstLearned), label: t('stats.firstLearned'), unit: t('stats.unitCards') },
           { value: todaySheetStats.avgTimeMs != null ? (todaySheetStats.avgTimeMs / 1000).toFixed(1) : '-', label: t('stats.avgResponseTime'), unit: t('stats.unitSeconds') },
         ]

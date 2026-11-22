@@ -154,9 +154,9 @@ export function CardStatsSheet({ cardId, onClose }: Props) {
 
   const counts = stats ? [stats.again, stats.hard, stats.good, stats.easy] : [0, 0, 0, 0];
 
-  // 正答率（good + easy / 評価数合計）
+  // 正答率＝再考以外の割合（FSRS は苦手も正解として扱う。学習完了画面・統計のドーナツと同じ定義）
   const correctRate = total > 0
-    ? Math.round((((stats?.good ?? 0) + (stats?.easy ?? 0)) / total) * 100)
+    ? Math.round((((stats?.hard ?? 0) + (stats?.good ?? 0) + (stats?.easy ?? 0)) / total) * 100)
     : 0;
 
   // 次回学習日までの日数

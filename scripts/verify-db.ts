@@ -1865,6 +1865,95 @@ async function main() {
   bk37.raw.exec('DROP TABLE trash');
   check('trash の無い DB でも参照集計が動く', (await getReferencedImageFilenames(bk37)) instanceof Set);
 
+  // ===========================================================================
+  console.log('\n[T38] 067 Phase 3・期限切れの掃除は同期の向き・案内の判定を変えない／復元画面はゴミ箱を数えない');
+  // ===========================================================================
+  const db38 = makeDb();
+  await migrateDbIfNeeded(db38);
+  const local38 = async (): Promise<{ version: number; changedAt: number; dataVersion: number; dataChangedAt: number }> => {
+    const r = (await db38.getFirstAsync('SELECT localVersion, localChangedAt, dataVersion, dataChangedAt FROM sync_state WHERE id = 1')) as
+      { localVersion: number; localChangedAt: number; dataVersion: number; dataChangedAt: number };
+    return { version: r.localVersion, changedAt: r.localChangedAt, dataVersion: r.dataVersion, dataChangedAt: r.dataChangedAt };
+  };
+  const now38 = new Date('2026-11-22T12:00:00.000Z');
+  const d38 = await createDeck(db38, { name: 'D38', description: '', language: 'ja' });
+  const k38 = await createCard(db38, { deckId: d38.id, frontContent: [], backContent: [], memoContent: [] });
+  await deleteCard(db38, k38.id, d38.id);
+  await db38.runAsync('UPDATE trash SET deletedAt = ?', [new Date(now38.getTime() - 8 * 86400000).toISOString()]);
+  // ここで同期した（上げた＝この版に追いついている）とする
+  const synced38 = await local38();
+  const marks38 = {
+    lastSyncedVersion: synced38.version, lastDownloadedVersion: synced38.version,
+    lastSyncedDataVersion: synced38.dataVersion, lastDownloadedDataVersion: synced38.dataVersion,
+  };
+  eq('期限切れを1件消す', await purgeExpiredTrash(db38, now38), 1);
+  const after38 = await local38();
+  eq('掃除の後も変更の番号・時刻は同期した時点のまま', after38, synced38);
+  const remoteNew38 = { exists: true, meta: { updatedAt: 5000, deviceId: 'B', schemaVersion: 1 } };
+  const dir38 = (action: string, remote: object, local: object) =>
+    decideDirection(action, remote, local, 1, synced38.version, 1000, 'A:1000', synced38.dataVersion);
+  eq('相手に新しい版がある → download（起動しただけの掃除で相手の版を上書きしない）', dir38('auto', remoteNew38, after38), 'download');
+  eq('相手に新しい版が無い → 何もしない（掃除だけでは上げない）',
+    dir38('auto', { exists: true, meta: { updatedAt: 1000, deviceId: 'A', schemaVersion: 1 } }, after38), null);
+  eq('バックグラウンドのアップロードも何もしない',
+    dir38('background-upload', { exists: true, meta: { updatedAt: 1000, deviceId: 'A', schemaVersion: 1 } }, after38), null);
+  eq('「データが更新されました」の材料：掃除は作業に数えない', localWorkSince(after38, marks38), { sinceDownload: false, sinceSync: false });
+
+  // 対照：手で完全に削除したら作業＝上げる（相手に新しい版があれば LWW）
+  const k38b = await createCard(db38, { deckId: d38.id, frontContent: [], backContent: [], memoContent: [] });
+  await deleteCard(db38, k38b.id, d38.id);
+  const marks38b = { ...marks38 };
+  const base38 = await local38();
+  marks38b.lastSyncedVersion = base38.version; marks38b.lastDownloadedVersion = base38.version;
+  marks38b.lastSyncedDataVersion = base38.dataVersion; marks38b.lastDownloadedDataVersion = base38.dataVersion;
+  await deleteTrashPermanently(db38, (await listTrash(db38)).map((i: { id: string }) => i.id));
+  const perm38 = await local38();
+  eq('対照：手で完全に削除 → 相手に新しい版が無ければ upload',
+    decideDirection('auto', { exists: true, meta: { updatedAt: 1000, deviceId: 'A', schemaVersion: 1 } }, perm38, 1, base38.version, 1000, 'A:1000', base38.dataVersion), 'upload');
+  eq('対照：手で完全に削除は作業に数える', localWorkSince(perm38, marks38b), { sinceDownload: true, sinceSync: true });
+
+  // ダウンロードの入れ替えの直後の掃除（syncEngine と同じ順）も番号を動かさない
+  const remote38 = `${require('node:os').tmpdir()}/verify-db-trash38-${Date.now()}.db`;
+  require('node:fs').rmSync(remote38, { force: true });
+  const other38 = makeDb();
+  await migrateDbIfNeeded(other38);
+  const od38 = await createDeck(other38, { name: '相手38', description: '', language: 'ja' });
+  const oc38 = await createCard(other38, { deckId: od38.id, frontContent: [], backContent: [], memoContent: [] });
+  const oc38b = await createCard(other38, { deckId: od38.id, frontContent: [], backContent: [], memoContent: [] });
+  await deleteCardsBulk(other38, [oc38.id, oc38b.id], od38.id);
+  await other38.runAsync('UPDATE trash SET deletedAt = ? WHERE itemId = ?', [new Date(now38.getTime() - 8 * 86400000).toISOString(), oc38.id]);
+  await other38.runAsync('UPDATE trash SET deletedAt = ? WHERE itemId = ?', [new Date(now38.getTime() - 2 * 86400000).toISOString(), oc38b.id]);
+  other38.raw.exec(`VACUUM INTO '${remote38}'`);
+  await replaceLocalDataFromDownloadedDb(db38, remote38);
+  const replaced38 = await local38();
+  eq('入れ替えの直後の掃除：期限切れ（相手の時点では残っていた）だけ消える', await purgeExpiredTrash(db38, now38), 1);
+  eq('期限前のものはゴミ箱に残る（「すべて置き換え」でも同じ＝期限は今で判定）',
+    (await listTrash(db38)).map((i: { itemId: string }) => i.itemId), [oc38b.id]);
+  eq('入れ替えの直後の掃除も番号を動かさない', await local38(), replaced38);
+  require('node:fs').rmSync(remote38, { force: true });
+
+  // E：復元画面（デッキごとの差分・すべて置き換えの差分）はゴミ箱を数えない
+  const db38e = makeDb();
+  await migrateDbIfNeeded(db38e);
+  const de38 = await createDeck(db38e, { name: '残る', description: '', language: 'ja' });
+  await createCard(db38e, { deckId: de38.id, frontContent: [], backContent: [], memoContent: [] });
+  const gone38 = await createDeck(db38e, { name: '消した', description: '', language: 'ja' });
+  await createCard(db38e, { deckId: gone38.id, frontContent: [], backContent: [], memoContent: [] });
+  await deleteDecksBulk(db38e, [gone38.id]);
+  const bk38 = `${require('node:os').tmpdir()}/verify-db-trash38bk-${Date.now()}.db`;
+  require('node:fs').rmSync(bk38, { force: true });
+  db38e.raw.exec(`VACUUM INTO '${bk38}'`);
+  // バックアップの後にゴミ箱だけ変える（完全に削除＝一覧のデータは同じ）
+  await deleteTrashPermanently(db38e, (await listTrash(db38e)).map((i: { id: string }) => i.id));
+  const decks38 = await listDecksInBackup(db38e, bk38);
+  eq('デッキごとの一覧に、バックアップのゴミ箱にあるデッキは出ない', decks38.map((d: { name: string }) => d.name), ['残る']);
+  const rep38 = await inspectBackupReplace(db38e, bk38);
+  eq('ゴミ箱だけ違うなら、すべて置き換えの差分は両方向とも 0', [
+    rep38.restore.decks, rep38.restore.cards, rep38.restore.contents, rep38.restore.reviews, rep38.restore.logs, rep38.restore.tags,
+    rep38.lose.decks, rep38.lose.cards, rep38.lose.contents, rep38.lose.reviews, rep38.lose.logs, rep38.lose.tags,
+  ], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  require('node:fs').rmSync(bk38, { force: true });
+
   report();
 }
 

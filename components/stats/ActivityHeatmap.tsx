@@ -12,6 +12,9 @@ const CELL_SIZE = 11;
 const CELL_GAP = 2;
 const CELL_STEP = CELL_SIZE + CELL_GAP;
 const DAY_LABEL_WIDTH = 20;
+// 曜日の文字を見た目だけ上へずらす量。枠の真ん中とマスの真ん中の差（CELL_GAP/2＝1pt）だけでは
+// まだ下に見えたので、実機で見て 2pt にした（文字は下側に余白〈ディセンダーの分〉を持つため）。
+const DAY_LABEL_SHIFT_Y = -2;
 const LEGEND_SWATCH = 10;
 
 /** 学習量：その年の最大枚数に対する割合で4段階。 */
@@ -105,8 +108,10 @@ export default function ActivityHeatmap({ data, weeks = 52, goal }: Props) {
           <View style={[styles.dayLabelCol, { width: DAY_LABEL_WIDTH }]}>
             {dayLabels.map((label, i) => (
               <View key={i} style={{ height: CELL_STEP, alignItems: 'center', justifyContent: 'center', overflow: 'visible' }}>
+                {/* 枠は隙間まで含めた CELL_STEP のまま（マスと同じ CELL_SIZE に縮めると文字の下が欠ける＝703417b）。
+                    その真ん中はマスの真ん中より CELL_GAP/2 下なので、見た目だけ上へずらしてそろえる（DAY_LABEL_SHIFT_Y）。 */}
                 <Text
-                  style={[styles.dayLabel, { color: theme.colors.textTertiary, fontSize: 13 }]}
+                  style={[styles.dayLabel, { color: theme.colors.textTertiary, fontSize: 13, transform: [{ translateY: DAY_LABEL_SHIFT_Y }] }]}
                   maxFontSizeMultiplier={1}
                 >
                   {i % 2 === 0 ? label : ''}

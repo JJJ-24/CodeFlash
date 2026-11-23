@@ -714,7 +714,7 @@
     "speechVoicePreview": "Ouvir",
     "speechVoiceAuto": "Automática",
     "speechVoiceEnhanced": "Aprimorada",
-    "speechAddVoiceHint": "Você pode adicionar vozes nos ajustes do aparelho: Acessibilidade → Ler e Falar (“Conteúdo Falado” em versões anteriores do iOS) → Vozes. As vozes novas aparecem aqui na próxima vez que você abrir esta lista.",
+    "speechAddVoiceHint": "Você pode adicionar vozes nos ajustes do aparelho: Acessibilidade → Leitura e Fala (“Conteúdo Falado” em versões anteriores do iOS) → Vozes. As vozes novas aparecem aqui na próxima vez que você abrir esta lista.",
     "speechVoiceHint": "Escolhe a voz usada para {{name}}. “Automática” segue o ajuste do aparelho.",
     "speechNoMixedSwitch": "Não trocar de voz",
     "speechNoMixedSwitchHint": "Lê as palavras em alfabeto latino dentro de uma frase com a mesma voz do restante.\nOs cartões escritos só em alfabeto latino são lidos no idioma definido.",

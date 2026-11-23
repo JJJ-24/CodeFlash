@@ -788,10 +788,14 @@ export default function SearchScreen() {
             );
           })}
           {/* 日付のチップ。種類（タップで種類の一覧）＋日送りの ◀ ▶＋右端の × で解除。
-              学習した日・作成日は ▶ が今日で、復習予定日は ◀ が今日で止まる。 */}
+              学習した日・作成日は ▶ が今日で、復習予定日は ◀ が今日で止まる。
+              ⚠️ 中身が5つあるので、ほかのチップの幅の上限（48%）を外す（外さないと ▶ や × が枠の外へはみ出した）。
+              入りきらないときに縮むのは種類の名前だけ＝◀ 日付 ▶ × はいつも枠の中に残す。
+              ⚠️ ▶ と × のあいだは縦線で区切り、× の押せる範囲を左へ広げない（隣どうしで押し間違えた）。
+              ほかの部品どうしも ◀ ▶ の左右に余白を足して離し、押せる範囲（左右 5pt）が重ならないようにしてある。 */}
           {dateFilter !== null && (
-            <View style={[styles.chip, { backgroundColor: theme.colors.surface, borderColor: theme.colors.primary }]}>
-              <Pressable onPress={openKindPicker} hitSlop={6}>
+            <View style={[styles.chip, styles.dateChip, { backgroundColor: theme.colors.surface, borderColor: theme.colors.primary }]}>
+              <Pressable onPress={openKindPicker} hitSlop={{ top: 6, bottom: 6, left: 6, right: 5 }} style={styles.dateChipKind}>
                 <Text
                   style={[styles.chipText, { color: theme.colors.primary, fontSize: theme.fontSize.sm, textDecorationLine: 'underline' }]}
                   numberOfLines={1}
@@ -802,15 +806,15 @@ export default function SearchScreen() {
               </Pressable>
               <Pressable
                 onPress={() => stepDate(-1)}
-                hitSlop={6}
+                hitSlop={{ top: 6, bottom: 6, left: 5, right: 5 }}
                 disabled={!canStepBack}
-                style={!canStepBack ? { opacity: 0.3 } : undefined}
+                style={[styles.dateChipFixed, styles.dateChipStep, !canStepBack && { opacity: 0.3 }]}
                 accessibilityLabel={t('card.searchDatePrev')}
               >
                 <Ionicons name="chevron-back" size={16} color={theme.colors.primary} />
               </Pressable>
               {/* 日付部分のタップでカレンダーを開く（◀▶ で届かない日を1発で指す）。 */}
-              <Pressable onPress={() => setDatePickerVisible(true)} hitSlop={6}>
+              <Pressable onPress={() => setDatePickerVisible(true)} hitSlop={{ top: 6, bottom: 6, left: 5, right: 5 }} style={styles.dateChipFixed}>
                 <Text
                   style={[styles.chipText, { color: theme.colors.primary, fontSize: theme.fontSize.sm, textDecorationLine: 'underline' }]}
                   numberOfLines={1}
@@ -821,14 +825,19 @@ export default function SearchScreen() {
               </Pressable>
               <Pressable
                 onPress={() => stepDate(1)}
-                hitSlop={6}
+                hitSlop={{ top: 6, bottom: 6, left: 5, right: 2 }}
                 disabled={!canStepForward}
-                style={!canStepForward ? { opacity: 0.3 } : undefined}
+                style={[styles.dateChipFixed, styles.dateChipStep, !canStepForward && { opacity: 0.3 }]}
                 accessibilityLabel={t('card.searchDateNext')}
               >
                 <Ionicons name="chevron-forward" size={16} color={theme.colors.primary} />
               </Pressable>
-              <Pressable onPress={() => setDateFilter(null)} hitSlop={6}>
+              <View style={[styles.dateChipDivider, { height: theme.fontSize.sm, backgroundColor: theme.colors.textTertiary }]} />
+              <Pressable
+                onPress={() => setDateFilter(null)}
+                hitSlop={{ top: 6, bottom: 6, left: 0, right: 6 }}
+                style={styles.dateChipFixed}
+              >
                 <Ionicons name="close" size={14} color={theme.colors.primary} />
               </Pressable>
             </View>
@@ -1141,6 +1150,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flexShrink: 1,
   },
+  dateChip: { maxWidth: '100%' },
+  dateChipKind: { flexShrink: 1 },
+  dateChipFixed: { flexShrink: 0 },
+  // ◀ ▶ の左右に足す余白＝隣（種類・日付）との間を 5→12pt に。押せる範囲は左右 5pt までにして重ねない。
+  dateChipStep: { marginHorizontal: 7 },
+  dateChipDivider: { width: StyleSheet.hairlineWidth * 2, marginHorizontal: 4 },
   tagDot: {
     width: 8,
     height: 8,

@@ -20,12 +20,13 @@ import zhHant from '@/locales/zh-Hant.json';
  * `locales/*.json` に置くと言語数 × 対応言語数ぶん同じ値が並ぶ（実際そうなっていたので剥がした）。
  * `Intl.DisplayNames` は iOS の Hermes に無いため OS からも取れず、表を持つしかない。
  */
+// ⚠️ 並びは表示言語の一覧の順＝iOS の言語の一覧と同じ順（日本語だけ先頭）。追加した順に足さない。
 export const SUPPORTED_LANGUAGES = {
   ja: '日本語',
   en: 'English',
-  es: 'Español',
   'zh-Hans': '简体中文',
   'zh-Hant': '繁體中文',
+  es: 'Español',
   pt: 'Português',
 } as const;
 export type SupportedLanguage = keyof typeof SUPPORTED_LANGUAGES;

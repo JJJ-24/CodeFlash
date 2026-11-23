@@ -5,6 +5,7 @@ import { initReactI18next } from 'react-i18next';
 import en from '@/locales/en.json';
 import es from '@/locales/es.json';
 import ja from '@/locales/ja.json';
+import pt from '@/locales/pt.json';
 import zhHans from '@/locales/zh-Hans.json';
 import zhHant from '@/locales/zh-Hant.json';
 
@@ -25,6 +26,7 @@ export const SUPPORTED_LANGUAGES = {
   es: 'Español',
   'zh-Hans': '简体中文',
   'zh-Hant': '繁體中文',
+  pt: 'Português',
 } as const;
 export type SupportedLanguage = keyof typeof SUPPORTED_LANGUAGES;
 export const SUPPORTED_LANGUAGE_CODES = Object.keys(SUPPORTED_LANGUAGES) as SupportedLanguage[];
@@ -64,6 +66,7 @@ i18n.use(initReactI18next).init({
     es: { translation: es },
     'zh-Hans': { translation: zhHans },
     'zh-Hant': { translation: zhHant },
+    pt: { translation: pt },
   },
   lng: resolveSystemLanguage(),
   fallbackLng: 'en',

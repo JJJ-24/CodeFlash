@@ -17,7 +17,7 @@
     "createInline": "Create New Deck",
     "edit": "Edit Deck",
     "delete": "Delete Deck",
-    "deleteConfirm": "Move \"{{name}}\" to the trash?\nIts cards and review history (stats) will be moved too.\nYou can restore it for 7 days from Settings → Data Management → Trash.",
+    "deleteConfirm": "Move \"{{name}}\" to the trash?\nIts cards and review history (stats) will be moved too.\nYou can restore it for 7 days.\n(Settings → Data Management → Trash)",
     "name": "Deck Name",
     "namePlaceholder": "e.g. JavaScript (max 50 chars)",
     "description": "Description",
@@ -71,7 +71,7 @@
     "speechAppOffNote": "Speech is turned off in the app settings, so this has no effect",
     "speechDeckOffNote": "Speech is turned off for this deck, so this has no effect",
     "speechSettingsTitle": "Speech: advanced settings",
-    "speechLangsHint": "Speech settings for this deck only.\nAuto read-aloud: change which side is read automatically when a card is shown or flipped.\nLanguage per side: set a different language for the front and the back.\nLanguages: set the language for each script. Scripts you leave unset follow the app settings.",
+    "speechLangsHint": "Speech settings for this deck only.\nAuto read-aloud: choose which side is read automatically when a card is shown or flipped.\nLanguage per side: choose a language for the front and for the back.\nLanguages: choose the language for each script.",
     "speechLangsNoOptions": "This device has no voices to choose from",
     "speechInherit": "App setting",
     "speechSplitSides": "Language per side",
@@ -222,7 +222,7 @@
     "copyKeep": "Save and close",
     "copyDelete": "Delete the copy",
     "delete": "Delete Card",
-    "deleteConfirm": "Move \"{{name}}\" to the trash?\nIts study history will be moved too, which may affect your streak.\nYou can restore it for 7 days from Settings → Data Management → Trash.",
+    "deleteConfirm": "Move \"{{name}}\" to the trash?\nIts study history will be moved too, which may affect your streak.\nYou can restore it for 7 days.\n(Settings → Data Management → Trash)",
     "noContent": "(no content)",
     "noText": "(no text)",
     "list": "Card List",
@@ -258,7 +258,7 @@
     "selectDeckTitle": "Select Destination Deck",
     "noDeckToMove": "No other decks available",
     "selectAll": "Select All",
-    "deleteSelectedConfirm": "Move {{count}} cards to the trash?\nTheir study history will be moved too.\nYou can restore them for 7 days from Settings → Data Management → Trash.",
+    "deleteSelectedConfirm": "Move {{count}} cards to the trash?\nTheir study history will be moved too.\nYou can restore them for 7 days.\n(Settings → Data Management → Trash)",
     "newCardDeckTitle": "Select Deck",
     "duplicate": "Duplicate",
     "duplicateSuccess": "Copied {{count}} cards",
@@ -289,7 +289,7 @@
     "allDecks": "All Decks",
     "allTags": "All Tags",
     "moveConfirmMessage_one": "Move 1 card to \"{{deckName}}\"?",
-    "deleteSelectedConfirm_one": "Move 1 card to the trash?\nIts study history will be moved too.\nYou can restore it for 7 days from Settings → Data Management → Trash.",
+    "deleteSelectedConfirm_one": "Move 1 card to the trash?\nIts study history will be moved too.\nYou can restore it for 7 days.\n(Settings → Data Management → Trash)",
     "duplicateSuccess_one": "Copied 1 card"
   },
   "tabs": {
@@ -807,8 +807,8 @@
     "deleteDecksConfirm": "{{decks}}\n{{cards}}",
     "deleteDecksConfirmDecks": "Move {{count}} decks to the trash.",
     "deleteDecksConfirmDecks_one": "Move 1 deck to the trash.",
-    "deleteDecksConfirmCards": "{{count}} linked cards and their study history will be moved too.\nYou can restore them for 7 days from Settings → Data Management → Trash.",
-    "deleteDecksConfirmCards_one": "1 linked card and its study history will be moved too.\nYou can restore them for 7 days from Settings → Data Management → Trash."
+    "deleteDecksConfirmCards": "{{count}} linked cards and their study history will be moved too.\nYou can restore them for 7 days.\n(Settings → Data Management → Trash)",
+    "deleteDecksConfirmCards_one": "1 linked card and its study history will be moved too.\nYou can restore them for 7 days.\n(Settings → Data Management → Trash)"
   },
   "trash": {
     "title": "Trash",

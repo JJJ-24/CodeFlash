@@ -77,6 +77,18 @@ export function isEditHeld(): boolean {
   return editHeld;
 }
 
+/** アラート・一覧・シートのどれかが開いているか（068 ⑦：開いている間は案内を出そうとしない） */
+export function hasOpenAlert(): boolean {
+  return openAlerts > 0;
+}
+
+const closedListeners = new Set<() => void>();
+/** 開いているものが全部閉じたら呼ぶ（068 ⑦：閉じるのを待っている案内をすぐ出す）。戻り値は登録解除。 */
+export function onAlertsClosed(fn: () => void): () => void {
+  closedListeners.add(fn);
+  return () => { closedListeners.delete(fn); };
+}
+
 /** 入力欄にカーソルがあれば、戻し方を控えてから外す。外したら true。 */
 function blurForAlert(keepEditing = false): boolean {
   const input = TextInput.State.currentlyFocusedInput();
@@ -163,6 +175,7 @@ export function useAlertPresence(visible: boolean, opts?: { keepEditing?: boolea
         // 合図が届かなかったときの保険に少し待って戻す（戻すのは1回だけ）
         if (own && restore) { nestedRestore = own; setTimeout(flushNestedRestore, 500); }
       }
+      if (openAlerts === 0) closedListeners.forEach((fn) => fn());
     };
   }, [visible, enabled, keepEditing]);
   return visible && shown;

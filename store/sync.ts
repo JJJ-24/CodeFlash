@@ -125,6 +125,8 @@ interface SyncState {
    * （全画面の単一モーダルを app/_layout が購読して表示）。
    */
   conflictModalId: number;
+  /** 068：その上書きの直前に作った自動バックアップの時刻（復元画面で開く時点）。作れなかったときは null */
+  conflictBackupAt: number | null;
 
   /**
    * ダウンロード同期などでローカルデータが丸ごと入れ替わるたびに増える信号。
@@ -148,7 +150,7 @@ interface SyncState {
   setLastRemoteUpdatedAt: (timestamp: number) => void;
   setLastRemoteId: (id: string) => void;
   showNotice: (kind: 'error' | 'info', code: SyncNoticeCode) => void;
-  showConflictModal: () => void;
+  showConflictModal: (backupAt: number | null) => void;
   bumpDataRevision: () => void;
   /**
    * 同期の進捗ウォーターマーク（最終同期・追いついているリモート版など）をすべて消去し、
@@ -194,6 +196,7 @@ export const useSyncStore = create<SyncState>((set) => ({
   noticeCode: null,
   noticeId: 0,
   conflictModalId: 0,
+  conflictBackupAt: null,
   dataRevision: 0,
 
   setEnabled: (enabled) => {
@@ -253,8 +256,8 @@ export const useSyncStore = create<SyncState>((set) => ({
   showNotice: (kind, code) => {
     set((s) => ({ noticeKind: kind, noticeCode: code, noticeId: s.noticeId + 1 }));
   },
-  showConflictModal: () => {
-    set((s) => ({ conflictModalId: s.conflictModalId + 1 }));
+  showConflictModal: (backupAt) => {
+    set((s) => ({ conflictModalId: s.conflictModalId + 1, conflictBackupAt: backupAt }));
   },
   bumpDataRevision: () => {
     set((s) => ({ dataRevision: s.dataRevision + 1 }));

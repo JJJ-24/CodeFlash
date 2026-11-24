@@ -278,9 +278,10 @@ export function SettingsFocusRow({ children, style, variant = 'row', ringRadius,
   style?: StyleProp<ViewStyle>;
   /**
    * `card`＝中身がカード1枚（通知のスケジュール行など）＝枠をカードの縁にぴったり重ねる。
+   * `button`＝中身が塗りのボタン1つ（角丸10）＝枠をボタンの外側に少し離して描く（縁に重ねると同じ色で見えない。`ConfirmModal` のボタンと同じ）。
    * `fill`＝行がカードの端から端まで広がっている（デッキ/タグの新規・編集）＝枠を行ぴったりに重ね、角は `ringRadius`。
    */
-  variant?: 'row' | 'card' | 'fill';
+  variant?: 'row' | 'card' | 'button' | 'fill';
   /** `fill` の角丸（上端・下端）。カードの先頭の行は上だけ・末尾の行は下だけ丸める（カードの角に合わせる） */
   ringRadius?: { top: number; bottom: number };
   /** 055：true になったらこの行を青枠の対象にする（中の入力欄にカーソルが入ったとき） */
@@ -313,6 +314,8 @@ export function SettingsFocusRow({ children, style, variant = 'row', ringRadius,
           pointerEvents="none"
           style={variant === 'card'
             ? { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderRadius: 12, borderWidth: 2, borderColor: ringColor }
+            : variant === 'button'
+            ? { position: 'absolute', top: -5, bottom: -5, left: -5, right: -5, borderRadius: 15, borderWidth: 2, borderColor: ringColor }
             : variant === 'fill'
             ? {
               position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderWidth: 2, borderColor: ringColor,

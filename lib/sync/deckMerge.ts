@@ -178,14 +178,33 @@ async function countOrderDiffs(db: SQLiteDatabase): Promise<Map<string, number>>
   return new Map(rows.map((r) => [r.deckId, r.n]));
 }
 
+/**
+ * バックアップを ATTACH して処理する（終わったら必ず DETACH）。
+ * ⚠️ **1つずつ順番に流す**：ATTACH の名前は接続に1つなので、重なると「already in use」で失敗する（復元画面は
+ * 時点の切り替え・取り込みの後・同期の後に読み直すので、重なりうる＝068）。
+ */
+let backupQueue: Promise<unknown> = Promise.resolve();
+function withBackup<T>(db: SQLiteDatabase, backupPath: string, fn: () => Promise<T>): Promise<T> {
+  const run = async () => {
+    const escaped = backupPath.replace(/^file:\/\//, "").replace(/'/g, "''");
+    await db.execAsync(`ATTACH DATABASE '${escaped}' AS backupdb;`);
+    try {
+      return await fn();
+    } finally {
+      await db.execAsync("DETACH DATABASE backupdb;");
+    }
+  };
+  const next = backupQueue.then(run, run);
+  backupQueue = next.catch(() => {});
+  return next;
+}
+
 /** バックアップDB（パス）を ATTACH して中のデッキ一覧（id/名前/枚数/最終学習日＋現データとの差分件数）を返す。 */
 export async function listDecksInBackup(
   db: SQLiteDatabase,
   backupPath: string,
 ): Promise<BackupDeckInfo[]> {
-  const escaped = backupPath.replace(/^file:\/\//, "").replace(/'/g, "''");
-  await db.execAsync(`ATTACH DATABASE '${escaped}' AS backupdb;`);
-  try {
+  return withBackup(db, backupPath, async () => {
     // iconName / colorHex は 028 で追加された列。古いバックアップには無いため、
     // 列の有無を確認し、無ければ NULL を返して SQL エラーを避ける。
     const deckCols = await tableColumns(db, "backupdb", "decks");
@@ -258,9 +277,7 @@ export async function listDecksInBackup(
     );
     const orderDiffs = canDiffOrder ? await countOrderDiffs(db) : new Map<string, number>();
     return rows.map((r) => ({ ...r, diffOrder: orderDiffs.get(r.id) ?? 0 }));
-  } finally {
-    await db.execAsync("DETACH DATABASE backupdb;");
-  }
+  });
 }
 
 /** 片方向ぶんの差分件数（`inspectBackupReplace` が両方向で返す）。 */
@@ -339,18 +356,14 @@ export async function inspectBackupReplace(
   db: SQLiteDatabase,
   backupPath: string,
 ): Promise<BackupReplaceDiff> {
-  const escaped = backupPath.replace(/^file:\/\//, "").replace(/'/g, "''");
-  await db.execAsync(`ATTACH DATABASE '${escaped}' AS backupdb;`);
-  try {
+  return withBackup(db, backupPath, async () => {
     // 古いバックアップに review_logs が無いことがある（`listDecksInBackup` と同じ扱い）。
     const hasReviewLogs = await backupHasTable(db, "review_logs");
     return {
       restore: await countOneWay(db, "backupdb", "main", hasReviewLogs),
       lose: await countOneWay(db, "main", "backupdb", hasReviewLogs),
     };
-  } finally {
-    await db.execAsync("DETACH DATABASE backupdb;");
-  }
+  });
 }
 
 /**
@@ -372,15 +385,13 @@ export async function mergeDecksFromBackup(
   opts?: { restoreOrder?: boolean },
 ): Promise<void> {
   if (deckIds.length === 0) return;
-  const escaped = backupPath.replace(/^file:\/\//, "").replace(/'/g, "''");
   // deckId は generateId() による UUID（hex とハイフンのみ）なので直接埋め込み可。
   const lits = deckIds.map((id) => `'${id.replace(/'/g, "''")}'`);
   const deckScope = `IN (${lits.join(",")})`;
   // 対象デッキに属するカード id の集合（バックアップ基準）。各テーブルのスコープに使う。
   const cardScope = `(SELECT id FROM backupdb.cards WHERE deckId ${deckScope})`;
 
-  await db.execAsync(`ATTACH DATABASE '${escaped}' AS backupdb;`);
-  try {
+  await withBackup(db, backupPath, async () => {
     await db.withTransactionAsync(async () => {
       // 1. decks（LWW by updatedAt）。無ければ追加、あれば新しい方を採用。
       await upsertLWW(db, "decks", "id", "updatedAt", `WHERE id ${deckScope}`);
@@ -465,9 +476,7 @@ export async function mergeDecksFromBackup(
          WHERE cardCount IS NOT (SELECT COUNT(*) FROM main.cards c WHERE c.deckId = main.decks.id);`,
       );
     });
-  } finally {
-    await db.execAsync("DETACH DATABASE backupdb;");
-  }
+  });
 
   // インメモリキャッシュ（デッキ・タグ）を DB から再読込する。
   const [decks, tags] = await Promise.all([getAllDecks(db), getAllTags(db)]);

@@ -13,14 +13,10 @@ import { SettingsSyncCard } from "@/components/settings/SettingsSyncCard";
 import { SettingsFocusCard, SettingsFocusGroup, SettingsFocusRow } from "@/components/settings/settingsFocus";
 import { settingsStyles as styles } from "@/components/settings/styles";
 
-import { type BackupDiffCounts, inspectBackupReplace } from "@/lib/sync/deckMerge";
 import { syncErrorText } from "@/lib/sync/errorText";
 import { getRemoteStatus } from "@/lib/sync/icloud";
 import {
-  type LocalBackup,
-  listLocalBackups,
   resetRemote,
-  restoreFromLocalBackup,
   syncNowManual,
   toSyncErrorCode,
 } from "@/lib/sync/syncEngine";
@@ -59,15 +55,12 @@ export default function SyncSettingsScreen() {
   // ⓘタップでインライン展開する説明トグル
   const [showTagline, setShowTagline] = useState(false);
   const [showTermsHelp, setShowTermsHelp] = useState(false);
-  const [showRestore, setShowRestore] = useState(false);
   const [showRestoreSectionInfo, setShowRestoreSectionInfo] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showAdvancedInfo, setShowAdvancedInfo] = useState(false);
   const [showUploadInfo, setShowUploadInfo] = useState(false);
   const [showDownloadInfo, setShowDownloadInfo] = useState(false);
   const [showResetInfo, setShowResetInfo] = useState(false);
-  const [showRestoreInfo, setShowRestoreInfo] = useState(false);
-  const [showMergeInfo, setShowMergeInfo] = useState(false);
   // 064 Phase 5：「設定の同期」の ⓘ
   const [showSettingsSyncInfo, setShowSettingsSyncInfo] = useState(false);
 
@@ -204,154 +197,6 @@ export default function SyncSettingsScreen() {
           },
         },
       ],
-    });
-  }
-
-  function formatBackupTime(timestamp: number): string {
-    const d = new Date(timestamp);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  }
-
-  // 自動バックアップ一覧を提示。各世代をアクションボタンとして並べ、選択で確認へ進む。
-  async function handleRestore() {
-    let backups: LocalBackup[];
-    try {
-      backups = await listLocalBackups();
-    } catch {
-      backups = [];
-    }
-    if (backups.length === 0) {
-      setModal({
-        kind: "info",
-        title: t("sync.restoreShort"),
-        message: t("sync.restoreNone"),
-      });
-      return;
-    }
-    setModal({
-      kind: "confirm",
-      title: t("sync.restoreShort"),
-      message: t("sync.restoreSelectMessage"),
-      actions: backups.map((b) => ({
-        label: formatBackupTime(b.timestamp),
-        onPress: () => confirmRestore(b),
-      })),
-    });
-  }
-
-  /** 差分件数を「カード 12 ・ 学習 3」の並びにする（0 の項目は出さない）。 */
-  function diffCountLabels(c: BackupDiffCounts): string[] {
-    const items: [number, string][] = [
-      [c.decks, "sync.mergeDiffDecks"],
-      [c.cards, "sync.mergeDiffCard"],
-      [c.contents, "sync.mergeDiffContent"],
-      [c.reviews, "sync.mergeDiffReview"],
-      [c.logs, "sync.mergeDiffLog"],
-      [c.tags, "sync.mergeDiffTag"],
-    ];
-    return items.filter(([n]) => n > 0).map(([n, key]) => t(key, { count: n }));
-  }
-
-  /**
-   * 置き換えの確認文に差分を挟む。**破壊的な操作なので「失うもの」が主役**
-   * （日時だけでは何が消えるか分からないまま実行することになる）。
-   * 差分が出せなかった場合（古いバックアップ・読み取り失敗）は黙って日時だけに戻す
-   * ＝復元そのものは実行できるべきなので、ここで操作を止めない。
-   */
-  async function buildRestoreDiffText(backup: LocalBackup): Promise<string> {
-    try {
-      const diff = await inspectBackupReplace(db, backup.path);
-      const restore = diffCountLabels(diff.restore);
-      const lose = diffCountLabels(diff.lose);
-      if (restore.length === 0 && lose.length === 0) {
-        return `\n\n${t("sync.restoreDiffNone")}`;
-      }
-      const sep = t("sync.diffSeparator");
-      const lines: string[] = [];
-      if (restore.length > 0) lines.push(t("sync.restoreDiffRestore", { items: restore.join(sep) }));
-      if (lose.length > 0) lines.push(t("sync.restoreDiffLose", { items: lose.join(sep) }));
-      return `\n\n${lines.join("\n")}\n${t("sync.restoreDiffNote")}`;
-    } catch {
-      return "";
-    }
-  }
-
-  async function confirmRestore(backup: LocalBackup) {
-    const diffText = await buildRestoreDiffText(backup);
-    setModal({
-      kind: "confirm",
-      title: t("sync.restoreShort"),
-      message:
-        t("sync.restoreConfirmMessage", {
-          datetime: formatBackupTime(backup.timestamp),
-        }) +
-        diffText +
-        `\n\n${t("sync.restoreConfirmTail")}`,
-      actions: [
-        {
-          label: t("sync.restoreConfirm"),
-          destructive: true,
-          onPress: async () => {
-            setModal(null);
-            try {
-              await restoreFromLocalBackup(db, backup.path);
-              if (syncEnabled) {
-                try {
-                  await syncNowManual(db, "auto");
-                } catch {
-                  /* 反映失敗は致命的でない。次回同期で再試行 */
-                }
-              }
-              setModal({
-                kind: "info",
-                title: t("sync.restoreShort"),
-                message: t("sync.restoreSuccess"),
-              });
-            } catch (e) {
-              setModal({
-                kind: "info",
-                title: t("sync.syncError"),
-                message: describeSyncError(e),
-              });
-            }
-          },
-        },
-      ],
-    });
-  }
-
-  // === デッキ単位マージ復元（029）===
-  // バックアップ選択（最大3件なのでアラートで収まる）→ 選んだ世代の timestamp を
-  // デッキ選択専用画面へ渡す（デッキが多いとアラートでは収まらないため別画面でスクロール表示）。
-  async function handleMergeStart() {
-    let backups: LocalBackup[];
-    try {
-      backups = await listLocalBackups();
-    } catch {
-      backups = [];
-    }
-    if (backups.length === 0) {
-      setModal({
-        kind: "info",
-        title: t("sync.mergeTitle"),
-        message: t("sync.restoreNone"),
-      });
-      return;
-    }
-    setModal({
-      kind: "confirm",
-      title: t("sync.mergeTitle"),
-      message: t("sync.mergeSelectBackupMessage"),
-      actions: backups.map((b) => ({
-        label: formatBackupTime(b.timestamp),
-        onPress: () => {
-          setModal(null);
-          router.push({
-            pathname: "/settings/sync-merge",
-            params: { ts: String(b.timestamp) },
-          });
-        },
-      })),
     });
   }
 
@@ -512,8 +357,6 @@ export default function SyncSettingsScreen() {
           showUploadInfo ||
           showDownloadInfo ||
           showResetInfo ||
-          showRestoreInfo ||
-          showMergeInfo ||
           showSettingsSyncInfo
           )
         ) {
@@ -524,8 +367,6 @@ export default function SyncSettingsScreen() {
           setShowUploadInfo(false);
           setShowDownloadInfo(false);
           setShowResetInfo(false);
-          setShowRestoreInfo(false);
-          setShowMergeInfo(false);
           setShowSettingsSyncInfo(false);
           return;
         }
@@ -736,18 +577,14 @@ export default function SyncSettingsScreen() {
             </Pressable>
             </SettingsFocusRow>
 
-            {/* データ復元の折りたたみヘッダー（復旧順: 今すぐ同期 → データ復元 → 詳細操作） */}
-            <SettingsFocusRow section onActivate={() => setShowRestore((v) => !v)}>
+            {/* データ復元（復旧順: 今すぐ同期 → データ復元 → 詳細操作）。押すと復元画面へ（068＝時点もそちらで選ぶ） */}
+            <SettingsFocusRow section onActivate={() => { if (!syncing) router.push("/settings/sync-merge"); }}>
             <Pressable
-              style={styles.syncAdvancedHeader}
-              onPress={() => setShowRestore((v) => !v)}
+              style={[styles.syncAdvancedHeader, { opacity: syncing ? 0.4 : 1 }]}
+              onPress={() => router.push("/settings/sync-merge")}
+              disabled={syncing}
               hitSlop={4}
             >
-              <Ionicons
-                name={showRestore ? "chevron-down" : "chevron-forward"}
-                size={theme.fontSize.md}
-                color={theme.colors.textSecondary}
-              />
               <Text
                 style={[
                   styles.syncAdvancedHeaderText,
@@ -774,6 +611,12 @@ export default function SyncSettingsScreen() {
                   color={theme.colors.textTertiary}
                 />
               </Pressable>
+              <View style={{ flex: 1 }} />
+              <Ionicons
+                name="chevron-forward"
+                size={theme.fontSize.md}
+                color={theme.colors.textTertiary}
+              />
             </Pressable>
             </SettingsFocusRow>
             {showRestoreSectionInfo && (
@@ -794,120 +637,6 @@ export default function SyncSettingsScreen() {
                   {t("sync.restoreSectionInfo")}
                 </Text>
               </View>
-            )}
-
-            {showRestore && (
-              <>
-                {/* すべて置き換え */}
-                <SettingsFocusRow onActivate={() => { if (!syncing) void handleRestore(); }}>
-                <Pressable
-                  style={[
-                    styles.syncAdvancedItem,
-                    { opacity: syncing ? 0.4 : 1 },
-                  ]}
-                  onPress={handleRestore}
-                  disabled={syncing}
-                >
-                  <Text
-                    style={[
-                      styles.syncAdvancedItemText,
-                      { color: theme.colors.text, fontSize: theme.fontSize.md },
-                    ]}
-                    maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
-                  >
-                    {t("sync.restoreShort")}
-                  </Text>
-                  <Pressable
-                    onPress={() => setShowRestoreInfo((v) => !v)}
-                    hitSlop={8}
-                  >
-                    <Ionicons
-                      name={
-                        showRestoreInfo
-                          ? "information-circle"
-                          : "information-circle-outline"
-                      }
-                      size={Math.max(theme.fontSize.lg, 20)}
-                      color={theme.colors.textTertiary}
-                    />
-                  </Pressable>
-                </Pressable>
-                </SettingsFocusRow>
-                {showRestoreInfo && (
-                  <View
-                    style={[
-                      styles.syncInfoBox,
-                      { backgroundColor: theme.colors.background },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: theme.colors.textSecondary,
-                        fontSize: theme.fontSize.sm,
-                        lineHeight: 20,
-                      }}
-                      maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
-                    >
-                      {t("sync.restoreInfo")}
-                    </Text>
-                  </View>
-                )}
-
-                {/* デッキ別追加・上書き */}
-                <SettingsFocusRow onActivate={() => { if (!syncing) void handleMergeStart(); }}>
-                <Pressable
-                  style={[
-                    styles.syncAdvancedItem,
-                    { opacity: syncing ? 0.4 : 1 },
-                  ]}
-                  onPress={handleMergeStart}
-                  disabled={syncing}
-                >
-                  <Text
-                    style={[
-                      styles.syncAdvancedItemText,
-                      { color: theme.colors.text, fontSize: theme.fontSize.md },
-                    ]}
-                    maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
-                  >
-                    {t("sync.mergeShort")}
-                  </Text>
-                  <Pressable
-                    onPress={() => setShowMergeInfo((v) => !v)}
-                    hitSlop={8}
-                  >
-                    <Ionicons
-                      name={
-                        showMergeInfo
-                          ? "information-circle"
-                          : "information-circle-outline"
-                      }
-                      size={Math.max(theme.fontSize.lg, 20)}
-                      color={theme.colors.textTertiary}
-                    />
-                  </Pressable>
-                </Pressable>
-                </SettingsFocusRow>
-                {showMergeInfo && (
-                  <View
-                    style={[
-                      styles.syncInfoBox,
-                      { backgroundColor: theme.colors.background },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: theme.colors.textSecondary,
-                        fontSize: theme.fontSize.sm,
-                        lineHeight: 20,
-                      }}
-                      maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
-                    >
-                      {t("sync.mergeInfo")}
-                    </Text>
-                  </View>
-                )}
-              </>
             )}
 
             {/* 詳細操作の折りたたみヘッダー（最終手段） */}

@@ -1,6 +1,6 @@
 import '@/lib/i18n';
 import * as Network from 'expo-network';
-import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, useSegments } from 'expo-router';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { ActivityIndicator, Animated, AppState, StyleSheet, Text, useColorScheme
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { hasOpenAlert, onAlertsClosed } from '@/lib/alertFocus';
 import { horizontalSafeAreaLayout } from '@/components/HorizontalSafeAreaLayout';
 import { cleanupCacheLeftovers } from '@/lib/cacheCleanup';
 import { migrateDbIfNeeded } from '@/lib/database/schema';
@@ -311,39 +312,87 @@ function SyncNoticeBanner({ isDark }: { isDark: boolean }) {
   );
 }
 
+/** モーダルで開く画面のルートの末尾（`_layout` の Stack で presentation を指定している画面） */
+const MODAL_ROUTE_TAILS = new Set(['new', 'edit', 'paywall']);
+/** 出そうとしてから、出たと分かる（onShow）までの待ち */
+const CONFLICT_PRESENT_TIMEOUT_MS = 1000;
+/** 最初に出すまで・開いていたものが閉じてから出すまでの待ち（閉じるアニメーションの最中は iOS に拒まれる） */
+const CONFLICT_SETTLE_MS = 600;
+/** 拒まれたとき（数えていない Modal が開いている等）に出し直すまでの待ち */
+const CONFLICT_RETRY_MS = 2000;
+
 /**
  * 競合でこの端末のデータが別端末の版に置き換わったことを知らせるモーダル。
  * 重要かつ稀なイベントなので、自動で消えるバナーではなく、ユーザーが読み終えて自分で
- * 閉じるモーダルで提示する。store の conflictModalId（自動同期の download 経路だけが進める）を購読し、
- * 変化した瞬間に表示する。「データ復元へ」で同期設定画面（データ復元セクション）へ誘導する。
+ * 閉じるモーダルで提示する。store の conflictModalId（自動同期の download 経路だけが進める）を購読する。
+ * 「データ復元へ」で、上書きの直前のバックアップを開いた復元画面へ（バックアップを作れなかったときは同期設定へ）。
+ *
+ * 068 ⑦：**出せるときまで待って出す**。この案内はアプリの一番外側から出すので、入力系の画面（全画面モーダル）・
+ * Pro の案内・何かの Modal の上には出せない（iOS が黙って拒み、RN は「出した」と記録するので二度と出ない。しかも
+ * キーを独占し続ける）。そこで「出す予定（pending）」と「実際に出た（presented）」を分け、Modal の onShow が来なければ
+ * 取り下げて出し直す。入力系の画面の上では試さない（その上に復元画面を開くとシートになり崩れる）。
  */
 function ConflictRestoreModal() {
   const { t } = useTranslation();
   const conflictModalId = useSyncStore((s) => s.conflictModalId);
-  const [visible, setVisible] = useState(false);
+  const conflictBackupAt = useSyncStore((s) => s.conflictBackupAt);
+  const segments = useSegments();
+  const onModalRoute = MODAL_ROUTE_TAILS.has(segments[segments.length - 1] ?? '');
+  const [pending, setPending] = useState(false);
+  const [trying, setTrying] = useState(false);
+  const [presented, setPresented] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
-  // id が進んだら開く（0＝初期状態＝まだ一度も発火していない）（062 Phase 4：effect で直すと lint の set-state-in-effect＋描画の後に1コマ古い値が見える。前の値と比べてレンダー中に直す）
+  // id が進んだら出す予定にする（0＝初期状態＝まだ一度も発火していない）（062 Phase 4：effect で直すと lint の set-state-in-effect＋描画の後に1コマ古い値が見える。前の値と比べてレンダー中に直す）
   const [prevConflictModalId, setPrevConflictModalId] = useState(conflictModalId);
   if (conflictModalId !== prevConflictModalId) {
     setPrevConflictModalId(conflictModalId);
-    if (conflictModalId !== 0) setVisible(true);
+    if (conflictModalId !== 0) { setPending(true); setAttempt(0); }
+  }
+
+  useEffect(() => {
+    if (!pending || presented) return;
+    if (trying) {
+      // 出なかった＝取り下げて、少し後に出し直す
+      const timer = setTimeout(() => { setTrying(false); setAttempt((n) => n + 1); }, CONFLICT_PRESENT_TIMEOUT_MS);
+      return () => clearTimeout(timer);
+    }
+    if (onModalRoute) return;
+    // アラート・一覧が開いていたら何もせず、閉じた知らせを待つ
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tryAfter = (ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (!hasOpenAlert()) setTrying(true); }, ms);
+    };
+    const unsubscribe = onAlertsClosed(() => tryAfter(CONFLICT_SETTLE_MS));
+    tryAfter(attempt === 0 ? CONFLICT_SETTLE_MS : CONFLICT_RETRY_MS);
+    return () => { clearTimeout(timer); unsubscribe(); };
+  }, [pending, presented, trying, onModalRoute, attempt]);
+
+  function close() {
+    setPending(false);
+    setTrying(false);
+    setPresented(false);
   }
 
   return (
     <ConfirmModal
-      visible={visible}
+      visible={trying}
       title={t('sync.conflictTitle')}
       message={t('sync.conflictOverwritten')}
+      // 取り下げた後に遅れて届いた知らせは無視する（「出た」と記録すると、閉じているのに二度と出し直さない）
+      onPresented={() => { if (trying) setPresented(true); }}
       actions={[
         {
           label: t('sync.conflictRestoreAction'),
           onPress: () => {
-            setVisible(false);
-            router.push('/settings/sync');
+            close();
+            if (conflictBackupAt != null) router.push({ pathname: '/settings/sync-merge', params: { ts: String(conflictBackupAt) } });
+            else router.push('/settings/sync');
           },
         },
       ]}
-      onClose={() => setVisible(false)}
+      onClose={close}
     />
   );
 }

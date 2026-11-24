@@ -143,8 +143,10 @@ const BACKUP_PREFIX = "codeflash.backup.";
  * - VACUUM INTO で圧縮した DB ファイルのみ（画像は含まない）。通常は数百KB〜数MB。
  * - 直近 MAX_LOCAL_BACKUPS 世代だけ残し、古いものは削除するので容量は上限で頭打ち。
  * - best-effort：バックアップに失敗しても同期本体は止めない。
+ *
+ * @returns 作ったバックアップの時刻（失敗したら null）＝「データ復元へ」で開く時点（068）
  */
-async function backupLocalDbBeforeReplace(db: SQLiteDatabase): Promise<void> {
+async function backupLocalDbBeforeReplace(db: SQLiteDatabase): Promise<number | null> {
   try {
     const info = await FileSystem.getInfoAsync(LOCAL_BACKUP_DIR);
     if (!info.exists) {
@@ -153,7 +155,8 @@ async function backupLocalDbBeforeReplace(db: SQLiteDatabase): Promise<void> {
       });
     }
     // epoch ミリ秒は13桁固定（〜西暦2286年）のため、ファイル名の文字列ソート＝時系列順になる
-    const target = `${LOCAL_BACKUP_DIR}/${BACKUP_PREFIX}${Date.now()}.db`;
+    const timestamp = Date.now();
+    const target = `${LOCAL_BACKUP_DIR}/${BACKUP_PREFIX}${timestamp}.db`;
     const targetPlain = target.replace(/^file:\/\//, "").replace(/'/g, "''");
     await db.execAsync(`VACUUM INTO '${targetPlain}';`);
 
@@ -167,8 +170,10 @@ async function backupLocalDbBeforeReplace(db: SQLiteDatabase): Promise<void> {
         idempotent: true,
       });
     }
+    return timestamp;
   } catch {
     // 安全網のバックアップ失敗で同期そのものを止めない
+    return null;
   }
 }
 
@@ -611,6 +616,7 @@ export async function syncNow(
       );
       // 入れ替えの直後（設定を書き戻す前）の番号＝同期済みとして記録する値
       let replaced: { version: number; dataVersion: number } | null = null;
+      let backupAt: number | null = null;
       // 一時コピーは入れ替えの材料に読むだけ＝成功・失敗・中断のどれでも最後に消す
       // （入れ替えはトランザクションで巻き戻るので、失敗してもコピーは要らない）。
       try {
@@ -639,7 +645,7 @@ export async function syncNow(
           }
         }
         // 上書きでローカルの内容が失われる直前に、現在のローカルを端末へ退避（安全網）
-        await backupLocalDbBeforeReplace(db);
+        backupAt = await backupLocalDbBeforeReplace(db);
         // 接続を開いたまま ATTACH でデータを入れ替える（ツリー再マウントを伴わずクラッシュしない）
         // 066：まだ上げていないこの端末の設定は、相手の値で上書きせずに書き戻す（keepPendingSettings）。
         // ⚠️ 強制ダウンロード（action==='download'）は「ローカルのデータは置き換えられます」と確認した上での
@@ -693,7 +699,7 @@ export async function syncNow(
         lastRemoteUpdatedAt: sync.lastRemoteUpdatedAt,
       });
       if (action === "auto" && lostLocalWork && downloadedFromOtherDevice) {
-        useSyncStore.getState().showConflictModal();
+        useSyncStore.getState().showConflictModal(backupAt);
       }
       // リモートを受け入れた基準点を更新（次回の競合判定の起点）。アップロードでは進めない。
       sync.setLastDownloadedVersion(syncedVersion);

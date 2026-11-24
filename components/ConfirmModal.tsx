@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { constants as KeyCommand } from 'react-native-key-command';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,6 +25,8 @@ export interface ModalAction {
   secondary?: boolean;
 }
 
+const PRESENT_GUARD_MS = 1000;
+
 interface Props {
   visible: boolean;
   title?: string;
@@ -33,6 +35,14 @@ interface Props {
   onClose: () => void;
   /** 閉じ切った後に呼ぶ（iOS の Modal の onDismiss）。親の Modal を続けて閉じるときに使う */
   onDismissed?: () => void;
+  /**
+   * 068 ⑦：**画面の提示の都合で出せないことがある**アラート（アプリの一番外側から出す案内）だけが渡す。実際に出たら呼ぶ。
+   * iOS は、すでに何かを出している VC からもう1枚を提示できず黙って失敗する（RN は成否を見ない）。渡すと、出たと分かる
+   * まで**キーの独占もカーソルを外すのも始めない**＝見えないのにキーを奪わない。出なければ呼び出し側が取り下げて出し直す。
+   * 操作と関係なく突然出るアラートなので、**出てから1秒は何を押しても受け付けない**（`PRESENT_GUARD_MS`）＝続けてタップ
+   * していると、出た瞬間に外側のタップで閉じて、案内に気づけないまま消える。
+   */
+  onPresented?: () => void;
 }
 
 /**
@@ -43,7 +53,7 @@ interface Props {
  * - **独占登録**（`useExclusiveKeyCommands`）＝表示中は裏の画面のキーが反応しない（画面側の止め忘れがあっても二重にならない）。
  * - 連続するダイアログ（「バックアップを選ぶ → 確認」）は、中身（タイトル・本文・ボタンの文言）が変わったら未選択に戻す。
  */
-export function ConfirmModal({ visible, title, message, actions, onClose, onDismissed }: Props) {
+export function ConfirmModal({ visible, title, message, actions, onClose, onDismissed, onPresented }: Props) {
   const theme = useTheme();
   const bandAvoid = useBandAvoidingStyle();
   const insets = useSafeAreaInsets();
@@ -59,8 +69,13 @@ export function ConfirmModal({ visible, title, message, actions, onClose, onDism
   // 見た目のフェードではないので、提示を即時にしてフェードだけ Animated に移せば両立する。
   // 閉じるときは従来どおり即時（下の画面のタッチを止めないため＝この3つで揃えてある）。
   const [fade] = useState(() => new Animated.Value(0));
+  // 068 ⑦：onPresented を渡すアラートは、実際に出る（Modal の onShow）までキー・カーソルに触らない
+  const [presented, setPresented] = useState(false);
+  if (!visible && presented) setPresented(false);
+  const live = visible && (!onPresented || presented);
   // 054：裏の入力欄にカーソルがあれば外して少し待ってから出す（lib/alertFocus.ts）
-  const shown = useAlertPresence(visible);
+  const alertShown = useAlertPresence(live);
+  const shown = onPresented ? visible : alertShown;
   useEffect(() => {
     if (!shown) return;
     fade.setValue(0);
@@ -69,8 +84,13 @@ export function ConfirmModal({ visible, title, message, actions, onClose, onDism
 
   // 054：キャンセル（Esc・背景タップ）で閉じたら、開く前にカーソルが入っていた入力欄へ戻す／
   // 選択肢を実行したら戻さない（削除でブロックが消える・破棄/保存で画面が閉じていくため）。
-  const cancel = () => { restoreAfterAlert(); onClose(); };
-  const run = (action: ModalAction) => { forgetAfterAlert(); action.onPress(); };
+  const guardRef = useRef(false);
+  const guard = () => {
+    guardRef.current = true;
+    setTimeout(() => { guardRef.current = false; }, PRESENT_GUARD_MS);
+  };
+  const cancel = () => { if (guardRef.current) return; restoreAfterAlert(); onClose(); };
+  const run = (action: ModalAction) => { if (guardRef.current) return; forgetAfterAlert(); action.onPress(); };
 
   // ---- 054：キーボードで選ぶ ----
   // 開いたとき・中身が差し替わったとき（「バックアップを選ぶ → 確認」のように連続するダイアログ）は
@@ -102,10 +122,17 @@ export function ConfirmModal({ visible, title, message, actions, onClose, onDism
     ]),
     { input: KeyCommand.keyInputEnter, handler: () => { const a = focused !== null ? actions[focused] : undefined; if (a) run(a); } },
     { input: KeyCommand.keyInputEscape, handler: cancel },
-  ], visible);
+  ], live);
 
   return (
-    <Modal visible={shown} transparent animationType="none" onRequestClose={cancel} onDismiss={() => { flushNestedRestore(); onDismissed?.(); }}>
+    <Modal
+      visible={shown}
+      transparent
+      animationType="none"
+      onRequestClose={cancel}
+      onShow={onPresented ? () => { guard(); setPresented(true); onPresented(); } : undefined}
+      onDismiss={() => { flushNestedRestore(); onDismissed?.(); }}
+    >
       <Animated.View style={[styles.overlay, bandAvoid, { opacity: fade }]}>
         {/* ⚠️ **背景（タップで閉じる）を ScrollView の祖先にしない**＝兄弟として背面に敷く。
             Fabric の `_shouldDisableScrollInteraction` は「スクロールビューの祖先に JS レスポンダ

@@ -48,7 +48,7 @@ const { saveSettingsSyncToggle } = require('@/lib/settingsSyncToggles');
 const { createCard, updateCardSortOrders, deleteCard } = require('@/lib/database/cards');
 const { createTag, addTagToCard, updateTagSortOrders } = require('@/lib/database/tags');
 const { updateDeckSortOrders } = require('@/lib/database/decks');
-const { listDecksInBackup, mergeDeckFromBackup, inspectBackupReplace } = require('@/lib/sync/deckMerge');
+const { listDecksInBackup, mergeDecksFromBackup, inspectBackupReplace } = require('@/lib/sync/deckMerge');
 const { upsertAppSetting, getAppSettings, seedAppSettingsSilently, maxPendingSeq, clearPendingUpTo, clearPendingForKeys, getPendingKeys } = require('@/lib/database/appSettings');
 const { replaceLocalDataFromDownloadedDb, SYNC_TABLES } = require('@/lib/sync/replaceTables');
 const { decideDirection, localWorkSince, uploadVersionTime, confirmedUploadedPending } = require('@/lib/sync/direction');
@@ -57,7 +57,8 @@ const { SETTINGS_SYNC_GROUPS, syncedKeys, groupOfKey, planApplyFromDb, planSeed 
 const { SETTINGS_ASYNC_STORAGE_KEYS } = require('@/lib/settings-keys');
 const { getTrashDeckState, restoreFromTrash, TrashTargetDeckMissingError, purgeExpiredTrash, deleteTrashPermanently, countTrash, listTrash,
   TRASH_RETENTION_DAYS } = require('@/lib/database/trash');
-const { deleteCardsBulk } = require('@/lib/database/cards');
+const { deleteCardsBulk, moveCardsToDeck } = require('@/lib/database/cards');
+const { getCardGradeHistory } = require('@/lib/database/reviews');
 const { deleteDecksBulk } = require('@/lib/database/decks');
 const { deleteTag } = require('@/lib/database/tags');
 const { getReferencedImageFilenames } = require('@/lib/image');
@@ -1108,10 +1109,10 @@ async function main() {
       .map((r: { id: string }) => r.id)
       .join(',');
 
-  await mergeDeckFromBackup(db24, backupPath24, deck24.id);
+  await mergeDecksFromBackup(db24, backupPath24, [deck24.id]);
   eq('既定（オプションなし）では並び順は戻らない', await order24(), `${a24},${b24},${c24},${d24.id}`);
 
-  await mergeDeckFromBackup(db24, backupPath24, deck24.id, { restoreOrder: true });
+  await mergeDecksFromBackup(db24, backupPath24, [deck24.id], { restoreOrder: true });
   eq('restoreOrder でバックアップの並びに戻る', await order24(), `${c24},${a24},${b24},${d24.id}`);
   check(
     'バックアップに無いカード（相手端末が追加）は消えずに末尾へ送られる',
@@ -1953,6 +1954,193 @@ async function main() {
     rep38.lose.decks, rep38.lose.cards, rep38.lose.contents, rep38.lose.reviews, rep38.lose.logs, rep38.lose.tags,
   ], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   require('node:fs').rmSync(bk38, { force: true });
+
+  // ===========================================================================
+  console.log('\n[T39] 068 Phase 1・複数デッキをまとめて追加・上書き／評価の記録の取り込み');
+  // ===========================================================================
+  const tmp39 = (n: string) => `${require('node:os').tmpdir()}/verify-db-39${n}-${Date.now()}.db`;
+  const snap39 = (d: any, n: string) => {
+    const p = tmp39(n);
+    require('node:fs').rmSync(p, { force: true });
+    d.raw.exec(`VACUUM INTO '${p}'`);
+    return p;
+  };
+  const empty39 = { frontContent: [], backContent: [], memoContent: [] };
+  const n39 = async (d: any, sql: string, args: unknown[] = []) => (await d.getFirstAsync(sql, args)).n as number;
+  // 共通の出発点（2台が同期し終えた状態）：デッキ A・B・C にカード2枚ずつ＋評価の記録1件
+  const base39 = makeDb();
+  await migrateDbIfNeeded(base39);
+  const decks39: string[] = [];
+  const cards39: string[][] = [];
+  for (const name of ['A', 'B', 'C']) {
+    const d = await createDeck(base39, { name, description: '', language: 'ja' });
+    decks39.push(d.id);
+    const ids: string[] = [];
+    for (let i = 0; i < 2; i++) ids.push((await createCard(base39, { deckId: d.id, ...empty39 })).id);
+    cards39.push(ids);
+  }
+  // 時刻を過去に固定する（この後の編集・学習が必ず新しくなるように）
+  await base39.execAsync("UPDATE decks SET updatedAt = '2026-11-01T00:00:00.000Z'; UPDATE cards SET updatedAt = '2026-11-01T00:00:00.000Z';");
+  const study39 = async (d: any, cardId: string, at: string, grade: number) => {
+    await d.runAsync('DELETE FROM reviews WHERE cardId = ?', [cardId]);
+    await d.runAsync(
+      "INSERT INTO reviews (cardId, easeFactor, interval, repetitions, nextReviewDate, lastReviewDate) VALUES (?, 2.5, 1, 1, '2026-12-01', ?)",
+      [cardId, at]
+    );
+    await d.runAsync('INSERT OR IGNORE INTO review_logs (cardId, reviewedDate) VALUES (?, ?)', [cardId, at.slice(0, 10)]);
+    await d.runAsync('INSERT INTO grade_logs (cardId, grade, reviewedAt, responseTimeMs) VALUES (?, ?, ?, 1000)', [cardId, grade, at]);
+  };
+  await study39(base39, cards39[0][0], '2026-11-05T03:00:00.000Z', 2);
+  const common39 = snap39(base39, 'common');
+  const open39 = async (path: string) => {
+    const d = makeDb();
+    await migrateDbIfNeeded(d);
+    await replaceLocalDataFromDownloadedDb(d, path);
+    return d;
+  };
+  /** この端末（負けた側）の作業：A の1枚目・B の1枚目を学習、C の2枚目を B へ移す、A に1枚足す */
+  const mine39 = await open39(common39);
+  await study39(mine39, cards39[0][1], '2026-11-10T03:00:00.000Z', 3);
+  await study39(mine39, cards39[1][0], '2026-11-10T03:05:00.000Z', 0);
+  await moveCardsToDeck(mine39, [cards39[2][1]], decks39[2], decks39[1]);
+  const added39 = await createCard(mine39, { deckId: decks39[0], ...empty39 });
+  const backup39 = snap39(mine39, 'mine');
+  /** 相手の端末の作業（＝今のデータ）：B の2枚目・C の1枚目を学習 */
+  const remote39p = await (async () => {
+    const r = await open39(common39);
+    await study39(r, cards39[1][1], '2026-11-10T04:00:00.000Z', 1);
+    await study39(r, cards39[2][0], '2026-11-10T04:05:00.000Z', 2);
+    return snap39(r, 'remote');
+  })();
+  // 前提：番号がぶつかっている（この端末と相手で、別のカードの記録が同じ id）
+  eq('前提：2台の記録の番号がぶつかっている', [
+    await n39(mine39, 'SELECT id n FROM grade_logs WHERE cardId = ?', [cards39[0][1]]),
+    await n39(mine39, 'SELECT id n FROM grade_logs WHERE cardId = ?', [cards39[1][0]]),
+  ], await (async () => {
+    const r = await open39(remote39p);
+    return [
+      await n39(r, 'SELECT id n FROM grade_logs WHERE cardId = ?', [cards39[1][1]]),
+      await n39(r, 'SELECT id n FROM grade_logs WHERE cardId = ?', [cards39[2][0]]),
+    ];
+  })());
+
+  const dump39 = async (d: any) => ({
+    decks: await d.getAllAsync('SELECT id, name, cardCount, sortOrder, updatedAt FROM decks ORDER BY id'),
+    cards: await d.getAllAsync('SELECT id, deckId, sortOrder, updatedAt FROM cards ORDER BY id'),
+    reviews: await d.getAllAsync('SELECT cardId, lastReviewDate FROM reviews ORDER BY cardId'),
+    logs: await d.getAllAsync('SELECT cardId, reviewedDate FROM review_logs ORDER BY cardId, reviewedDate'),
+    grades: await d.getAllAsync('SELECT cardId, grade, reviewedAt, responseTimeMs FROM grade_logs ORDER BY cardId, reviewedAt'),
+  });
+  const same39d = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const bulk39 = await open39(remote39p);
+  await mergeDecksFromBackup(bulk39, backup39, [decks39[0], decks39[1]]);
+  const one39 = await open39(remote39p);
+  await mergeDecksFromBackup(one39, backup39, [decks39[0]]);
+  await mergeDecksFromBackup(one39, backup39, [decks39[1]]);
+  const bulkDump39 = await dump39(bulk39);
+  check('まとめて取り込んだ結果が、1つずつ取り込んだ結果と同じ', same39d(bulkDump39, await dump39(one39)));
+  eq('両方の端末の評価の記録がすべて残る（番号がぶつかっても捨てられない＝⑥）',
+    (await bulk39.getAllAsync('SELECT cardId, grade FROM grade_logs ORDER BY reviewedAt')).map((g: any) => `${g.cardId}:${g.grade}`),
+    [`${cards39[0][0]}:2`, `${cards39[0][1]}:3`, `${cards39[1][0]}:0`, `${cards39[1][1]}:1`, `${cards39[2][0]}:2`]);
+  eq('この端末で足したカードも、相手の学習も残る', [
+    await n39(bulk39, 'SELECT COUNT(*) n FROM cards WHERE id = ?', [added39.id]),
+    await n39(bulk39, 'SELECT COUNT(*) n FROM reviews'),
+  ], [1, 5]);
+  eq('デッキ間で移動したカード：移動先と、選んでいない移動元の枚数も合う（⑤）',
+    bulkDump39.decks.map((d: any) => [d.id, d.cardCount]).sort(),
+    [[decks39[0], 3], [decks39[1], 3], [decks39[2], 1]].sort());
+  // 選ばなかったデッキは変わらない
+  const only39 = await open39(remote39p);
+  await mergeDecksFromBackup(only39, backup39, [decks39[0]]);
+  eq('選ばなかったデッキ（B）の学習は取り込まない', [
+    await n39(only39, 'SELECT COUNT(*) n FROM reviews WHERE cardId = ?', [cards39[1][0]]),
+    await n39(only39, 'SELECT COUNT(*) n FROM grade_logs WHERE cardId = ?', [cards39[1][0]]),
+  ], [0, 0]);
+  eq('選ばなかったデッキの枚数も変わらない', (await only39.getAllAsync('SELECT id, cardCount FROM decks')).filter((d: any) => d.id !== decks39[0]).map((d: any) => d.cardCount), [2, 2]);
+  // もう一度取り込んでも増えない・書かない
+  const ver39 = async (d: any) => n39(d, 'SELECT localVersion n FROM sync_state WHERE id = 1');
+  await mergeDecksFromBackup(bulk39, backup39, [decks39[0], decks39[1]]);
+  check('もう一度取り込んでも同じ（記録が増えない）', same39d(await dump39(bulk39), bulkDump39));
+  const gid39 = (await bulk39.getAllAsync('SELECT id FROM grade_logs ORDER BY id')).map((r: any) => r.id);
+  await mergeDecksFromBackup(bulk39, backup39, [decks39[0], decks39[1]]);
+  eq('もう一度取り込んでも評価の記録を書き直さない（番号が変わらない）', (await bulk39.getAllAsync('SELECT id FROM grade_logs ORDER BY id')).map((r: any) => r.id), gid39);
+  const vEmpty39 = await ver39(bulk39);
+  await mergeDecksFromBackup(bulk39, backup39, []);
+  eq('1つも選んでいなければ何もしない', await ver39(bulk39), vEmpty39);
+  // cardCount は値が変わるデッキだけ書く
+  const decksWrites39 = makeDb();
+  await migrateDbIfNeeded(decksWrites39);
+  await replaceLocalDataFromDownloadedDb(decksWrites39, remote39p);
+  decksWrites39.raw.exec('CREATE TEMP TABLE dw (id TEXT); CREATE TEMP TRIGGER dwt AFTER UPDATE ON main.decks BEGIN INSERT INTO dw VALUES (NEW.id); END;');
+  await mergeDecksFromBackup(decksWrites39, remote39p, [decks39[0]]);
+  eq('枚数の変わらないデッキは書かない', await n39(decksWrites39, 'SELECT COUNT(*) n FROM temp.dw'), 0);
+
+  // 途中で失敗したら全部元に戻る
+  const fail39 = await open39(remote39p);
+  const before39 = await dump39(fail39);
+  fail39.raw.exec(`CREATE TEMP TRIGGER f39 BEFORE INSERT ON main.grade_logs WHEN NEW.cardId = '${cards39[1][0]}' BEGIN SELECT RAISE(ABORT, 'boom'); END;`);
+  let threw39 = false;
+  try { await mergeDecksFromBackup(fail39, backup39, [decks39[0], decks39[1]]); } catch { threw39 = true; }
+  check('途中で失敗したら、先に処理したデッキも含めて全部元に戻る', threw39 && same39d(await dump39(fail39), before39));
+  fail39.raw.exec('DROP TRIGGER temp.f39');
+  await mergeDecksFromBackup(fail39, backup39, [decks39[0], decks39[1]]);
+  check('失敗の後でも、もう一度実行できる（DETACH されている）', same39d(await dump39(fail39), bulkDump39));
+
+  // 並び順は選んだデッキだけ
+  const ord39 = await open39(remote39p);
+  await updateCardSortOrders(ord39, [cards39[0][1], cards39[0][0]]);
+  await updateCardSortOrders(ord39, [cards39[1][1], cards39[1][0]]);
+  await mergeDecksFromBackup(ord39, backup39, [decks39[0]], { restoreOrder: true });
+  const order39 = async (deck: string) => (await ord39.getAllAsync('SELECT id FROM cards WHERE deckId = ? ORDER BY sortOrder', [deck])).map((r: any) => r.id);
+  eq('並び順も戻す：選んだデッキ（A）は戻り、選んでいないデッキ（B）は今の並びのまま', [await order39(decks39[0]), await order39(decks39[1])],
+    [[cards39[0][0], cards39[0][1], added39.id], [cards39[1][1], cards39[1][0]]]);
+
+  // ⑥：同じカードを同じ日に両方の端末で学習したとき
+  const same39 = async (mineAt: string, remoteAt: string) => {
+    const m = await open39(common39);
+    await study39(m, cards39[0][1], mineAt, 3);
+    const p = snap39(m, `same${mineAt.slice(14, 16)}`);
+    const r = await open39(common39);
+    await study39(r, cards39[0][1], remoteAt, 1);
+    await mergeDecksFromBackup(r, p, [decks39[0]]);
+    require('node:fs').rmSync(p, { force: true });
+    return (await r.getAllAsync('SELECT grade, reviewedAt FROM grade_logs WHERE cardId = ?', [cards39[0][1]])).map((g: any) => `${g.grade}@${g.reviewedAt}`);
+  };
+  eq('同じ日：この端末の方が新しければ入れ替わる', await same39('2026-11-10T03:30:00.000Z', '2026-11-10T03:00:00.000Z'), ['3@2026-11-10T03:30:00.000Z']);
+  eq('同じ日：今のデータの方が新しければそのまま', await same39('2026-11-10T03:10:00.000Z', '2026-11-10T03:40:00.000Z'), ['1@2026-11-10T03:40:00.000Z']);
+  // 旧データ：同じ日に複数ある
+  const multi39 = await open39(common39);
+  await multi39.runAsync("INSERT INTO grade_logs (cardId, grade, reviewedAt) VALUES (?, 0, '2026-11-05T02:00:00.000Z')", [cards39[0][0]]);
+  const multiP39 = snap39(multi39, 'multi');
+  const multiR39 = await open39(multiP39);
+  await mergeDecksFromBackup(multiR39, multiP39, [decks39[0]]);
+  eq('旧データで同じ日に複数あっても、勝手にまとめない', await n39(multiR39, 'SELECT COUNT(*) n FROM grade_logs WHERE cardId = ?', [cards39[0][0]]), 2);
+  const multiE39 = await open39(multiP39);
+  await multiE39.runAsync('DELETE FROM grade_logs');
+  await mergeDecksFromBackup(multiE39, multiP39, [decks39[0]]);
+  eq('今のデータに無い日なら、複数あるものもそのまま戻る', await n39(multiE39, 'SELECT COUNT(*) n FROM grade_logs WHERE cardId = ?', [cards39[0][0]]), 2);
+  // 古いバックアップ（responseTimeMs 列が無い）でも動く
+  const oldP39 = snap39(mine39, 'old');
+  { const { DatabaseSync } = require('node:sqlite'); const o = new DatabaseSync(oldP39); o.exec('ALTER TABLE grade_logs DROP COLUMN responseTimeMs'); o.close(); }
+  const oldR39 = await open39(remote39p);
+  await mergeDecksFromBackup(oldR39, oldP39, [decks39[0], decks39[1]]);
+  eq('回答時間の列が無い古いバックアップでも取り込める', await n39(oldR39, 'SELECT COUNT(*) n FROM grade_logs'), 5);
+
+  // ⑥：JSON インポートの merge
+  const jsonR39 = await open39(remote39p);
+  for (const k of Object.keys(fsFiles)) if (k.endsWith('.json')) delete fsFiles[k];
+  await exportDatabase(mine39, false);
+  const uri39 = Object.keys(fsFiles).find((k) => k.endsWith('.json'))!;
+  await importDatabase(jsonR39, uri39, 'merge');
+  eq('JSON の merge でも、番号のぶつかる記録が捨てられない', await n39(jsonR39, 'SELECT COUNT(*) n FROM grade_logs'), 5);
+  await importDatabase(jsonR39, uri39, 'merge');
+  eq('JSON の merge をもう一度しても増えない', await n39(jsonR39, 'SELECT COUNT(*) n FROM grade_logs'), 5);
+
+  // カードの統計の評価の並びは日時順
+  const hist39 = await open39(common39);
+  await hist39.runAsync("INSERT INTO grade_logs (cardId, grade, reviewedAt) VALUES (?, 0, '2026-11-01T03:00:00.000Z')", [cards39[0][0]]);
+  eq('カードの統計の評価は、番号ではなく日時の順', (await getCardGradeHistory(hist39, cards39[0][0])).map((g: any) => g.grade), [0, 2]);
+  for (const p of [common39, backup39, remote39p, multiP39, oldP39]) require('node:fs').rmSync(p, { force: true });
 
   report();
 }

@@ -678,13 +678,13 @@ export async function getCardMasteryInputs(
   return { easeFactor: row.easeFactor, stabilityDays: row.stability ?? row.interval ?? null };
 }
 
-/** カードの評価履歴（散布図用・古い順） */
+/** カードの評価履歴（散布図用・古い順）。⚠️ 番号の順にしない＝復元・ゴミ箱から戻した記録は番号が後ろになる（068 ⑥） */
 export async function getCardGradeHistory(
   db: SQLiteDatabase,
   cardId: string
 ): Promise<{ grade: number; reviewedAt: string }[]> {
   return db.getAllAsync<{ grade: number; reviewedAt: string }>(
-    `SELECT grade, reviewedAt FROM grade_logs WHERE cardId = ? ORDER BY id ASC`,
+    `SELECT grade, reviewedAt FROM grade_logs WHERE cardId = ? ORDER BY reviewedAt ASC, id ASC`,
     [cardId]
   );
 }

@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { SETTINGS_ASYNC_STORAGE_KEYS } from './settings-keys';
+import { mergeGradeLogs } from '@/lib/database/gradeLogMerge';
 import { importSchedules } from '@/lib/database/notifications';
 import { pushLocalSettingsToDb } from '@/lib/settingsSync';
 import { hydrateSettings } from '@/store/settings';
@@ -166,15 +167,28 @@ export async function importDatabase(db: SQLiteDatabase, fileUri: string, mode: 
       (data.review_logs ?? []).map((l) => [l.cardId, l.reviewedDate])
     );
 
-    // grade_logs（responseTimeMs 含む）。id を保持してマージ時の重複を回避する
-    const gradeStmt = mode === 'replace'
-      ? 'INSERT OR REPLACE INTO grade_logs (id,cardId,grade,reviewedAt,responseTimeMs) VALUES'
-      : 'INSERT OR IGNORE INTO grade_logs (id,cardId,grade,reviewedAt,responseTimeMs) VALUES';
-    await bulkInsert(
-      db,
-      gradeStmt,
-      (data.grade_logs ?? []).map((g) => [g.id, g.cardId, g.grade, g.reviewedAt, g.responseTimeMs ?? null])
-    );
+    // grade_logs（responseTimeMs 含む）。
+    const gradeLogs = data.grade_logs ?? [];
+    if (mode === 'replace') {
+      await bulkInsert(
+        db,
+        'INSERT OR REPLACE INTO grade_logs (id,cardId,grade,reviewedAt,responseTimeMs) VALUES',
+        gradeLogs.map((g) => [g.id, g.cardId, g.grade, g.reviewedAt, g.responseTimeMs ?? null])
+      );
+    } else if (gradeLogs.length > 0) {
+      // merge：カード＋日付で突き合わせる（068 ⑥）。id（連番）で重複を見ると、別の端末のファイルでは
+      // 番号がぶつかった別のカードの記録が捨てられる。一時の表に入れて復元画面と同じ処理に渡す
+      await db.execAsync(
+        'CREATE TEMP TABLE IF NOT EXISTS import_grade_logs (id INTEGER, cardId TEXT, grade INTEGER, reviewedAt TEXT, responseTimeMs INTEGER); DELETE FROM temp.import_grade_logs;'
+      );
+      await bulkInsert(
+        db,
+        'INSERT INTO temp.import_grade_logs (id,cardId,grade,reviewedAt,responseTimeMs) VALUES',
+        gradeLogs.map((g) => [g.id, g.cardId, g.grade, g.reviewedAt, g.responseTimeMs ?? null])
+      );
+      await mergeGradeLogs(db, 'temp.import_grade_logs', ['cardId', 'grade', 'reviewedAt', 'responseTimeMs']);
+      await db.execAsync('DELETE FROM temp.import_grade_logs;');
+    }
   });
 
   // 通知のスケジュール（古いエクスポートには無い＝そのときは今のスケジュールに触らない）。

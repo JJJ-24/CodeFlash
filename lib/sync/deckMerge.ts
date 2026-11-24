@@ -1,16 +1,17 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
 import { getAllDecks } from "@/lib/database/decks";
+import { mergeGradeLogs } from "@/lib/database/gradeLogMerge";
 import { getAllTags } from "@/lib/database/tags";
 import { useDeckStore } from "@/store/decks";
 import { useTagStore } from "@/store/tags";
 
 /**
- * 029: 自動バックアップから「特定デッキだけ」を現在のデータに行単位でマージ復元する。
+ * 029: 自動バックアップから「選んだデッキだけ」を現在のデータに行単位でマージ復元する（068：まとめて選べる）。
  *
  * オフライン2台が別デッキを学習→whole-file LWW で一方が丸ごと負けて学習が消えたとき、
  * 負けた端末に残る自動バックアップ（backupLocalDbBeforeReplace の世代スナップショット）から
- * 1デッキ分だけを取り出し、何も破壊しない加算的マージで統合する救済措置。
+ * 選んだデッキの分だけを取り出し、何も破壊しない加算的マージで統合する救済措置。
  *
  * マージ規則（行単位・非破壊。削除は一切しない）：
  * - decks       : updatedAt で LWW（新しい方の内容）。無ければ追加。
@@ -18,11 +19,11 @@ import { useTagStore } from "@/store/tags";
  * - card_contents: 対応する cards の LWW 勝者に追従（勝者がバックアップ側のときだけ上書き）。
  * - reviews     : lastReviewDate で LWW（カードごとに新しい学習を残す）。
  * - review_logs : union（INSERT OR IGNORE）＝両方の履歴を合算。
- * - grade_logs  : union（INSERT OR IGNORE、id 保持で重複回避）。
+ * - grade_logs  : カード＋日付で突き合わせ、新しい方を残す（068 ⑥・mergeGradeLogs）。
  * - tags        : union（INSERT OR IGNORE、既存定義は維持）。対象デッキのカードに紐づくものだけ。
  * - card_tags   : union（INSERT OR IGNORE）。対象デッキのカード分だけ。
  *
- * スコープを1デッキに絞るので他デッキ（=相手端末で勝った学習）は無傷のまま両立できる。
+ * 行ごとに新しい方を残すので、選んだデッキでも相手端末の学習は残り、選ばなかったデッキは無傷のまま両立できる。
  */
 
 export interface BackupDeckInfo {
@@ -353,36 +354,39 @@ export async function inspectBackupReplace(
 }
 
 /**
- * バックアップから1デッキを現在のデータへ行単位マージする。
+ * バックアップから選んだデッキをまとめて現在のデータへ行単位マージする（068）。
  * ATTACH＋テーブルコピー（replaceLocalDataFromDownloadedDb と同じ実績パターン）を
  * 単一接続の withTransactionAsync 内で行う。終了時に必ず DETACH する。
+ * **トランザクションは全デッキで1つ**＝途中で失敗したら全部元に戻る（一部だけ戻った状態を作らない）。
  *
- * @param opts.restoreOrder カードの並び順もバックアップのものへ戻す（既定 false）。
+ * @param opts.restoreOrder カードの並び順もバックアップのものへ戻す（既定 false・選んだデッキ全部）。
  *   ⚠️ **これだけは加算マージではない**（この端末の現在の並びを上書きする。取り込んだ
  *   直後なら別端末の並べ替え、その後に自分で並べ替えていれば自分の作業が消える）ので、
  *   呼び出し側で専用のボタンを押させること。既定の LWW では並び順は戻らない
  *   ＝並べ替えは `updatedAt` を動かさないため上書き条件（backup > main）を満たさない。
  */
-export async function mergeDeckFromBackup(
+export async function mergeDecksFromBackup(
   db: SQLiteDatabase,
   backupPath: string,
-  deckId: string,
+  deckIds: readonly string[],
   opts?: { restoreOrder?: boolean },
 ): Promise<void> {
+  if (deckIds.length === 0) return;
   const escaped = backupPath.replace(/^file:\/\//, "").replace(/'/g, "''");
   // deckId は generateId() による UUID（hex とハイフンのみ）なので直接埋め込み可。
-  const did = deckId.replace(/'/g, "''");
+  const lits = deckIds.map((id) => `'${id.replace(/'/g, "''")}'`);
+  const deckScope = `IN (${lits.join(",")})`;
   // 対象デッキに属するカード id の集合（バックアップ基準）。各テーブルのスコープに使う。
-  const cardScope = `(SELECT id FROM backupdb.cards WHERE deckId = '${did}')`;
+  const cardScope = `(SELECT id FROM backupdb.cards WHERE deckId ${deckScope})`;
 
   await db.execAsync(`ATTACH DATABASE '${escaped}' AS backupdb;`);
   try {
     await db.withTransactionAsync(async () => {
       // 1. decks（LWW by updatedAt）。無ければ追加、あれば新しい方を採用。
-      await upsertLWW(db, "decks", "id", "updatedAt", `WHERE id = '${did}'`);
+      await upsertLWW(db, "decks", "id", "updatedAt", `WHERE id ${deckScope}`);
 
       // 2. cards（LWW by updatedAt）。バックアップにしか無いカードは追加。
-      await upsertLWW(db, "cards", "id", "updatedAt", `WHERE deckId = '${did}'`);
+      await upsertLWW(db, "cards", "id", "updatedAt", `WHERE deckId ${deckScope}`);
 
       // 3. card_contents：cards の LWW 勝者に追従。
       //    cards upsert 後、勝者がバックアップ側なら main.cards.updatedAt == backup 値（または新規挿入で一致）、
@@ -394,7 +398,7 @@ export async function mergeDeckFromBackup(
            FROM backupdb.card_contents bc
            JOIN backupdb.cards bk ON bk.id = bc.cardId
            JOIN main.cards mc ON mc.id = bc.cardId
-           WHERE bk.deckId = '${did}' AND bk.updatedAt >= mc.updatedAt
+           WHERE bk.deckId ${deckScope} AND bk.updatedAt >= mc.updatedAt
            ON CONFLICT(cardId) DO UPDATE SET
              frontContent = excluded.frontContent,
              backContent  = excluded.backContent,
@@ -414,8 +418,11 @@ export async function mergeDeckFromBackup(
       // 5. review_logs：union（INSERT OR IGNORE、PK = cardId+reviewedDate）。
       await unionInsert(db, "review_logs", `WHERE cardId IN ${cardScope}`);
 
-      // 6. grade_logs：union（INSERT OR IGNORE、id 保持で再マージ時の重複を回避）。
-      await unionInsert(db, "grade_logs", `WHERE cardId IN ${cardScope}`);
+      // 6. grade_logs：カード＋日付で突き合わせて新しい方を残す（068 ⑥）。
+      //    ⚠️ id（連番）の union にしない＝2台が別々に学習すると番号がぶつかり、別のカードの記録が捨てられる。
+      if (await backupHasTable(db, "grade_logs")) {
+        await mergeGradeLogs(db, "backupdb.grade_logs", await sharedColumns(db, "grade_logs"), `IN ${cardScope}`);
+      }
 
       // 7. tags：対象デッキのカードに紐づくものだけ union（既存定義は維持）。
       await unionInsert(
@@ -434,23 +441,28 @@ export async function mergeDeckFromBackup(
       //    （相手端末が追加したぶん）は相対順序を保ったまま後ろへ送る。
       //    バックアップの sortOrder は 0 始まりなので、+MAX+1 すれば必ず後ろに出る。
       if (opts?.restoreOrder && (await sharedColumns(db, "cards")).includes("sortOrder")) {
-        await db.execAsync(
-          `UPDATE main.cards SET sortOrder =
-             (SELECT bc.sortOrder FROM backupdb.cards bc WHERE bc.id = main.cards.id)
-           WHERE deckId = '${did}'
-             AND EXISTS (SELECT 1 FROM backupdb.cards bc WHERE bc.id = main.cards.id);`,
-        );
-        await db.execAsync(
-          `UPDATE main.cards SET sortOrder = sortOrder +
-             (SELECT COALESCE(MAX(bc2.sortOrder), 0) + 1 FROM backupdb.cards bc2 WHERE bc2.deckId = '${did}')
-           WHERE deckId = '${did}'
-             AND NOT EXISTS (SELECT 1 FROM backupdb.cards bc WHERE bc.id = main.cards.id);`,
-        );
+        for (const did of lits) {
+          await db.execAsync(
+            `UPDATE main.cards SET sortOrder =
+               (SELECT bc.sortOrder FROM backupdb.cards bc WHERE bc.id = main.cards.id)
+             WHERE deckId = ${did}
+               AND EXISTS (SELECT 1 FROM backupdb.cards bc WHERE bc.id = main.cards.id);`,
+          );
+          await db.execAsync(
+            `UPDATE main.cards SET sortOrder = sortOrder +
+               (SELECT COALESCE(MAX(bc2.sortOrder), 0) + 1 FROM backupdb.cards bc2 WHERE bc2.deckId = ${did})
+             WHERE deckId = ${did}
+               AND NOT EXISTS (SELECT 1 FROM backupdb.cards bc WHERE bc.id = main.cards.id);`,
+          );
+        }
       }
 
-      // 10. cardCount を再計算（マージで増減し得るため）。
+      // 10. cardCount を**全デッキ**で数え直す（068 ⑤）＝デッキ間で移動したカードを取り込むと、選んでいない
+      //     移動元のデッキの枚数も変わる。⚠️ 値が変わるデッキだけ書く（全行を書くと、変わっていないのに
+      //     同期の番号が進む）。
       await db.execAsync(
-        `UPDATE main.decks SET cardCount = (SELECT COUNT(*) FROM main.cards WHERE deckId = '${did}') WHERE id = '${did}';`,
+        `UPDATE main.decks SET cardCount = (SELECT COUNT(*) FROM main.cards c WHERE c.deckId = main.decks.id)
+         WHERE cardCount IS NOT (SELECT COUNT(*) FROM main.cards c WHERE c.deckId = main.decks.id);`,
       );
     });
   } finally {

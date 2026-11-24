@@ -12,7 +12,7 @@ import { SettingsDetail } from '@/components/settings/SettingsDetail';
 import { SettingsFocusRow } from '@/components/settings/settingsFocus';
 import { settingsStyles as styles } from '@/components/settings/styles';
 
-import { type BackupDeckInfo, listDecksInBackup, mergeDeckFromBackup } from '@/lib/sync/deckMerge';
+import { type BackupDeckInfo, listDecksInBackup, mergeDecksFromBackup } from '@/lib/sync/deckMerge';
 import { syncErrorText } from '@/lib/sync/errorText';
 import { listLocalBackups, syncNow, toSyncErrorCode } from '@/lib/sync/syncEngine';
 import { sortDecks } from '@/lib/sortDecks';
@@ -132,7 +132,7 @@ export default function SyncMergeScreen() {
     setModal(null);
     setProcessing(true);
     try {
-      await mergeDeckFromBackup(db, path, deck.id, { restoreOrder });
+      await mergeDecksFromBackup(db, path, [deck.id], { restoreOrder });
       // フォーカス中の学習/統計/ホーム/カード一覧へ即反映。
       bumpDataRevision();
       // マージで localVersion が進むので、同期が有効なら相手端末へも反映する。

@@ -62,13 +62,17 @@ function restorableItems(deck: BackupDeckInfo): DiffItem[] {
 const hasRestorable = (deck: BackupDeckInfo) => deck.diffDeckSettings > 0 || restorableItems(deck).some((i) => i.count > 0);
 /** 一覧の「差分のあるデッキ」に入れるか（並び順だけ違うデッキも入れる＝「並び順も戻す」で戻せる） */
 const hasDiff = (deck: BackupDeckInfo) => hasRestorable(deck) || deck.diffOrder > 0;
+/** 最初から選ぶか：並び順だけ違うデッキは既定では何も戻らない・ゴミ箱のデッキは相手が消したもの（068 ④） */
+const selectedByDefault = (deck: BackupDeckInfo) => hasRestorable(deck) && !deck.trash;
+/** 「上書きされたデータがあります」を残すか：ゴミ箱のデッキだけなら残さない（削除より後の作業があれば残す） */
+const holdsConflict = (deck: BackupDeckInfo) => hasDiff(deck) && (!deck.trash || deck.trash.newer);
 
 /**
  * 068：データ復元。自動バックアップの差分を見て、選んだデッキをまとめて追加・上書きする（029 のデッキ別の復元を
  * まとめて選べるようにし、「すべて置き換え」も同じ画面に置いた）。
  *
  * - `ts`＝開く時点（「データが更新されました」から＝上書きの直前のバックアップ）。無ければ最新の時点
- * - 差分のあるデッキは最初から全部選択（並び順だけ違うデッキは既定では何も戻らないので選ばない）
+ * - 差分のあるデッキは最初から全部選択（並び順だけ違うデッキ・今のゴミ箱にあるデッキは選ばない）
  * - 取り込みの後は画面に残って差分を数え直す。**外しておいたデッキを選び直さない**
  */
 export default function SyncRestoreScreen() {
@@ -132,10 +136,10 @@ export default function SyncRestoreScreen() {
       if (seq !== loadSeqRef.current) return;
       setLoaded({ timestamp: target.timestamp, decks: list });
       setSelected((prev) => new Set(
-        list.filter((d) => (keepSelection ? hasDiff(d) && prev.has(d.id) : hasRestorable(d))).map((d) => d.id),
+        list.filter((d) => (keepSelection ? hasDiff(d) && prev.has(d.id) : selectedByDefault(d))).map((d) => d.id),
       ));
       // 068 決定 A：上書きされた分に戻せる差分が無くなった＝同期設定の行を消す（取り込みの後・すべて置き換えの後も通る）
-      if (target.conflict && !list.some(hasDiff)) void release(target);
+      if (target.conflict && !list.some(holdsConflict)) void release(target);
     }, () => { if (seq === loadSeqRef.current) failLoad(); });
   });
   useEffect(() => {
@@ -189,11 +193,11 @@ export default function SyncRestoreScreen() {
     return labels;
   }
 
-  // 合計は一覧の行の足し算（別に数えない＝行と食い違わない）
+  // 合計は一覧の行の足し算（別に数えない＝行と食い違わない）。ゴミ箱のデッキは既定では戻さないので入れない
   const totalLabels = diffText(
     (['sync.mergeDiffReview', 'sync.mergeDiffLog', 'sync.mergeDiffContent', 'sync.mergeDiffCard', 'sync.mergeDiffTag'] as const).map((key, i) => ({
       key,
-      count: diffDecks.reduce((n, d) => n + restorableItems(d)[i].count, 0),
+      count: diffDecks.reduce((n, d) => (d.trash ? n : n + restorableItems(d)[i].count), 0),
     })),
   );
 
@@ -201,6 +205,7 @@ export default function SyncRestoreScreen() {
     if (selectedDecks.length === 0) return;
     const restorable = selectedDecks.some(hasRestorable);
     const orderDiff = selectedDecks.some((d) => d.diffOrder > 0);
+    const trashCount = selectedDecks.filter((d) => d.trash).length;
     // 既定（塗り）は加算の追加・上書き。並び順の復元は**この端末の現在の並びを上書きする**のでゴーストの副次選択肢。
     // ⚠️ 並び順だけ違うデッキしか選んでいないときは、押しても何も戻らない「追加・上書き」を出さない
     const actions: ModalAction[] = [];
@@ -211,6 +216,7 @@ export default function SyncRestoreScreen() {
       title: t('sync.restoreSectionTitle'),
       message:
         t('sync.mergeConfirmMessage', { count: selectedDecks.length }) +
+        (trashCount > 0 ? `\n\n${t('sync.mergeConfirmTrashNote', { count: trashCount })}` : '') +
         (orderDiff ? `\n\n${t('sync.mergeConfirmOrderNote')}` : ''),
       actions,
     });
@@ -359,6 +365,22 @@ export default function SyncRestoreScreen() {
   const note = { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: theme.fontSize.sm * 1.45 };
   const multiple = (backups?.length ?? 0) > 1;
 
+  /** 今のゴミ箱にあるデッキ／戻さないカードの枚数（068 ④） */
+  function renderTrash(deck: BackupDeckInfo) {
+    const texts = [
+      ...(deck.trash ? [t('sync.restoreInTrash')] : []),
+      ...(deck.trashedCards > 0 ? [t('sync.restoreTrashedCards', { count: deck.trashedCards })] : []),
+    ];
+    return texts.map((text) => (
+      <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Ionicons name="trash-outline" size={theme.fontSize.sm} color={theme.colors.textSecondary} />
+        <Text style={{ flexShrink: 1, color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+          {text}
+        </Text>
+      </View>
+    ));
+  }
+
   function renderDates(deck: BackupDeckInfo) {
     return (
       <View style={{ marginTop: 2 }}>
@@ -404,6 +426,7 @@ export default function SyncRestoreScreen() {
                   {t('sync.mergeDeckCount', { count: deck.cardCount })}
                 </Text>
               </View>
+              {renderTrash(deck)}
               {/* 現データとの差分。戻せるものだけを並べ、並び順は既定では戻らないので別行にする。 */}
               {labels.length > 0 && (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 2, marginTop: 2 }}>
@@ -543,6 +566,11 @@ export default function SyncRestoreScreen() {
                         {t('sync.mergeDiffOrderNote')}
                       </Text>
                     )}
+                    {sortedDecks.some((d) => d.trash || d.trashedCards > 0) && (
+                      <Text style={note} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+                        {t('sync.restoreTrashNote')}
+                      </Text>
+                    )}
                   </View>
                 )}
                 {diffDecks.map(renderDeck)}
@@ -572,6 +600,7 @@ export default function SyncRestoreScreen() {
                         {t('sync.mergeDeckCount', { count: deck.cardCount })}
                       </Text>
                     </View>
+                    {renderTrash(deck)}
                     {renderDates(deck)}
                   </View>
                 ))}

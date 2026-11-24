@@ -341,6 +341,11 @@ export type TrashRestoreRequest = {
   trashId: string;
   /** カードの戻す先（省略＝元のデッキ）。デッキの行では使わない */
   targetDeckId?: string;
+  /**
+   * 068：復元画面の取り込みだけが渡す。このカードだけを戻す（値＝元のデッキがもう一覧に無いときの戻す先）。
+   * デッキの行に渡すと、デッキは戻さず、行もゴミ箱に残す（残りのカードは後で戻せる。戻したカードは「既にある」で飛ぶ）。
+   */
+  onlyCards?: Map<string, string>;
 };
 
 export type TrashRestoreResult = {
@@ -368,9 +373,28 @@ export async function restoreFromTrash(
   requests: readonly TrashRestoreRequest[],
   now = new Date(),
 ): Promise<TrashRestoreResult> {
-  const result: TrashRestoreResult = { restoredCards: 0, skippedCards: 0, restoredDecks: 0 };
+  const { sql, touchedDecks, result } = await buildRestoreSql(db, requests);
   if (requests.length === 0) return result;
-  const nowIso = now.toISOString();
+  await execInTransaction(db, sql + recountDecksSql(touchedDecks, now.toISOString()));
+  return result;
+}
+
+/**
+ * ゴミ箱から戻す SQL を組み立てる（実行はしない）。復元画面の取り込み（`mergeDecksFromBackup`）が、自分の
+ * トランザクションの中で「ゴミ箱から戻す → その上に追加・上書き」を1つにするために使う（068 決定 E）。
+ * ⚠️ 枚数の数え直しは含まない＝`recountDecksSql` はデッキの `updatedAt` を今にするので、そのまま追加・上書きすると
+ * バックアップのデッキ設定が必ず負ける。
+ *
+ * @param willExist まだ一覧に無いが、呼び出し側がこの後で作るデッキ（戻す先にしてよい）
+ */
+export async function buildRestoreSql(
+  db: SQLiteDatabase,
+  requests: readonly TrashRestoreRequest[],
+  willExist: readonly string[] = [],
+): Promise<{ sql: string; touchedDecks: Set<string>; result: TrashRestoreResult }> {
+  const result: TrashRestoreResult = { restoredCards: 0, skippedCards: 0, restoredDecks: 0 };
+  const touchedDecks = new Set<string>();
+  if (requests.length === 0) return { sql: '', touchedDecks, result };
 
   type Loaded = { req: TrashRestoreRequest; kind: TrashKind; payload: TrashPayload };
   const loaded: Loaded[] = [];
@@ -413,14 +437,15 @@ export async function restoreFromTrash(
   const restoredCardIds = new Set<string>();
 
   let sql = '';
-  const touchedDecks = new Set<string>();
 
-  const restoreCards = async (payload: TrashPayload, targetDeckId: string | undefined) => {
+  const restoreCards = async (payload: TrashPayload, req: TrashRestoreRequest, targetDeckId: string | undefined) => {
     for (const card of payload.cards) {
       const cardId = String(card.id);
+      const fallback = req.onlyCards?.get(cardId);
+      if (req.onlyCards && fallback === undefined) continue;
       const originalDeckId = String(card.deckId);
-      const deckId = targetDeckId ?? originalDeckId;
-      if (!liveDecks.has(deckId)) throw new TrashTargetDeckMissingError(deckId);
+      const deckId = targetDeckId ?? (fallback !== undefined && !liveDecks.has(originalDeckId) ? fallback : originalDeckId);
+      if (!liveDecks.has(deckId) && !willExist.includes(deckId)) throw new TrashTargetDeckMissingError(deckId);
       const exists = restoredCardIds.has(cardId) || !!(await db.getFirstAsync('SELECT id FROM cards WHERE id = ?', [cardId]));
       if (exists) {
         result.skippedCards++;
@@ -448,6 +473,10 @@ export async function restoreFromTrash(
   };
 
   for (const { req, kind, payload } of loaded) {
+    if (kind === 'deck' && req.onlyCards) {
+      await restoreCards(payload, req, undefined);
+      continue; // 行は残す
+    }
     if (kind === 'deck') {
       const deck = payload.decks[0];
       if (!deck) continue;
@@ -462,15 +491,13 @@ export async function restoreFromTrash(
         result.restoredDecks++;
       }
       touchedDecks.add(deckId);
-      await restoreCards(payload, undefined);
+      await restoreCards(payload, req, undefined);
     } else {
-      await restoreCards(payload, req.targetDeckId);
+      await restoreCards(payload, req, req.targetDeckId);
     }
     sql += `DELETE FROM trash WHERE id = ${lit(req.trashId)};\n`;
   }
-  sql += recountDecksSql(touchedDecks, nowIso);
-  await execInTransaction(db, sql);
-  return result;
+  return { sql, touchedDecks, result };
 }
 
 // ---------------------------------------------------------------------------

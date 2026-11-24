@@ -1028,6 +1028,7 @@ async function main() {
 
   // 現データを「相手端末の版で上書きされた後」に見立てて崩す
   await deleteCard(db23, k4, deck23.id);                                  // → diffNewCards
+  await db23.runAsync('DELETE FROM trash');                               // ゴミ箱にあるものは数えない（068 ④・T41）＝記録が無い状態にする
   await db23.runAsync("UPDATE cards SET updatedAt = '2020-01-01' WHERE id = ?", [k1]); // → diffNewerContents
   await db23.runAsync("UPDATE reviews SET lastReviewDate = '2020-01-01' WHERE cardId = ?", [k2]); // → diffNewerReviews
   await db23.runAsync('DELETE FROM reviews WHERE cardId = ?', [k3]);      // → diffNewerReviews（未学習に戻る）
@@ -2140,6 +2141,143 @@ async function main() {
   const hist39 = await open39(common39);
   await hist39.runAsync("INSERT INTO grade_logs (cardId, grade, reviewedAt) VALUES (?, 0, '2026-11-01T03:00:00.000Z')", [cards39[0][0]]);
   eq('カードの統計の評価は、番号ではなく日時の順', (await getCardGradeHistory(hist39, cards39[0][0])).map((g: any) => g.grade), [0, 2]);
+
+  console.log('\n[T41] 068 Phase 4・ゴミ箱にあるものを既定で戻さない');
+  const { moveCardsToTrash: toTrash41, moveDecksToTrash: deckToTrash41 } = require('@/lib/database/trash');
+  const info41 = async (d: any, path: string, id: string) => (await listDecksInBackup(d, path)).find((x: any) => x.id === id);
+  const ids41 = async (d: any, deck: string) => (await d.getAllAsync('SELECT id FROM cards WHERE deckId = ? ORDER BY id', [deck])).map((r: any) => r.id);
+  const trash41 = async (d: any) => (await listTrash(d)).map((i: any) => `${i.kind}:${i.itemId}`).sort();
+  const del41 = new Date('2026-11-10T06:00:00.000Z'); // 相手が消した時刻
+  // この端末（バックアップ）：A の1枚目を編集（消されるより前）・B の1枚目を学習（前）・C の1枚目を学習（後）・C の2枚目を編集（後）・A の名前を変える（後）
+  const me41 = await open39(common39);
+  await me41.runAsync("UPDATE cards SET updatedAt = '2026-11-10T05:00:00.000Z' WHERE id = ?", [cards39[0][0]]);
+  await me41.runAsync("UPDATE card_contents SET memoContent = 'この端末' WHERE cardId IN (?, ?)", [cards39[0][0], cards39[2][1]]);
+  await study39(me41, cards39[1][0], '2026-11-10T05:10:00.000Z', 3);
+  await study39(me41, cards39[2][0], '2026-11-10T07:00:00.000Z', 3);
+  await me41.runAsync("UPDATE cards SET updatedAt = '2026-11-10T07:10:00.000Z' WHERE id = ?", [cards39[2][1]]);
+  await me41.runAsync("UPDATE decks SET name = 'A改', updatedAt = '2026-11-10T05:30:00.000Z' WHERE id = ?", [decks39[0]]);
+  const bk41 = snap39(me41, 'bk41');
+
+  // --- カードだけゴミ箱 ---
+  const card41 = await open39(common39);
+  await study39(card41, cards39[2][0], '2026-11-10T04:00:00.000Z', 1); // 相手も C の1枚目を学習してから消した
+  await toTrash41(card41, [cards39[0][0], cards39[1][0], cards39[2][0], cards39[2][1]], [decks39[0], decks39[1], decks39[2]], del41);
+  const beforeC41 = [await info41(card41, bk41, decks39[0]), await info41(card41, bk41, decks39[1]), await info41(card41, bk41, decks39[2])];
+  eq('件数：消されるより前の編集・学習は数えず、飛ばす枚数を出す（A・B）／後の学習・編集は戻す枚数に入る（C）',
+    beforeC41.map((x: any) => [x.diffNewCards, x.trashedCards, x.trash]), [[0, 1, null], [0, 1, null], [2, 0, null]]);
+  await mergeDecksFromBackup(card41, bk41, decks39);
+  eq('A・B：ゴミ箱のカードは戻らない', [await ids41(card41, decks39[0]), await ids41(card41, decks39[1])], [[cards39[0][1]], [cards39[1][1]]]);
+  eq('A・B：子のテーブルにも入らない（孤児を作らない）', await n39(card41,
+    `SELECT (SELECT COUNT(*) FROM card_contents WHERE cardId NOT IN (SELECT id FROM cards)) + (SELECT COUNT(*) FROM reviews WHERE cardId NOT IN (SELECT id FROM cards))
+     + (SELECT COUNT(*) FROM review_logs WHERE cardId NOT IN (SELECT id FROM cards)) + (SELECT COUNT(*) FROM grade_logs WHERE cardId NOT IN (SELECT id FROM cards)) n`), 0);
+  eq('A・B のゴミ箱の行はそのまま・C の行は消える', await trash41(card41), [`card:${cards39[0][0]}`, `card:${cards39[1][0]}`].sort());
+  eq('C：戻り、この端末の新しい学習になる', (await card41.getFirstAsync('SELECT lastReviewDate d FROM reviews WHERE cardId = ?', [cards39[2][0]])).d, '2026-11-10T07:00:00.000Z');
+  eq('C：同じ日の評価は新しい方の1件（二重にならない）',
+    (await card41.getAllAsync('SELECT grade FROM grade_logs WHERE cardId = ?', [cards39[2][0]])).map((g: any) => g.grade), [3]);
+  eq('C：編集した本文も入る', (await card41.getFirstAsync('SELECT memoContent m FROM card_contents WHERE cardId = ?', [cards39[2][1]])).m, 'この端末');
+  eq('枚数が合う', (await card41.getAllAsync('SELECT cardCount n FROM decks ORDER BY name')).map((r: any) => r.n).sort(), [1, 1, 2]);
+  eq('取り込みの後に数え直すと差分なし（件数と実際に戻った数が合う）',
+    (await listDecksInBackup(card41, bk41)).map((x: any) => [x.diffNewCards, x.diffNewerContents, x.diffNewerReviews, x.diffNewLogs]), [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);
+  const again41 = await dump39(card41);
+  await mergeDecksFromBackup(card41, bk41, decks39);
+  eq('もう一度取り込んでも変わらない', await dump39(card41), again41);
+
+  // --- デッキがゴミ箱 ---
+  const base41 = async () => {
+    const r = await open39(common39);
+    await study39(r, cards39[0][1], '2026-11-10T04:00:00.000Z', 1); // 相手の新しい学習（A の2枚目）
+    const added = await createCard(r, { deckId: decks39[0], ...empty39 }); // 相手が足したカード
+    await r.runAsync("UPDATE decks SET updatedAt = '2026-11-10T03:00:00.000Z' WHERE id = ?", [decks39[0]]);
+    await deckToTrash41(r, [decks39[0]], del41);
+    return { r, added: added.id };
+  };
+  const { r: deck41, added: added41 } = await base41();
+  const trashInfo41 = await info41(deck41, bk41, decks39[0]);
+  eq('一覧：「ゴミ箱にあり」（この端末の編集・学習は消されるより前）', [trashInfo41.trash, trashInfo41.trashedCards, trashInfo41.diffNewCards], [{ newer: false }, 0, 2]);
+  const keep41 = await trash41(deck41);
+  await mergeDecksFromBackup(deck41, bk41, [decks39[1], decks39[2]]);
+  eq('選ばなければ、ゴミ箱のデッキには触らない', [await trash41(deck41), await ids41(deck41, decks39[0])], [keep41, []]);
+  await mergeDecksFromBackup(deck41, bk41, [decks39[0]]);
+  eq('選ぶ：ゴミ箱の行は消え、デッキは1つだけ', [await trash41(deck41), await n39(deck41, 'SELECT COUNT(*) n FROM decks WHERE id = ?', [decks39[0]])], [[], 1]);
+  eq('相手が足したカードも残る', await ids41(deck41, decks39[0]), [...cards39[0], added41].sort());
+  eq('相手の新しい学習も残る', (await deck41.getFirstAsync('SELECT lastReviewDate d FROM reviews WHERE cardId = ?', [cards39[0][1]])).d, '2026-11-10T04:00:00.000Z');
+  eq('バックアップのほうが新しいデッキ設定が入る', (await deck41.getFirstAsync('SELECT name n, cardCount c FROM decks WHERE id = ?', [decks39[0]])), { n: 'A改', c: 3 });
+  eq('この端末の編集した本文も入る', (await deck41.getFirstAsync('SELECT memoContent m FROM card_contents WHERE cardId = ?', [cards39[0][0]])).m, 'この端末');
+  eq('評価の記録が二重にならない', await n39(deck41, 'SELECT COUNT(*) n FROM grade_logs WHERE cardId IN (?, ?)', cards39[0]), 2);
+  // 「削除していなかった場合の追加・上書き」と同じ
+  const never41 = await open39(common39);
+  await study39(never41, cards39[0][1], '2026-11-10T04:00:00.000Z', 1);
+  await never41.runAsync("UPDATE decks SET updatedAt = '2026-11-10T03:00:00.000Z' WHERE id = ?", [decks39[0]]);
+  await mergeDecksFromBackup(never41, bk41, decks39);
+  const cmp41 = async (d: any) => {
+    const x = await dump39(d);
+    return { ...x, decks: x.decks.map((k: any) => [k.id, k.name, k.updatedAt]), cards: x.cards.filter((c: any) => c.id !== added41) };
+  };
+  eq('削除していなかった場合の追加・上書きと同じ結果', await cmp41(deck41), await cmp41(never41));
+
+  // 相手の新しいデッキ設定は残る
+  const { r: set41 } = await base41();
+  await set41.runAsync("UPDATE trash SET payload = replace(payload, '2026-11-10T03:00:00.000Z', '2026-11-10T05:50:00.000Z')");
+  await mergeDecksFromBackup(set41, bk41, [decks39[0]]);
+  eq('ゴミ箱のほうが新しいデッキ設定は残る', (await set41.getFirstAsync('SELECT name n FROM decks WHERE id = ?', [decks39[0]])).n, 'A');
+
+  // 途中の失敗で全部戻る
+  const { r: fail41 } = await base41();
+  const failBefore41 = [await dump39(fail41), await trash41(fail41)];
+  await fail41.execAsync("CREATE TRIGGER fail41 BEFORE INSERT ON review_logs WHEN NEW.reviewedDate = '2026-11-10' AND NEW.cardId = '" + cards39[1][0] + "' BEGIN SELECT RAISE(ABORT, 'x'); END;");
+  let threw41 = false;
+  try { await mergeDecksFromBackup(fail41, bk41, [decks39[0], decks39[1]]); } catch { threw41 = true; }
+  eq('途中で失敗したら、ゴミ箱の行も含めて全部戻る', [threw41, await dump39(fail41), await trash41(fail41)], [true, ...failBefore41]);
+  await fail41.execAsync('DROP TRIGGER fail41');
+  await mergeDecksFromBackup(fail41, bk41, [decks39[0], decks39[1]]);
+  eq('失敗の後も、もう一度やれば戻る', await trash41(fail41), []);
+
+  // デッキを消した後にこの端末で学習していた
+  const late41 = await open39(common39);
+  await study39(late41, cards39[0][0], '2026-11-10T08:00:00.000Z', 3);
+  const lateP41 = snap39(late41, 'late41');
+  const { r: lateR41 } = await base41();
+  eq('削除より後に学習していたデッキは newer', (await info41(lateR41, lateP41, decks39[0])).trash, { newer: true });
+
+  // カードが別のデッキへ移されてから、そのデッキごと消された（A の1枚目 → B → B を削除）
+  const moved41 = await open39(common39);
+  await moveCardsToDeck(moved41, [cards39[0][0]], decks39[0], decks39[1]);
+  await deckToTrash41(moved41, [decks39[1]], del41);
+  eq('別のデッキごとゴミ箱にあるカードも飛ばす', [(await info41(moved41, bk41, decks39[0])).diffNewCards, (await info41(moved41, bk41, decks39[0])).trashedCards], [0, 1]);
+  await mergeDecksFromBackup(moved41, bk41, [decks39[0]]);
+  eq('取り込みでも飛ばす・そのデッキの行はそのまま', [await ids41(moved41, decks39[0]), await trash41(moved41)], [[cards39[0][1]], [`deck:${decks39[1]}`]]);
+  await mergeDecksFromBackup(moved41, lateP41, [decks39[0]]);
+  eq('削除より後に学習していれば、そのカードだけ戻す（デッキの行は残す・元のデッキへ）',
+    [await ids41(moved41, decks39[0]), await trash41(moved41), await n39(moved41, 'SELECT COUNT(*) n FROM decks WHERE id = ?', [decks39[1]])],
+    [[...cards39[0]].sort(), [`deck:${decks39[1]}`], 0]);
+
+  // 個別に消した後、デッキごと消した
+  const both41 = await open39(common39);
+  await toTrash41(both41, [cards39[0][0]], decks39[0], new Date('2026-11-10T05:40:00.000Z'));
+  await deckToTrash41(both41, [decks39[0]], del41);
+  await mergeDecksFromBackup(both41, bk41, [decks39[0]]);
+  eq('デッキを選んで戻しても、先に個別に消したカードは戻さない', [await ids41(both41, decks39[0]), await trash41(both41)], [[cards39[0][1]], [`card:${cards39[0][0]}`]]);
+
+  // 一覧に生きているものはゴミ箱とみなさない（行が残っていても）
+  const live41 = await open39(common39);
+  await toTrash41(live41, [cards39[0][0]], decks39[0], del41);
+  const row41 = await live41.getFirstAsync('SELECT * FROM trash');
+  await restoreFromTrash(live41, [{ trashId: row41.id }]);
+  await live41.runAsync('INSERT INTO trash (id, kind, itemId, deckId, deckName, cardCount, deletedAt, display, payload) VALUES (?,?,?,?,?,?,?,?,?)',
+    [row41.id, row41.kind, row41.itemId, row41.deckId, row41.deckName, row41.cardCount, row41.deletedAt, row41.display, row41.payload]);
+  eq('一覧に生きているカードは飛ばさない', [(await info41(live41, bk41, decks39[0])).trashedCards, (await info41(live41, bk41, decks39[0])).diffNewerContents], [0, 1]);
+
+  // 壊れた payload・trash の無い旧バックアップ
+  const broken41 = await open39(common39);
+  await deckToTrash41(broken41, [decks39[2]], del41);
+  await broken41.runAsync("UPDATE trash SET payload = '{壊れ'");
+  const old41 = snap39(me41, 'old41');
+  { const { DatabaseSync } = require('node:sqlite'); const o = new DatabaseSync(old41); o.exec('DROP TABLE trash'); o.close(); }
+  eq('payload が壊れていても・旧バックアップにゴミ箱の表が無くても一覧が出る', (await listDecksInBackup(broken41, old41)).length, 3);
+  await mergeDecksFromBackup(broken41, old41, [decks39[0], decks39[2]]);
+  eq('同・取り込める', (await ids41(broken41, decks39[2])).length, 2);
+  eq('一時の表を残さない', await n39(broken41, "SELECT COUNT(*) n FROM sqlite_temp_master WHERE name LIKE 'restore_%'"), 0);
+  for (const p of [bk41, lateP41, old41]) require('node:fs').rmSync(p, { force: true });
   for (const p of [common39, backup39, remote39p, multiP39, oldP39]) require('node:fs').rmSync(p, { force: true });
 
   console.log('\n[T40] 068 Phase 3・バックアップの残す・消す（件数・7日・ローテーション）');

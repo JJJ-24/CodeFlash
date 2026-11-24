@@ -3,6 +3,7 @@ import type { SQLiteDatabase } from "expo-sqlite";
 import { getAllDecks } from "@/lib/database/decks";
 import { mergeGradeLogs } from "@/lib/database/gradeLogMerge";
 import { getAllTags } from "@/lib/database/tags";
+import { buildRestoreSql, type TrashRestoreRequest } from "@/lib/database/trash";
 import { useDeckStore } from "@/store/decks";
 import { useTagStore } from "@/store/tags";
 
@@ -22,6 +23,10 @@ import { useTagStore } from "@/store/tags";
  * - grade_logs  : カード＋日付で突き合わせ、新しい方を残す（068 ⑥・mergeGradeLogs）。
  * - tags        : union（INSERT OR IGNORE、既存定義は維持）。対象デッキのカードに紐づくものだけ。
  * - card_tags   : union（INSERT OR IGNORE）。対象デッキのカード分だけ。
+ *
+ * 068 ④：**今のゴミ箱にあるカードは取り込まない**（相手が消したものを復活させない）。ただし、削除より後にこの端末で
+ * 編集・学習していたカードは戻す（決定 C）。ゴミ箱のデッキを選んだときは「ゴミ箱から戻す → その上に追加・上書き」（決定 E）。
+ * 見るのは `main.trash` だけ＝バックアップのゴミ箱は読まない（067 の E）。完全に削除したもの・期限切れは記録が無いので見分けられない。
  *
  * 行ごとに新しい方を残すので、選んだデッキでも相手端末の学習は残り、選ばなかったデッキは無傷のまま両立できる。
  */
@@ -68,6 +73,10 @@ export interface BackupDeckInfo {
    * 動かさないため上書き条件を満たさない）ので、確認ダイアログの「並び順も戻す」で戻す。
    */
   diffOrder: number;
+  /** 今のゴミ箱にあるデッキ（一覧には無い）。既定では選ばない。`newer`＝削除より後にこの端末で編集・学習している */
+  trash: { newer: boolean } | null;
+  /** 今のゴミ箱にあるので戻さないカードの枚数（diffNewCards には入れない） */
+  trashedCards: number;
 }
 
 /** PRAGMA table_info で指定スキーマ・テーブルのカラム名一覧を取得する。 */
@@ -199,12 +208,68 @@ function withBackup<T>(db: SQLiteDatabase, backupPath: string, fn: () => Promise
   return next;
 }
 
+/**
+ * 今のゴミ箱にあるカード（一覧に生きているものは除く・同じカードが複数の行にあれば一番新しい削除）を
+ * 一時の表に集めて処理する（要 ATTACH 済み）。`kind`＝カード1枚の行か、デッキの行の中のカードか。
+ */
+async function withTrashedCards<T>(db: SQLiteDatabase, fn: () => Promise<T>): Promise<T> {
+  await db.execAsync(
+    `DROP TABLE IF EXISTS temp.restore_trash;
+     DROP TABLE IF EXISTS temp.restore_skip;
+     CREATE TEMP TABLE restore_trash AS
+     SELECT cardId, trashId, kind, itemId, deletedAt FROM (
+       SELECT e.*, ROW_NUMBER() OVER (PARTITION BY e.cardId ORDER BY e.deletedAt DESC, e.kind) AS rn FROM (
+         SELECT t.itemId AS cardId, t.id AS trashId, t.kind AS kind, t.itemId AS itemId, t.deletedAt AS deletedAt
+           FROM main.trash t WHERE t.kind = 'card'
+         UNION ALL
+         SELECT json_extract(c.value, '$.id'), t.id, t.kind, t.itemId, t.deletedAt
+           FROM main.trash t, json_each(CASE WHEN json_valid(t.payload) THEN t.payload ELSE '{}' END, '$.cards') c
+           WHERE t.kind = 'deck'
+       ) e WHERE NOT EXISTS (SELECT 1 FROM main.cards m WHERE m.id = e.cardId)
+     ) WHERE rn = 1;`,
+  );
+  try {
+    return await fn();
+  } finally {
+    await db.execAsync("DROP TABLE IF EXISTS temp.restore_trash; DROP TABLE IF EXISTS temp.restore_skip;");
+  }
+}
+
+/** 決定 C：バックアップのカード `bc` を、削除（`e.deletedAt`）より後にこの端末で編集・学習していたか */
+const EDITED_AFTER_DELETE = `(bc.updatedAt > e.deletedAt OR EXISTS (
+  SELECT 1 FROM backupdb.reviews br WHERE br.cardId = bc.id AND br.lastReviewDate > e.deletedAt))`;
+
+/** 取り込まないカード（ゴミ箱にあり、C に当たらず、`restoredDecks`＝一緒に戻すデッキの中でもない）を一時の表に作る */
+async function createSkipTable(db: SQLiteDatabase, viaRestoredDeck: string): Promise<void> {
+  await db.execAsync(
+    `CREATE TEMP TABLE restore_skip AS
+     SELECT bc.id AS cardId, bc.deckId AS deckId FROM backupdb.cards bc JOIN temp.restore_trash e ON e.cardId = bc.id
+     WHERE NOT ${EDITED_AFTER_DELETE} AND NOT (e.kind = 'deck' AND ${viaRestoredDeck});`,
+  );
+}
+
+/** 一覧に無く、今のゴミ箱にあるデッキ（同じデッキの行が複数あれば一番新しい削除） */
+async function getTrashedDecks(db: SQLiteDatabase): Promise<Map<string, { trashId: string; deletedAt: string }>> {
+  const rows = await db.getAllAsync<{ deckId: string; trashId: string; deletedAt: string }>(
+    `SELECT itemId AS deckId, id AS trashId, deletedAt FROM main.trash
+     WHERE kind = 'deck' AND NOT EXISTS (SELECT 1 FROM main.decks d WHERE d.id = itemId) ORDER BY deletedAt;`,
+  );
+  return new Map(rows.map((r) => [r.deckId, r]));
+}
+
+/** SQL の `IN (...)` に入れる文字列の並び。⚠️ 空のとき NULL にしない（`NOT (… IN (NULL))` が偽でも真でもなくなる） */
+function inList(ids: readonly string[]): string {
+  return ids.length === 0 ? "''" : ids.map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
+}
+
 /** バックアップDB（パス）を ATTACH して中のデッキ一覧（id/名前/枚数/最終学習日＋現データとの差分件数）を返す。 */
 export async function listDecksInBackup(
   db: SQLiteDatabase,
   backupPath: string,
 ): Promise<BackupDeckInfo[]> {
-  return withBackup(db, backupPath, async () => {
+  return withBackup(db, backupPath, () => withTrashedCards(db, async () => {
+    const trashedDecks = await getTrashedDecks(db);
+    await createSkipTable(db, `e.itemId = bc.deckId AND e.itemId IN (${inList([...trashedDecks.keys()])})`);
     // iconName / colorHex は 028 で追加された列。古いバックアップには無いため、
     // 列の有無を確認し、無ければ NULL を返して SQL エラーを避ける。
     const deckCols = await tableColumns(db, "backupdb", "decks");
@@ -234,7 +299,7 @@ export async function listDecksInBackup(
               AND NOT EXISTS (SELECT 1 FROM main.review_logs ml
                                 WHERE ml.cardId = bl.cardId AND ml.reviewedDate = bl.reviewedDate))`
       : "0";
-    const rows = await db.getAllAsync<BackupDeckInfo>(
+    const rows = await db.getAllAsync<Omit<BackupDeckInfo, "trash">>(
       `SELECT d.id AS id, d.name AS name,
          (SELECT COUNT(*) FROM backupdb.cards c WHERE c.deckId = d.id) AS cardCount,
          (SELECT MAX(r.lastReviewDate) FROM backupdb.reviews r
@@ -251,7 +316,9 @@ export async function listDecksInBackup(
          ${colorSel} AS colorHex,
          -- === 現データとの差分（マージで実際に増える・上書きされる件数）===
          (SELECT COUNT(*) FROM backupdb.cards bc WHERE bc.deckId = d.id
-            AND NOT EXISTS (SELECT 1 FROM main.cards mc WHERE mc.id = bc.id)) AS diffNewCards,
+            AND NOT EXISTS (SELECT 1 FROM main.cards mc WHERE mc.id = bc.id)
+            AND NOT EXISTS (SELECT 1 FROM temp.restore_skip s WHERE s.cardId = bc.id)) AS diffNewCards,
+         (SELECT COUNT(*) FROM temp.restore_skip s WHERE s.deckId = d.id) AS trashedCards,
          (SELECT COUNT(*) ${bothCardsFrom}
             WHERE bc.deckId = d.id AND bc.updatedAt > mc.updatedAt) AS diffNewerContents,
          -- COALESCE('') で「現データにカードはあるが未学習（reviews 行が無い）」も差分に数える。
@@ -276,8 +343,18 @@ export async function listDecksInBackup(
        ORDER BY ${orderBy};`,
     );
     const orderDiffs = canDiffOrder ? await countOrderDiffs(db) : new Map<string, number>();
-    return rows.map((r) => ({ ...r, diffOrder: orderDiffs.get(r.id) ?? 0 }));
-  });
+    // lastUpdatedAt＝デッキ自身と配下カードの編集のうち最も新しい時刻（学習は lastReviewDate）
+    return rows.map((r) => {
+      const trashed = trashedDecks.get(r.id);
+      return {
+        ...r,
+        diffOrder: orderDiffs.get(r.id) ?? 0,
+        trash: trashed
+          ? { newer: (r.lastUpdatedAt ?? "") > trashed.deletedAt || (r.lastReviewDate ?? "") > trashed.deletedAt }
+          : null,
+      };
+    });
+  }));
 }
 
 /** 片方向ぶんの差分件数（`inspectBackupReplace` が両方向で返す）。 */
@@ -386,18 +463,41 @@ export async function mergeDecksFromBackup(
 ): Promise<void> {
   if (deckIds.length === 0) return;
   // deckId は generateId() による UUID（hex とハイフンのみ）なので直接埋め込み可。
-  const lits = deckIds.map((id) => `'${id.replace(/'/g, "''")}'`);
+  const lits = deckIds.map((id) => inList([id]));
   const deckScope = `IN (${lits.join(",")})`;
   // 対象デッキに属するカード id の集合（バックアップ基準）。各テーブルのスコープに使う。
-  const cardScope = `(SELECT id FROM backupdb.cards WHERE deckId ${deckScope})`;
+  // ゴミ箱にあるので取り込まないカード（068 ④）は除く。
+  const cardFilter = `deckId ${deckScope} AND id NOT IN (SELECT cardId FROM temp.restore_skip)`;
+  const cardScope = `(SELECT id FROM backupdb.cards WHERE ${cardFilter})`;
 
-  await withBackup(db, backupPath, async () => {
+  await withBackup(db, backupPath, () => withTrashedCards(db, async () => {
     await db.withTransactionAsync(async () => {
+      // 0. ゴミ箱から戻す（068 決定 C・E）＝削除していなかった場合の追加・上書きと同じ結果にする。
+      //    ⚠️ 同じトランザクション＝途中で失敗したらゴミ箱の行も戻る。
+      const trashedDecks = await getTrashedDecks(db);
+      const restoredDecks = deckIds.filter((id) => trashedDecks.has(id));
+      const viaRestoredDeck = `e.itemId IN (${inList(restoredDecks)})`;
+      await createSkipTable(db, viaRestoredDeck);
+      const requests: TrashRestoreRequest[] = restoredDecks.map((id) => ({ trashId: trashedDecks.get(id)!.trashId }));
+      const editedAfter = await db.getAllAsync<{ cardId: string; deckId: string; trashId: string }>(
+        `SELECT bc.id AS cardId, bc.deckId AS deckId, e.trashId AS trashId
+         FROM backupdb.cards bc JOIN temp.restore_trash e ON e.cardId = bc.id
+         WHERE bc.deckId ${deckScope} AND ${EDITED_AFTER_DELETE} AND NOT (e.kind = 'deck' AND ${viaRestoredDeck});`,
+      );
+      const byRow = new Map<string, Map<string, string>>();
+      for (const r of editedAfter) {
+        const m = byRow.get(r.trashId) ?? new Map<string, string>();
+        byRow.set(r.trashId, m.set(r.cardId, r.deckId));
+      }
+      for (const [trashId, onlyCards] of byRow) requests.push({ trashId, onlyCards });
+      const { sql } = await buildRestoreSql(db, requests, deckIds);
+      if (sql) await db.execAsync(sql);
+
       // 1. decks（LWW by updatedAt）。無ければ追加、あれば新しい方を採用。
       await upsertLWW(db, "decks", "id", "updatedAt", `WHERE id ${deckScope}`);
 
       // 2. cards（LWW by updatedAt）。バックアップにしか無いカードは追加。
-      await upsertLWW(db, "cards", "id", "updatedAt", `WHERE deckId ${deckScope}`);
+      await upsertLWW(db, "cards", "id", "updatedAt", `WHERE ${cardFilter}`);
 
       // 3. card_contents：cards の LWW 勝者に追従。
       //    cards upsert 後、勝者がバックアップ側なら main.cards.updatedAt == backup 値（または新規挿入で一致）、
@@ -409,7 +509,7 @@ export async function mergeDecksFromBackup(
            FROM backupdb.card_contents bc
            JOIN backupdb.cards bk ON bk.id = bc.cardId
            JOIN main.cards mc ON mc.id = bc.cardId
-           WHERE bk.deckId ${deckScope} AND bk.updatedAt >= mc.updatedAt
+           WHERE bk.id IN ${cardScope} AND bk.updatedAt >= mc.updatedAt
            ON CONFLICT(cardId) DO UPDATE SET
              frontContent = excluded.frontContent,
              backContent  = excluded.backContent,
@@ -476,7 +576,7 @@ export async function mergeDecksFromBackup(
          WHERE cardCount IS NOT (SELECT COUNT(*) FROM main.cards c WHERE c.deckId = main.decks.id);`,
       );
     });
-  });
+  }));
 
   // インメモリキャッシュ（デッキ・タグ）を DB から再読込する。
   const [decks, tags] = await Promise.all([getAllDecks(db), getAllTags(db)]);

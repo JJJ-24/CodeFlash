@@ -16,9 +16,10 @@ import { settingsStyles as styles } from '@/components/settings/styles';
 
 import { type BackupDeckInfo, type BackupDiffCounts, inspectBackupReplace, listDecksInBackup, mergeDecksFromBackup } from '@/lib/sync/deckMerge';
 import { syncErrorText } from '@/lib/sync/errorText';
-import { type LocalBackup, listLocalBackups, restoreFromLocalBackup, syncNow, syncNowManual, toSyncErrorCode } from '@/lib/sync/syncEngine';
+import { conflictExpiresAt } from '@/lib/sync/localBackups';
+import { type LocalBackup, listLocalBackups, releaseConflictBackup, restoreFromLocalBackup, syncNow, syncNowManual, toSyncErrorCode } from '@/lib/sync/syncEngine';
 import { sortDecks } from '@/lib/sortDecks';
-import { useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
+import { FILTER_COLORS, useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
 import { useSettingsStore } from '@/store/settings';
 import { useSyncStore } from '@/store/sync';
 
@@ -82,7 +83,7 @@ export default function SyncRestoreScreen() {
   const [backups, setBackups] = useState<LocalBackup[] | null>(null);
   const [backup, setBackup] = useState<LocalBackup | null>(null);
   /** どの時点の一覧か（切り替えの途中に前の時点の一覧を出さない・選択を作り直す判定） */
-  const [loaded, setLoaded] = useState<{ name: string; decks: BackupDeckInfo[] } | null>(null);
+  const [loaded, setLoaded] = useState<{ timestamp: number; decks: BackupDeckInfo[] } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pickerOpen, setPickerOpen] = useState(false);
   const [showSame, setShowSame] = useState(false);
@@ -91,13 +92,20 @@ export default function SyncRestoreScreen() {
   const [processing, setProcessing] = useState(false);
   const deckSortOrder = useSettingsStore((s) => s.deckSortOrder);
 
-  const decks = loaded && backup && loaded.name === backup.name ? loaded.decks : null;
+  const decks = loaded && backup && loaded.timestamp === backup.timestamp ? loaded.decks : null;
   // ホームのデッキ並び順を反映（manual はバックアップ内の自然順を維持）
   const sortedDecks = useMemo(() => sortDecks(decks ?? [], deckSortOrder), [decks, deckSortOrder]);
   const diffDecks = useMemo(() => sortedDecks.filter(hasDiff), [sortedDecks]);
   const sameDecks = useMemo(() => sortedDecks.filter((d) => !hasDiff(d)), [sortedDecks]);
   const selectedDecks = diffDecks.filter((d) => selected.has(d.id));
   const allSelected = diffDecks.length > 0 && selectedDecks.length === diffDecks.length;
+
+  /** 別枠（上書きされる前）をふつうの分に変える。時点は同じなので、一覧と選択はそのまま */
+  async function release(target: LocalBackup) {
+    const next = await releaseConflictBackup(target);
+    setBackups((prev) => prev?.map((b) => (b.timestamp === target.timestamp ? next : b)) ?? prev);
+    setBackup((prev) => (prev?.timestamp === target.timestamp ? next : prev));
+  }
 
   function failLoad() {
     setModal({ kind: 'info', title: t('sync.restoreSectionTitle'), message: t('sync.mergeLoadError'), backOnClose: true });
@@ -119,22 +127,41 @@ export default function SyncRestoreScreen() {
   const loadSeqRef = useRef(0);
   const loadDecks = useEffectEvent((target: LocalBackup) => {
     const seq = ++loadSeqRef.current;
-    const keepSelection = loaded?.name === target.name;
+    const keepSelection = loaded?.timestamp === target.timestamp;
     listDecksInBackup(db, target.path).then((list) => {
       if (seq !== loadSeqRef.current) return;
-      setLoaded({ name: target.name, decks: list });
+      setLoaded({ timestamp: target.timestamp, decks: list });
       setSelected((prev) => new Set(
         list.filter((d) => (keepSelection ? hasDiff(d) && prev.has(d.id) : hasRestorable(d))).map((d) => d.id),
       ));
+      // 068 決定 A：上書きされた分に戻せる差分が無くなった＝同期設定の行を消す（取り込みの後・すべて置き換えの後も通る）
+      if (target.conflict && !list.some(hasDiff)) void release(target);
     }, () => { if (seq === loadSeqRef.current) failLoad(); });
   });
   useEffect(() => {
     if (backup) loadDecks(backup);
   }, [backup, dataRevision]);
 
+  function confirmDismiss() {
+    if (!backup?.conflict || processing) return;
+    const target = backup;
+    setModal({
+      kind: 'confirm',
+      title: t('sync.overwrittenDismiss'),
+      message: t('sync.overwrittenDismissMessage'),
+      actions: [{
+        label: t('sync.overwrittenDismiss'),
+        onPress: () => {
+          setModal(null);
+          void releaseConflictBackup(target).then(() => router.back());
+        },
+      }],
+    });
+  }
+
   function selectBackup(b: LocalBackup) {
     setPickerOpen(false);
-    if (b.name === backup?.name) return;
+    if (b.timestamp === backup?.timestamp) return;
     setShowSame(false);
     setBackup(b);
   }
@@ -261,12 +288,14 @@ export default function SyncRestoreScreen() {
     setModal(null);
     setProcessing(true);
     try {
-      await restoreFromLocalBackup(db, target.path);
+      const backedUp = await restoreFromLocalBackup(db, target.path);
+      // 置き換える前の分が増え、古い分が消えている
+      setBackups(await listLocalBackups().catch(() => backups));
       bumpDataRevision();
       if (syncEnabled) {
         try { await syncNowManual(db, 'auto'); } catch { /* 反映失敗は致命的でない。次回同期で再試行 */ }
       }
-      setModal({ kind: 'info', title: t('sync.restoreShort'), message: t('sync.restoreSuccess') });
+      setModal({ kind: 'info', title: t('sync.restoreShort'), message: t('sync.restoreSuccess') + (backedUp ? `\n\n${t('sync.restoreSuccessBackup')}` : '') });
     } catch (e) {
       setModal({ kind: 'info', title: t('sync.syncError'), message: syncErrorText(toSyncErrorCode(e), t) });
     } finally {
@@ -429,7 +458,7 @@ export default function SyncRestoreScreen() {
             </Pressable>
           </SettingsFocusRow>
           {pickerOpen && backups.map((b) => {
-            const current = b.name === backup.name;
+            const current = b.timestamp === backup.timestamp;
             return (
               <SettingsFocusRow key={b.name} onActivate={() => selectBackup(b)}>
                 <Pressable
@@ -442,12 +471,19 @@ export default function SyncRestoreScreen() {
                 >
                   <Text style={{ flex: 1, color: current ? theme.colors.primary : theme.colors.text, fontWeight: current ? '600' : '400', fontSize: theme.fontSize.md }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
                     {formatDateTime(b.timestamp)}
+                    {b.conflict && <Text style={{ color: FILTER_COLORS.due, fontSize: theme.fontSize.sm, fontWeight: '600' }}>{`  ${t('sync.overwrittenMark')}`}</Text>}
                   </Text>
                   {current && <Ionicons name="checkmark" size={18} color={theme.colors.primary} />}
                 </Pressable>
               </SettingsFocusRow>
             );
           })}
+          {backup.conflict && (
+            <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+              <Text style={{ color: FILTER_COLORS.due, fontWeight: '600' }}>{t('sync.overwrittenMark')}</Text>
+              {`  ${t('sync.overwrittenUntil', { until: formatDateTime(conflictExpiresAt(backup.timestamp)) })}`}
+            </Text>
+          )}
           {totalLabels.length > 0 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 2 }}>
               <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
@@ -568,6 +604,17 @@ export default function SyncRestoreScreen() {
             >
               <Text style={[styles.syncPrimaryButtonText, { color: theme.colors.danger, fontSize: theme.fontSize.md, textAlign: 'center', flexShrink: 1 }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
                 {t('sync.restoreReplaceButton')}
+              </Text>
+            </Pressable>
+          </SettingsFocusRow>
+        )}
+
+        {/* 戻さない：要らない人に7日間出続けないように（068 決定 A）。戻せる差分が残っている「上書きされる前」の分だけ */}
+        {backup.conflict && diffDecks.length > 0 && (
+          <SettingsFocusRow variant="card" style={{ marginTop: 4 }} onActivate={confirmDismiss}>
+            <Pressable style={{ alignItems: 'center', paddingVertical: 10 }} onPress={confirmDismiss}>
+              <Text style={{ color: theme.colors.textSecondary, fontWeight: '600', fontSize: theme.fontSize.md }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+                {t('sync.overwrittenDismiss')}
               </Text>
             </Pressable>
           </SettingsFocusRow>

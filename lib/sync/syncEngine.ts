@@ -47,6 +47,7 @@ import {
   type LocalChangeInfo,
   type SyncAction,
 } from "@/lib/sync/direction";
+import { backupsToDelete, buildBackupName, parseBackupName, type ParsedBackupName } from "@/lib/sync/localBackups";
 import { overwritesLocalWork } from "@/lib/sync/remoteDbName";
 import { replaceLocalDataFromDownloadedDb } from "@/lib/sync/replaceTables";
 import { getNetworkSnapshot, isOnline } from "./network";
@@ -128,25 +129,37 @@ async function downloadReferencedImages(db: SQLiteDatabase): Promise<void> {
   }
 }
 
-/** 端末ローカルに残す自動バックアップの世代数（古いものから自動削除する）。 */
-const MAX_LOCAL_BACKUPS = 3;
 const LOCAL_BACKUP_DIR = `${FileSystem.documentDirectory}SQLite/sync-backups`;
-const BACKUP_PREFIX = "codeflash.backup.";
+
+export interface LocalBackup extends ParsedBackupName {
+  /** ファイル名（lib/sync/localBackups.ts） */
+  name: string;
+  /** file:// 付きのフルパス */
+  path: string;
+}
+
+function toLocalBackup(name: string): LocalBackup | null {
+  const parsed = parseBackupName(name);
+  return parsed && { name, path: `${LOCAL_BACKUP_DIR}/${name}`, ...parsed };
+}
 
 /**
- * 【データ安全の安全網】ダウンロードでローカルデータを上書きする直前に、
- * 現在のローカル DB を端末ローカルへ世代付きでバックアップする。
+ * 【データ安全の安全網】ローカルデータを置き換える直前（ダウンロード・「すべて置き換え」）に、
+ * 現在のローカル DB を端末ローカルへバックアップする。
  *
- * データが実際に失われるのは「ダウンロードしてローカルを置き換える瞬間」なので、
- * その直前に退避しておけば、後勝ち(LWW)で負けた側の内容も後から復元できる。
+ * データが実際に失われるのは「ローカルを置き換える瞬間」なので、その直前に退避しておけば、
+ * 後勝ち(LWW)で負けた側の内容も後から復元できる。
  * - 保存先は端末ローカル（iCloud 容量・通信量を消費しない）。
  * - VACUUM INTO で圧縮した DB ファイルのみ（画像は含まない）。通常は数百KB〜数MB。
- * - 直近 MAX_LOCAL_BACKUPS 世代だけ残し、古いものは削除するので容量は上限で頭打ち。
- * - best-effort：バックアップに失敗しても同期本体は止めない。
+ * - 残す件数・期限は lib/sync/localBackups.ts。⚠️ **古いものを消すのは置き換えが終わってから**（`cleanupLocalBackups`）
+ *   ＝先に消すと、一番古い時点へ戻すときにその時点が押し出されて読めない・置き換えに失敗したときに前の分だけ失う。
+ * - best-effort：バックアップに失敗しても呼び出し元を止めない。
  *
- * @returns 作ったバックアップの時刻（失敗したら null）＝「データ復元へ」で開く時点（068）
+ * @param conflict この端末の作業が上書きされる分（別枠）。⚠️ 後から付け替えず最初から別枠の名前で作る＝
+ *   入れ替えの後・案内の前にアプリが終了しても「上書きされたデータがあります」を出せる。
+ * @returns 作ったバックアップ（失敗したら null）
  */
-async function backupLocalDbBeforeReplace(db: SQLiteDatabase): Promise<number | null> {
+async function createLocalBackup(db: SQLiteDatabase, conflict: boolean): Promise<LocalBackup | null> {
   try {
     const info = await FileSystem.getInfoAsync(LOCAL_BACKUP_DIR);
     if (!info.exists) {
@@ -154,54 +167,68 @@ async function backupLocalDbBeforeReplace(db: SQLiteDatabase): Promise<number | 
         intermediates: true,
       });
     }
-    // epoch ミリ秒は13桁固定（〜西暦2286年）のため、ファイル名の文字列ソート＝時系列順になる
-    const timestamp = Date.now();
-    const target = `${LOCAL_BACKUP_DIR}/${BACKUP_PREFIX}${timestamp}.db`;
-    const targetPlain = target.replace(/^file:\/\//, "").replace(/'/g, "''");
+    const backup = toLocalBackup(buildBackupName(Date.now(), conflict));
+    if (!backup) return null;
+    const targetPlain = backup.path.replace(/^file:\/\//, "").replace(/'/g, "''");
     await db.execAsync(`VACUUM INTO '${targetPlain}';`);
-
-    // ローテーション：新しい順に MAX_LOCAL_BACKUPS 個だけ残す
-    const files = (await FileSystem.readDirectoryAsync(LOCAL_BACKUP_DIR))
-      .filter((f) => f.startsWith(BACKUP_PREFIX) && f.endsWith(".db"))
-      .sort();
-    const excess = files.slice(0, Math.max(0, files.length - MAX_LOCAL_BACKUPS));
-    for (const f of excess) {
-      await FileSystem.deleteAsync(`${LOCAL_BACKUP_DIR}/${f}`, {
-        idempotent: true,
-      });
-    }
-    return timestamp;
+    return backup;
   } catch {
     // 安全網のバックアップ失敗で同期そのものを止めない
     return null;
   }
 }
 
-export interface LocalBackup {
-  /** ファイル名（codeflash.backup.<epoch ms>.db） */
-  name: string;
-  /** file:// 付きのフルパス */
-  path: string;
-  /** 作成時刻（epoch ミリ秒） */
-  timestamp: number;
+/** 作ったバックアップを取り消す（置き換えに失敗した＝何も失っていない。残すと「上書きされた」と出てしまう）。 */
+async function discardLocalBackup(backup: LocalBackup | null): Promise<void> {
+  if (backup) await FileSystem.deleteAsync(backup.path, { idempotent: true }).catch(() => {});
 }
 
-/** 端末ローカルの自動バックアップを新しい順に列挙する。 */
+/**
+ * 残す件数・期限を超えたバックアップを消す。起動時と、置き換えが終わった後に呼ぶ。
+ * ⚠️ 画像の掃除（`cleanupOrphanImages`）より前に呼ぶ＝消えたバックアップだけが参照する画像も拾う。
+ */
+export async function cleanupLocalBackups(keepPath?: string): Promise<void> {
+  try {
+    const info = await FileSystem.getInfoAsync(LOCAL_BACKUP_DIR);
+    if (!info.exists) return;
+    const names = await FileSystem.readDirectoryAsync(LOCAL_BACKUP_DIR);
+    const keep = keepPath?.slice(keepPath.lastIndexOf("/") + 1);
+    for (const name of backupsToDelete(names, Date.now(), keep)) {
+      await FileSystem.deleteAsync(`${LOCAL_BACKUP_DIR}/${name}`, { idempotent: true });
+    }
+  } catch {
+    // 掃除の失敗で呼び出し元を止めない（次の機会に消える）
+  }
+}
+
+/**
+ * 端末ローカルの自動バックアップを新しい順に列挙する（別枠も含む）。
+ * ⚠️ 画像の掃除が「バックアップの参照画像を残す」判定に使う＝別枠を除くと、戻したカードの画像が切れる。
+ */
 export async function listLocalBackups(): Promise<LocalBackup[]> {
   const info = await FileSystem.getInfoAsync(LOCAL_BACKUP_DIR);
   if (!info.exists) return [];
   const files = await FileSystem.readDirectoryAsync(LOCAL_BACKUP_DIR);
   return files
-    .filter((f) => f.startsWith(BACKUP_PREFIX) && f.endsWith(".db"))
-    .map((f) => {
-      const ts = Number(f.slice(BACKUP_PREFIX.length, -".db".length));
-      return {
-        name: f,
-        path: `${LOCAL_BACKUP_DIR}/${f}`,
-        timestamp: Number.isFinite(ts) ? ts : 0,
-      };
-    })
+    .map(toLocalBackup)
+    .filter((b): b is LocalBackup => b !== null)
     .sort((a, b) => b.timestamp - a.timestamp);
+}
+
+/**
+ * 別枠のバックアップをふつうの分に変える（「上書きされたデータがあります」が消える＝決定 A：戻せる差分が無い・
+ * 「すべて置き換え」で戻した・「戻さない」を押した）。⚠️ 消さない＝ふつうの分として最新3件に入る間は残る。
+ * @returns 変えた後のバックアップ（失敗したら元のまま）
+ */
+export async function releaseConflictBackup(backup: LocalBackup): Promise<LocalBackup> {
+  const released = backup.conflict ? toLocalBackup(buildBackupName(backup.timestamp, false)) : null;
+  if (!released) return backup;
+  try {
+    await FileSystem.moveAsync({ from: backup.path, to: released.path });
+    return released;
+  } catch {
+    return backup;
+  }
 }
 
 /**
@@ -209,18 +236,29 @@ export async function listLocalBackups(): Promise<LocalBackup[]> {
  * 復元は DELETE+INSERT でトリガーが localVersion を進め localChangedAt=now になるため、
  * 次回の同期では LWW でこの復元データが「最新のローカル変更」として扱われ、自然にアップロードされる。
  * （呼び出し側で続けて syncNow(auto) すれば即座にリモートへ反映できる）
+ *
+ * 068 ③：置き換えの直前に今のデータもバックアップする（間違えたときに戻せるように）。
+ * @returns そのバックアップを作れたか
  */
 export async function restoreFromLocalBackup(
   db: SQLiteDatabase,
   backupPath: string,
-): Promise<void> {
-  await replaceLocalDataFromDownloadedDb(db, backupPath);
+): Promise<boolean> {
+  const before = await createLocalBackup(db, false);
+  try {
+    await replaceLocalDataFromDownloadedDb(db, backupPath);
+  } catch (e) {
+    await discardLocalBackup(before);
+    throw e;
+  }
+  await cleanupLocalBackups(backupPath);
   // 066：すべて置き換えは上げていない設定の印も消す＝上げた版の控えも要らない
   useSyncStore.getState().setUploadedPending([]);
   // 067：ゴミ箱もバックアップの時点に戻る。期限は「今」で判定する＝期限切れはここで消す
   // （次の起動まで件数に数えられないように）。作業には数えない。
   await purgeExpiredTrash(db).catch(() => 0);
   await refreshGlobalCaches(db);
+  return before !== null;
 }
 
 async function createDbSnapshot(db: SQLiteDatabase): Promise<void> {
@@ -616,7 +654,26 @@ export async function syncNow(
       );
       // 入れ替えの直後（設定を書き戻す前）の番号＝同期済みとして記録する値
       let replaced: { version: number; dataVersion: number } | null = null;
-      let backupAt: number | null = null;
+      // 自動同期で、この端末の作業が別端末の版で失われるときだけ、バックアップを別枠で残し（068 ①）、入れ替えた後に
+      // 置き換わったことと「データ復元」で戻せることを案内する（判定は overwritesLocalWork）。交互に使っているだけ
+      // なら、相手の版に自分の作業が含まれているので出さない。手動の強制ダウンロード（action==='download'）は
+      // ユーザー自身の意思なので出さない。
+      //
+      // 取り込む版が「自端末（同じ deviceId）」製の場合は、自分のデータが iCloud を経由して
+      // 戻ってきただけ（中断したアップロードの再取得・ピンポン等）で、別端末に奪われた上書きでは
+      // ないので案内しない。これがないと、編集→アップロードのみを続けた端末（lastDownloadedVersion が
+      // 据え置き）が自分のデータをダウンロードした瞬間に誤って競合モーダルを出してしまう。
+      const losesLocalWork =
+        action === "auto" &&
+        remote.meta != null &&
+        remote.meta.deviceId !== sync.deviceId &&
+        overwritesLocalWork({
+          localChangedSinceDownload,
+          localChangedSinceSync: localWork.sinceSync,
+          remoteBaseUpdatedAt: remote.meta.baseUpdatedAt,
+          lastRemoteUpdatedAt: sync.lastRemoteUpdatedAt,
+        });
+      let backup: LocalBackup | null = null;
       // 一時コピーは入れ替えの材料に読むだけ＝成功・失敗・中断のどれでも最後に消す
       // （入れ替えはトランザクションで巻き戻るので、失敗してもコピーは要らない）。
       try {
@@ -645,12 +702,18 @@ export async function syncNow(
           }
         }
         // 上書きでローカルの内容が失われる直前に、現在のローカルを端末へ退避（安全網）
-        backupAt = await backupLocalDbBeforeReplace(db);
+        backup = await createLocalBackup(db, losesLocalWork);
         // 接続を開いたまま ATTACH でデータを入れ替える（ツリー再マウントを伴わずクラッシュしない）
         // 066：まだ上げていないこの端末の設定は、相手の値で上書きせずに書き戻す（keepPendingSettings）。
         // ⚠️ 強制ダウンロード（action==='download'）は「ローカルのデータは置き換えられます」と確認した上での
         // 操作なので書き戻さない（自動バックアップからの「すべて置き換え」と同じ＝印も消える）
-        replaced = await replaceLocalDataFromDownloadedDb(db, downloadedPath, { keepPendingSettings: action !== "download" });
+        try {
+          replaced = await replaceLocalDataFromDownloadedDb(db, downloadedPath, { keepPendingSettings: action !== "download" });
+        } catch (e) {
+          await discardLocalBackup(backup);
+          throw e;
+        }
+        await cleanupLocalBackups();
       } finally {
         // DETACH 済み（replaceLocalDataFromDownloadedDb の finally）なので消してよい
         await deleteDownloadedDb(dbFilename).catch(() => {});
@@ -681,26 +744,7 @@ export async function syncNow(
         ? remoteMetaId(remote.meta)
         : `unknown:${remoteUpdatedAt}`;
       outcome = "downloaded";
-      // 自動同期で、この端末の作業が別端末の版で失われたときだけ、置き換わったことと「データ復元」で
-      // 戻せることを案内する（判定は overwritesLocalWork）。交互に使っているだけなら、相手の版に自分の
-      // 作業が含まれているので出さない。手動の強制ダウンロード（action==='download'）はユーザー自身の
-      // 意思なので出さない。復元素材は直前の backupLocalDbBeforeReplace で必ず作成済み。
-      //
-      // 取り込んだ版が「自端末（同じ deviceId）」製の場合は、自分のデータが iCloud を経由して
-      // 戻ってきただけ（中断したアップロードの再取得・ピンポン等）で、別端末に奪われた上書きでは
-      // ないので案内しない。これがないと、編集→アップロードのみを続けた端末（lastDownloadedVersion が
-      // 据え置き）が自分のデータをダウンロードした瞬間に誤って競合モーダルを出してしまう。
-      const downloadedFromOtherDevice =
-        remote.meta != null && remote.meta.deviceId !== sync.deviceId;
-      const lostLocalWork = overwritesLocalWork({
-        localChangedSinceDownload,
-        localChangedSinceSync: localWork.sinceSync,
-        remoteBaseUpdatedAt: remote.meta?.baseUpdatedAt,
-        lastRemoteUpdatedAt: sync.lastRemoteUpdatedAt,
-      });
-      if (action === "auto" && lostLocalWork && downloadedFromOtherDevice) {
-        useSyncStore.getState().showConflictModal(backupAt);
-      }
+      if (losesLocalWork) useSyncStore.getState().showConflictModal(backup?.timestamp ?? null);
       // リモートを受け入れた基準点を更新（次回の競合判定の起点）。アップロードでは進めない。
       sync.setLastDownloadedVersion(syncedVersion);
       sync.setLastDownloadedDataVersion(syncedDataVersion);

@@ -18,7 +18,7 @@ import { cancelAllScheduledNotifications, cancelBreakEndNotification, scheduleFr
 import { refreshTrial } from '@/lib/proTrial';
 import { initializePurchases, restoreProStatus } from '@/lib/purchases';
 import { syncNoticeText } from '@/lib/sync/errorText';
-import { listLocalBackups, triggerBackgroundUpload, triggerForegroundSync } from '@/lib/sync/syncEngine';
+import { cleanupLocalBackups, listLocalBackups, triggerBackgroundUpload, triggerForegroundSync } from '@/lib/sync/syncEngine';
 import { useSettingsSyncBridge } from '@/lib/settingsSync';
 import { useTheme } from '@/lib/theme';
 import { useProStore } from '@/store/pro';
@@ -55,6 +55,7 @@ function RootStack() {
     // 保持中の自動バックアップが参照する画像は温存する（029 案B）。
     purgeExpiredTrash(db)
       .catch(() => 0)
+      .then(() => cleanupLocalBackups())
       .then(() => listLocalBackups())
       .then((backups) => cleanupOrphanImages(db, backups.map((b) => b.path)))
       .catch(() => {});

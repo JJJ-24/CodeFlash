@@ -2142,6 +2142,28 @@ async function main() {
   eq('カードの統計の評価は、番号ではなく日時の順', (await getCardGradeHistory(hist39, cards39[0][0])).map((g: any) => g.grade), [0, 2]);
   for (const p of [common39, backup39, remote39p, multiP39, oldP39]) require('node:fs').rmSync(p, { force: true });
 
+  console.log('\n[T40] 068 Phase 3・バックアップの残す・消す（件数・7日・ローテーション）');
+  const { backupsToDelete, buildBackupName, conflictExpiresAt, parseBackupName } = require('@/lib/sync/localBackups');
+  const H40 = 3600 * 1000;
+  const now40 = Date.UTC(2026, 10, 24);
+  const b40 = (h: number) => buildBackupName(now40 - h * H40, false);
+  const c40 = (h: number) => buildBackupName(now40 - h * H40, true);
+  eq('名前の往復（ふつう・別枠）', [parseBackupName(b40(1)), parseBackupName(c40(1))],
+    [{ timestamp: now40 - H40, conflict: false }, { timestamp: now40 - H40, conflict: true }]);
+  eq('これまでの名前のまま読める', parseBackupName('codeflash.backup.1795507234000.db'), { timestamp: 1795507234000, conflict: false });
+  eq('関係ないファイルは対象にしない', ['codeflash.db', 'codeflash.backup.1.db-wal', 'x.codeflash.conflict.1.db'].map(parseBackupName), [null, null, null]);
+  eq('関係ないファイルは消さない', backupsToDelete(['codeflash.db', 'codeflash.backup.1.db-wal', b40(1)], now40), []);
+  eq('ふつうの分は最新3件（並びによらない）', backupsToDelete([b40(5), b40(1), b40(4), b40(2), b40(3)], now40), [b40(4), b40(5)]);
+  eq('別枠は、ふつうの分が何件増えても残る', backupsToDelete([c40(100), b40(1), b40(2), b40(3), b40(4)], now40), [b40(4)]);
+  eq('別枠は最大2件（古いほうから消す）', backupsToDelete([c40(1), c40(3), c40(2)], now40), [c40(3)]);
+  eq('別枠は7日ちょうどで消える・1ミリ秒前は残る',
+    [backupsToDelete([c40(7 * 24)], now40), backupsToDelete([c40(7 * 24)], now40 - 1)], [[c40(7 * 24)], []]);
+  eq('期限切れは2件の枠を使わない', backupsToDelete([c40(200), c40(190), c40(2), c40(1)], now40).sort(), [c40(200), c40(190)].sort());
+  eq('時計が戻って未来の時刻になった別枠は消さない', backupsToDelete([c40(-48)], now40), []);
+  eq('「すべて置き換え」で戻した時点は、4件目になっても残す', backupsToDelete([b40(0), b40(1), b40(2), b40(3)], now40, b40(3)), []);
+  eq('次に作ったときには消える', backupsToDelete([b40(-1), b40(0), b40(1), b40(2), b40(3)], now40).sort(), [b40(2), b40(3)].sort());
+  eq('期限は 7×24 時間後', conflictExpiresAt(now40) - now40, 7 * 24 * H40);
+
   report();
 }
 

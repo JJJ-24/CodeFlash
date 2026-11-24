@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useSQLiteContext } from "expo-sqlite";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
@@ -14,13 +14,16 @@ import { SettingsFocusCard, SettingsFocusGroup, SettingsFocusRow } from "@/compo
 import { settingsStyles as styles } from "@/components/settings/styles";
 
 import { syncErrorText } from "@/lib/sync/errorText";
+import { conflictExpiresAt } from "@/lib/sync/localBackups";
 import { getRemoteStatus } from "@/lib/sync/icloud";
 import {
+  listLocalBackups,
+  type LocalBackup,
   resetRemote,
   syncNowManual,
   toSyncErrorCode,
 } from "@/lib/sync/syncEngine";
-import { MAX_FONT_MULTIPLIER, useTheme } from "@/lib/theme";
+import { FILTER_COLORS, MAX_FONT_MULTIPLIER, useTheme } from "@/lib/theme";
 import { useProStore } from "@/store/pro";
 import { useSyncStore } from "@/store/sync";
 
@@ -63,6 +66,29 @@ export default function SyncSettingsScreen() {
   const [showResetInfo, setShowResetInfo] = useState(false);
   // 064 Phase 5：「設定の同期」の ⓘ
   const [showSettingsSyncInfo, setShowSettingsSyncInfo] = useState(false);
+
+  // 068 ②：この端末の作業が上書きされ、まだ戻していないデータ（新しいほう）。ファイルがあるかだけを見る＝
+  // 差分は復元画面を開いたときに数える（ここを開くたびに ATTACH しない）
+  const [overwritten, setOverwritten] = useState<LocalBackup | null>(null);
+  const dataRevision = useSyncStore((s) => s.dataRevision);
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      listLocalBackups().then(
+        (list) => {
+          if (!cancelled) setOverwritten(list.find((b) => b.conflict && Date.now() < conflictExpiresAt(b.timestamp)) ?? null);
+        },
+        () => {},
+      );
+      return () => { cancelled = true; };
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- 開いている間に同期で上書きされたら読み直す
+    }, [dataRevision]),
+  );
+
+  function openOverwritten() {
+    if (syncing || !overwritten) return;
+    router.push({ pathname: "/settings/sync-merge", params: { ts: String(overwritten.timestamp) } });
+  }
 
   function describeSyncError(e: unknown): string {
     return syncErrorText(toSyncErrorCode(e), t);
@@ -576,6 +602,32 @@ export default function SyncSettingsScreen() {
               </Text>
             </Pressable>
             </SettingsFocusRow>
+
+            {/* 068 ②：案内（データが更新されました）を閉じても、戻せることに後から気づける */}
+            {overwritten && (
+              <SettingsFocusRow onActivate={openOverwritten}>
+                <Pressable
+                  style={{ flexDirection: "row", alignItems: "center", gap: 8, opacity: syncing ? 0.4 : 1 }}
+                  onPress={openOverwritten}
+                  disabled={syncing}
+                  hitSlop={4}
+                >
+                  <Ionicons name="alert-circle" size={Math.max(theme.fontSize.lg, 20)} color={FILTER_COLORS.due} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ color: theme.colors.text, fontWeight: "600", fontSize: theme.fontSize.md }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+                      {t("sync.overwrittenTitle")}
+                    </Text>
+                    <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+                      {t("sync.overwrittenDetail", {
+                        datetime: formatDateTime(overwritten.timestamp),
+                        until: formatDateTime(conflictExpiresAt(overwritten.timestamp)),
+                      })}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={theme.fontSize.md} color={theme.colors.textTertiary} />
+                </Pressable>
+              </SettingsFocusRow>
+            )}
 
             {/* データ復元（復旧順: 今すぐ同期 → データ復元 → 詳細操作）。押すと復元画面へ（068＝時点もそちらで選ぶ） */}
             <SettingsFocusRow section onActivate={() => { if (!syncing) router.push("/settings/sync-merge"); }}>

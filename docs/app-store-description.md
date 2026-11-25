@@ -259,6 +259,89 @@ Un único pago que incluye las funciones Pro que lleguen en el futuro. Con 7 dí
 
 ---
 
+## Português (Brasil)
+
+**名前・サブタイトル・キーワード**（キーワードには名前・サブタイトルの語〈rode・código・flashcards・programação〉を重ねない。名前を `código executável` にしない＝「実行ファイル」の意味が強い）
+
+| 項目 | 内容 | 字数 |
+|---|---|---|
+| 名前 | `CodeFlash: rode seu código` | 26 |
+| サブタイトル | `Flashcards para programação` | 27 |
+| キーワード | `cartões,memorizar,revisão,repetição,espaçada,idiomas,fsrs,programar,javascript,python,sql,c++,html` | 98 |
+
+**概要**
+
+```
+Escreva. Memorize. Revise!
+
+Um app de flashcards para memorizar código e sintaxe básicos colocando a mão na massa.
+Claro, também funciona como um app de flashcards comum.
+
+[ Recomendado para ]
+• Quem está aprendendo a programar
+• Quem quer memorizar bem a sintaxe e os padrões mais usados
+• Quem quer revisar no caminho para o trabalho ou nos intervalos do dia
+• Quem quer seus próprios flashcards: vocabulário, código ou o que for
+
+[ Recursos ]
+■ Escreva código e execute na hora
+Execute na hora o código dos seus cartões e confira o resultado.
+Compatível com JavaScript, TypeScript e Python. Em Python, também dá para usar NumPy e pandas. (Pro: também HTML, CSS, SQL e C++)
+
+■ Crie cartões com 3 tipos de blocos
+Combine blocos de texto, código e imagem como quiser. O texto aceita Markdown: títulos, listas, negrito, tabelas e mais.
+
+■ Ouça seus cartões em voz alta
+Frases que misturam, por exemplo, português e japonês são lidas trocando de voz. Você escolhe a voz e a velocidade: ótimo para estudar idiomas.
+
+■ Repetição espaçada eficiente
+O algoritmo FSRS ajusta a próxima revisão de cada cartão à sua compreensão, para memorizar sem esforço e de forma duradoura.
+
+■ Acompanhe seu progresso com estatísticas e gráficos
+Veja quanto você estudou no mapa de calor e confira em gráficos o domínio por baralho e a divisão por avaliação.
+
+■ Funciona offline
+Seus dados de estudo ficam salvos só no aparelho e não são enviados a servidores externos. Não é preciso criar conta. (Pro: com a sincronização com o iCloud ativada, também ficam salvos no seu próprio iCloud)
+
+[ Completo até na versão gratuita ]
+• Sem limite de baralhos nem de cartões
+• Sem anúncios
+• Buscar e duplicar cartões, e movê-los entre baralhos
+• Organize com etiquetas e estude vários baralhos de uma vez
+• Estudo em ordem aleatória
+• Meta diária de cartões
+• Arquivar baralhos e cartões (fora do estudo e das estatísticas)
+• Lixeira: restaure baralhos e cartões excluídos em até 7 dias
+• Exportar / importar em JSON (backup completo)
+• Exportar / importar em TSV (texto dos cartões e outros dados parciais)
+• Lembretes por notificação
+• Modo escuro
+• Atalhos com teclado Bluetooth
+• Disponível em português, inglês, japonês, chinês (simplificado e tradicional) e espanhol
+• Para iPhone e iPad
+* Os recursos que hoje são gratuitos nunca passarão a ser pagos.
+
+[ O que você ganha com o Pro ]
+Pagamento único, que inclui também os futuros recursos Pro. Com 7 dias de teste grátis.
+
+• Sincronização com o iCloud: sincronize cartões, histórico de estudo e ajustes entre aparelhos com a mesma Conta Apple. Ao trocar ou adicionar um aparelho, basta ativar
+• Prévia de HTML / CSS: o resultado aparece como uma página. Em tela cheia, dá para tocar em botões e digitar nos campos, ou praticar a manipulação do DOM com JavaScript
+• Execução de SQL / C++: registre o SQL comum do baralho e use o mesmo banco de dados em qualquer cartão
+• Leitura automática: os cartões são lidos em voz alta ao serem mostrados ou virados
+• Idioma de leitura por baralho: escolha um idioma diferente do definido nos ajustes do app, ou um para cada lado: inglês na frente e espanhol no verso
+• Estatísticas detalhadas: estudo por mês, ranking por avaliação (top 10) e estatísticas de cada cartão
+• Paletas de cores: 10 opções × claro/escuro para os cartões e o app inteiro
+• Personalização do FSRS: ajuste os intervalos ao seu ritmo, mais curtos para fixar bem ou mais longos para ir com calma
+• Timer de estudo: de 1 a 60 min, só avança na tela de estudo. Repita para usar como Pomodoro
+
+* A internet só é necessária para sincronizar com o iCloud, executar C++ e carregar o ambiente de Python / SQL (na primeira vez, por exemplo).
+* O código C++ é enviado ao Wandbox, um serviço externo de execução (ou ao Compiler Explorer, se o Wandbox não responder). Nenhum dado de conta ou pessoal é enviado.
+
+Experimente primeiro a versão gratuita!
+```
+
+---
+
 ## 简体中文
 
 **名前・サブタイトル・キーワード**（名前・サブタイトルは各30字・キーワードは100字。キーワードには名前・サブタイトルの語〈闪卡・代码・运行・编程・学习・记忆卡〉を重ねない）
@@ -423,87 +506,4 @@ FSRS 演算法根據你的掌握程度調整下次複習的日期，輕鬆鞏固
 ※ 執行 C++ 時，程式碼會傳送到外部執行服務 Wandbox（無法連線時改用 Compiler Explorer）。不會傳送帳號資訊或個人資訊。
 
 歡迎先免費試用！
-```
-
----
-
-## Português (Brasil)
-
-**名前・サブタイトル・キーワード**（キーワードには名前・サブタイトルの語〈rode・código・flashcards・programação〉を重ねない。名前を `código executável` にしない＝「実行ファイル」の意味が強い）
-
-| 項目 | 内容 | 字数 |
-|---|---|---|
-| 名前 | `CodeFlash: rode seu código` | 26 |
-| サブタイトル | `Flashcards para programação` | 27 |
-| キーワード | `cartões,memorizar,revisão,repetição,espaçada,idiomas,fsrs,programar,javascript,python,sql,c++,html` | 98 |
-
-**概要**
-
-```
-Escreva. Memorize. Revise!
-
-Um app de flashcards para memorizar código e sintaxe básicos colocando a mão na massa.
-Claro, também funciona como um app de flashcards comum.
-
-[ Recomendado para ]
-• Quem está aprendendo a programar
-• Quem quer memorizar bem a sintaxe e os padrões mais usados
-• Quem quer revisar no caminho para o trabalho ou nos intervalos do dia
-• Quem quer seus próprios flashcards: vocabulário, código ou o que for
-
-[ Recursos ]
-■ Escreva código e execute na hora
-Execute na hora o código dos seus cartões e confira o resultado.
-Compatível com JavaScript, TypeScript e Python. Em Python, também dá para usar NumPy e pandas. (Pro: também HTML, CSS, SQL e C++)
-
-■ Crie cartões com 3 tipos de blocos
-Combine blocos de texto, código e imagem como quiser. O texto aceita Markdown: títulos, listas, negrito, tabelas e mais.
-
-■ Ouça seus cartões em voz alta
-Frases que misturam, por exemplo, português e japonês são lidas trocando de voz. Você escolhe a voz e a velocidade: ótimo para estudar idiomas.
-
-■ Repetição espaçada eficiente
-O algoritmo FSRS ajusta a próxima revisão de cada cartão à sua compreensão, para memorizar sem esforço e de forma duradoura.
-
-■ Acompanhe seu progresso com estatísticas e gráficos
-Veja quanto você estudou no mapa de calor e confira em gráficos o domínio por baralho e a divisão por avaliação.
-
-■ Funciona offline
-Seus dados de estudo ficam salvos só no aparelho e não são enviados a servidores externos. Não é preciso criar conta. (Pro: com a sincronização com o iCloud ativada, também ficam salvos no seu próprio iCloud)
-
-[ Completo até na versão gratuita ]
-• Sem limite de baralhos nem de cartões
-• Sem anúncios
-• Buscar e duplicar cartões, e movê-los entre baralhos
-• Organize com etiquetas e estude vários baralhos de uma vez
-• Estudo em ordem aleatória
-• Meta diária de cartões
-• Arquivar baralhos e cartões (fora do estudo e das estatísticas)
-• Lixeira: restaure baralhos e cartões excluídos em até 7 dias
-• Exportar / importar em JSON (backup completo)
-• Exportar / importar em TSV (texto dos cartões e outros dados parciais)
-• Lembretes por notificação
-• Modo escuro
-• Atalhos com teclado Bluetooth
-• Disponível em português, inglês, japonês, chinês (simplificado e tradicional) e espanhol
-• Para iPhone e iPad
-* Os recursos que hoje são gratuitos nunca passarão a ser pagos.
-
-[ O que você ganha com o Pro ]
-Pagamento único, que inclui também os futuros recursos Pro. Com 7 dias de teste grátis.
-
-• Sincronização com o iCloud: sincronize cartões, histórico de estudo e ajustes entre aparelhos com a mesma Conta Apple. Ao trocar ou adicionar um aparelho, basta ativar
-• Prévia de HTML / CSS: o resultado aparece como uma página. Em tela cheia, dá para tocar em botões e digitar nos campos, ou praticar a manipulação do DOM com JavaScript
-• Execução de SQL / C++: registre o SQL comum do baralho e use o mesmo banco de dados em qualquer cartão
-• Leitura automática: os cartões são lidos em voz alta ao serem mostrados ou virados
-• Idioma de leitura por baralho: escolha um idioma diferente do definido nos ajustes do app, ou um para cada lado: inglês na frente e espanhol no verso
-• Estatísticas detalhadas: estudo por mês, ranking por avaliação (top 10) e estatísticas de cada cartão
-• Paletas de cores: 10 opções × claro/escuro para os cartões e o app inteiro
-• Personalização do FSRS: ajuste os intervalos ao seu ritmo, mais curtos para fixar bem ou mais longos para ir com calma
-• Timer de estudo: de 1 a 60 min, só avança na tela de estudo. Repita para usar como Pomodoro
-
-* A internet só é necessária para sincronizar com o iCloud, executar C++ e carregar o ambiente de Python / SQL (na primeira vez, por exemplo).
-* O código C++ é enviado ao Wandbox, um serviço externo de execução (ou ao Compiler Explorer, se o Wandbox não responder). Nenhum dado de conta ou pessoal é enviado.
-
-Experimente primeiro a versão gratuita!
 ```

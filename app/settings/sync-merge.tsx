@@ -9,14 +9,16 @@ import { constants as KeyCommand } from 'react-native-key-command';
 import { ConfirmModal, type ModalAction } from '@/components/ConfirmModal';
 import { DeckIcon } from '@/components/DeckIcon';
 import { EmptyState } from '@/components/EmptyState';
+import { InfoContent } from '@/components/InfoContent';
 import { InfoModal } from '@/components/InfoModal';
 import { SettingsDetail } from '@/components/settings/SettingsDetail';
-import { SettingsFocusGroup, SettingsFocusRow } from '@/components/settings/settingsFocus';
+import { SettingsFocusRow } from '@/components/settings/settingsFocus';
 import { settingsStyles as styles } from '@/components/settings/styles';
 
+import { useLatestRef } from '@/hooks/useLatestRef';
 import { type BackupDeckInfo, type BackupDiffCounts, inspectBackupReplace, listDecksInBackup, mergeDecksFromBackup } from '@/lib/sync/deckMerge';
 import { syncErrorText } from '@/lib/sync/errorText';
-import { conflictExpiresAt } from '@/lib/sync/localBackups';
+import { type BackupKind, conflictExpiresAt } from '@/lib/sync/localBackups';
 import { type LocalBackup, listLocalBackups, releaseConflictBackup, restoreFromLocalBackup, syncNow, syncNowManual, toSyncErrorCode } from '@/lib/sync/syncEngine';
 import { sortDecks } from '@/lib/sortDecks';
 import { FILTER_COLORS, useTheme, MAX_FONT_MULTIPLIER } from '@/lib/theme';
@@ -38,6 +40,15 @@ function formatReviewDateTime(iso: string): string {
   if (isNaN(d.getTime())) return iso;
   return formatDateTime(d.getTime());
 }
+
+/** 日時の右に出すラベル＝置き換わったきっかけ（068 Phase 5）。ふつうの同期はラベルなし */
+const KIND_LABEL_KEYS: Record<BackupKind, string | null> = {
+  auto: null,
+  overwritten: 'sync.overwrittenMark',
+  force: 'sync.forceDownload',
+  replace: 'sync.restoreShort',
+  done: 'sync.restoreKindDone',
+};
 
 type DiffItem = { count: number; key: string };
 
@@ -85,18 +96,30 @@ export default function SyncRestoreScreen() {
   const dataRevision = useSyncStore((s) => s.dataRevision);
 
   const [backups, setBackups] = useState<LocalBackup[] | null>(null);
-  const [backup, setBackup] = useState<LocalBackup | null>(null);
-  /** どの時点の一覧か（切り替えの途中に前の時点の一覧を出さない・選択を作り直す判定） */
-  const [loaded, setLoaded] = useState<{ timestamp: number; decks: BackupDeckInfo[] } | null>(null);
+  const [pointTs, setPointTs] = useState<number | null>(null);
+  /** 時点ごとのデッキと差分（最初から全部の時点を数える＝068 Phase 5）。まだ数えていない時点は undefined */
+  const [points, setPoints] = useState<Record<number, BackupDeckInfo[] | 'error' | undefined>>({});
+  /** `selected` がどの時点のどの一覧に対するものか（選択を作り直す判定） */
+  const [selectedFor, setSelectedFor] = useState<{ ts: number; decks: BackupDeckInfo[] } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [showSame, setShowSame] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
+  const [showPointInfo, setShowPointInfo] = useState(false);
   const [modal, setModal] = useState<ModalConfig | null>(null);
   const [processing, setProcessing] = useState(false);
   const deckSortOrder = useSettingsStore((s) => s.deckSortOrder);
 
-  const decks = loaded && backup && loaded.timestamp === backup.timestamp ? loaded.decks : null;
+  const backup = backups?.find((b) => b.timestamp === pointTs) ?? null;
+  const point = pointTs === null ? undefined : points[pointTs];
+  const decks = point === undefined || point === 'error' ? null : point;
+  // 時点を切り替えた＝選択を作り直す／同じ時点を数え直した＝残っている差分のうち、選んでいたものだけ残す
+  if (decks && pointTs !== null && (selectedFor?.ts !== pointTs || selectedFor.decks !== decks)) {
+    const keep = selectedFor?.ts === pointTs;
+    setSelectedFor({ ts: pointTs, decks });
+    setSelected((prev) => new Set(
+      decks.filter((d) => (keep ? hasDiff(d) && prev.has(d.id) : selectedByDefault(d))).map((d) => d.id),
+    ));
+  }
   // ホームのデッキ並び順を反映（manual はバックアップ内の自然順を維持）
   const sortedDecks = useMemo(() => sortDecks(decks ?? [], deckSortOrder), [decks, deckSortOrder]);
   const diffDecks = useMemo(() => sortedDecks.filter(hasDiff), [sortedDecks]);
@@ -104,50 +127,73 @@ export default function SyncRestoreScreen() {
   const selectedDecks = diffDecks.filter((d) => selected.has(d.id));
   const allSelected = diffDecks.length > 0 && selectedDecks.length === diffDecks.length;
 
-  /** 別枠（上書きされる前）をふつうの分に変える。時点は同じなので、一覧と選択はそのまま */
+  function failLoad(backOnClose: boolean) {
+    setModal({ kind: 'info', title: t('sync.restoreSectionTitle'), message: t('sync.mergeLoadError'), backOnClose });
+  }
+
+  /**
+   * その時点のファイルを**今の**一覧から探す（無ければ null）。
+   * ⚠️ 覚えておいたパスを使わない＝同期の後の掃除で消える・「対応済み」で名前が変わることがあり、ATTACH は
+   * 無いファイルを指すと空のファイルを作る（＝中身の無い時点が増える）。
+   */
+  function findBackup(timestamp: number): Promise<LocalBackup | null> {
+    return listLocalBackups().then((list) => list.find((b) => b.timestamp === timestamp) ?? null);
+  }
+
+  /** 別枠（上書きあり）をふつうの分（対応済み）に変える。時点は同じなので、一覧と選択はそのまま */
   async function release(target: LocalBackup) {
     const next = await releaseConflictBackup(target);
     setBackups((prev) => prev?.map((b) => (b.timestamp === target.timestamp ? next : b)) ?? prev);
-    setBackup((prev) => (prev?.timestamp === target.timestamp ? next : prev));
   }
 
-  function failLoad() {
-    setModal({ kind: 'info', title: t('sync.restoreSectionTitle'), message: t('sync.mergeLoadError'), backOnClose: true });
-  }
-
-  const loadBackups = useEffectEvent(() => {
-    listLocalBackups().then((list) => {
+  // 時点の一覧と差分の読み込み：画面を開いたとき・データが変わったとき（取り込みの後・同期で入れ替わった後）。
+  // 選んでいる時点から1つずつ順番に数える。⚠️ 前の読み込みが途中なら、それが今の1つを終えてから始める
+  //（名前の変更と重ならないように）。古い読み込みは番号を見て次へ進まない。
+  const pointTsRef = useLatestRef(pointTs);
+  const loadSeqRef = useRef(0);
+  const loadChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const loadPoint = useEffectEvent((timestamp: number, seq: number): Promise<unknown> => {
+    if (seq !== loadSeqRef.current) return Promise.resolve();
+    return findBackup(timestamp).then((target) => {
+      if (!target) return;
+      return listDecksInBackup(db, target.path).then((list) => {
+        if (seq !== loadSeqRef.current) return;
+        setPoints((prev) => ({ ...prev, [timestamp]: list }));
+        // 068 決定 A：上書きされた分に戻せる差分が無くなった＝同期設定の行を消す（取り込みの後・すべて置き換えの後も通る）
+        if (target.kind === 'overwritten' && !list.some(holdsConflict)) return release(target);
+      });
+    }).catch(() => {
+      if (seq !== loadSeqRef.current) return;
+      setPoints((prev) => ({ ...prev, [timestamp]: 'error' }));
+      if (timestamp === pointTsRef.current) failLoad(true);
+    });
+  });
+  const loadAll = useEffectEvent(() => {
+    const seq = ++loadSeqRef.current;
+    loadChainRef.current = loadChainRef.current.then(listLocalBackups).then((list) => {
+      if (seq !== loadSeqRef.current) return;
       setBackups(list);
       if (list.length === 0) return;
-      // ⚠️ 指定の時点が無いときに別の時点を開かない＝上書きの直前だと思って違う時点を戻してしまう
-      const target = ts ? list.find((b) => String(b.timestamp) === ts) : list[0];
-      if (target) setBackup(target);
-      else failLoad();
-    }, () => { setBackups([]); });
+      const has = (timestamp: number | null) => list.some((b) => b.timestamp === timestamp);
+      let current = pointTsRef.current;
+      if (current === null) {
+        // ⚠️ 指定の時点が無いときに別の時点を開かない＝上書きの直前だと思って違う時点を戻してしまう
+        current = ts ? Number(ts) : list[0].timestamp;
+        if (!has(current)) { failLoad(true); return; }
+        setPointTs(current);
+      } else if (!has(current)) {
+        // 開いている間に、同期の後の掃除で消えた
+        current = list[0].timestamp;
+        setPointTs(current);
+      }
+      const order = [current, ...list.map((b) => b.timestamp).filter((timestamp) => timestamp !== current)];
+      return order.reduce<Promise<unknown>>((p, timestamp) => p.then(() => loadPoint(timestamp, seq)), Promise.resolve());
+    }).catch(() => { setBackups((prev) => prev ?? []); });
   });
-  useEffect(() => { loadBackups(); }, []);
-
-  // 差分の読み込み：時点を切り替えたとき・データが変わったとき（取り込みの後・同期で入れ替わった後）
-  const loadSeqRef = useRef(0);
-  const loadDecks = useEffectEvent((target: LocalBackup) => {
-    const seq = ++loadSeqRef.current;
-    const keepSelection = loaded?.timestamp === target.timestamp;
-    listDecksInBackup(db, target.path).then((list) => {
-      if (seq !== loadSeqRef.current) return;
-      setLoaded({ timestamp: target.timestamp, decks: list });
-      setSelected((prev) => new Set(
-        list.filter((d) => (keepSelection ? hasDiff(d) && prev.has(d.id) : selectedByDefault(d))).map((d) => d.id),
-      ));
-      // 068 決定 A：上書きされた分に戻せる差分が無くなった＝同期設定の行を消す（取り込みの後・すべて置き換えの後も通る）
-      if (target.conflict && !list.some(holdsConflict)) void release(target);
-    }, () => { if (seq === loadSeqRef.current) failLoad(); });
-  });
-  useEffect(() => {
-    if (backup) loadDecks(backup);
-  }, [backup, dataRevision]);
+  useEffect(() => { loadAll(); }, [dataRevision]);
 
   function confirmDismiss() {
-    if (!backup?.conflict || processing) return;
+    if (backup?.kind !== 'overwritten' || processing) return;
     const target = backup;
     setModal({
       kind: 'confirm',
@@ -157,17 +203,17 @@ export default function SyncRestoreScreen() {
         label: t('sync.overwrittenDismiss'),
         onPress: () => {
           setModal(null);
-          void releaseConflictBackup(target).then(() => router.back());
+          void findBackup(target.timestamp).then((b) => (b ? releaseConflictBackup(b) : null)).then(() => router.back());
         },
       }],
     });
   }
 
   function selectBackup(b: LocalBackup) {
-    setPickerOpen(false);
-    if (b.timestamp === backup?.timestamp) return;
+    if (b.timestamp === pointTs) return;
+    if (points[b.timestamp] === 'error') { failLoad(false); return; }
     setShowSame(false);
-    setBackup(b);
+    setPointTs(b.timestamp);
   }
 
   function toggleDeck(id: string) {
@@ -193,13 +239,25 @@ export default function SyncRestoreScreen() {
     return labels;
   }
 
-  // 合計は一覧の行の足し算（別に数えない＝行と食い違わない）。ゴミ箱のデッキは既定では戻さないので入れない
-  const totalLabels = diffText(
-    (['sync.mergeDiffReview', 'sync.mergeDiffLog', 'sync.mergeDiffContent', 'sync.mergeDiffCard', 'sync.mergeDiffTag'] as const).map((key, i) => ({
-      key,
-      count: diffDecks.reduce((n, d) => (d.trash ? n : n + restorableItems(d)[i].count), 0),
-    })),
-  );
+  /**
+   * 時点の「戻せる差分」。合計は一覧の行の足し算（別に数えない＝行と食い違わない）。ゴミ箱のデッキは既定では
+   * 戻さないので入れない。既定で戻るものが無ければ、残る違い（並び順・ゴミ箱のデッキ）か「なし」を淡く出す
+   * ＝「なし」なのに下に「差分あり」がある、にしない。
+   */
+  function pointDiff(list: BackupDeckInfo[]): { labels: string[]; muted: boolean } {
+    const diffs = list.filter(hasDiff);
+    const labels = diffText(
+      (['sync.mergeDiffReview', 'sync.mergeDiffLog', 'sync.mergeDiffContent', 'sync.mergeDiffCard', 'sync.mergeDiffTag'] as const).map((key, i) => ({
+        key,
+        count: diffs.reduce((n, d) => (d.trash ? n : n + restorableItems(d)[i].count), 0),
+      })),
+    );
+    if (diffs.some((d) => !d.trash && d.diffDeckSettings > 0)) labels.push(t('sync.mergeDiffDeckSettings'));
+    if (labels.length > 0) return { labels, muted: false };
+    const order = diffs.reduce((n, d) => n + (d.trash ? 0 : d.diffOrder), 0);
+    if (order > 0) return { labels: [t('sync.mergeDiffOrder', { count: order })], muted: true };
+    return { labels: [t(diffs.some((d) => d.trash) ? 'sync.restoreInTrash' : 'sync.restoreDiffEmpty')], muted: true };
+  }
 
   function confirmMerge() {
     if (selectedDecks.length === 0) return;
@@ -228,7 +286,9 @@ export default function SyncRestoreScreen() {
     setModal(null);
     setProcessing(true);
     try {
-      await mergeDecksFromBackup(db, backup.path, ids, { restoreOrder });
+      const target = await findBackup(backup.timestamp);
+      if (!target) { failLoad(false); return; }
+      await mergeDecksFromBackup(db, target.path, ids, { restoreOrder });
       // フォーカス中の学習/統計/ホーム/カード一覧へ即反映（この画面の差分も数え直す）。
       bumpDataRevision();
       // マージで localVersion が進むので、同期が有効なら相手端末へも反映する。
@@ -264,7 +324,9 @@ export default function SyncRestoreScreen() {
    */
   async function buildReplaceDiffText(target: LocalBackup): Promise<string> {
     try {
-      const diff = await inspectBackupReplace(db, target.path);
+      const file = await findBackup(target.timestamp);
+      if (!file) return '';
+      const diff = await inspectBackupReplace(db, file.path);
       const restore = replaceCountLabels(diff.restore);
       const lose = replaceCountLabels(diff.lose);
       if (restore.length === 0 && lose.length === 0) return `\n\n${t('sync.restoreDiffNone')}`;
@@ -294,9 +356,10 @@ export default function SyncRestoreScreen() {
     setModal(null);
     setProcessing(true);
     try {
-      const backedUp = await restoreFromLocalBackup(db, target.path);
-      // 置き換える前の分が増え、古い分が消えている
-      setBackups(await listLocalBackups().catch(() => backups));
+      const file = await findBackup(target.timestamp);
+      if (!file) { failLoad(false); return; }
+      const backedUp = await restoreFromLocalBackup(db, file.path);
+      // 時点の一覧も読み直す（置き換える前の分が増え、古い分が消えている）
       bumpDataRevision();
       if (syncEnabled) {
         try { await syncNowManual(db, 'auto'); } catch { /* 反映失敗は致命的でない。次回同期で再試行 */ }
@@ -349,6 +412,7 @@ export default function SyncRestoreScreen() {
   const shortcutSections = [
     { title: t('shortcut.catFocus'), items: [
       { key: 'J / K', descKey: 'shortcut.focusNextPrev' },
+      { key: '⇧J / ⇧K', descKey: 'shortcut.sectionNextPrev' },
       { key: 'Space', descKey: 'shortcut.toggleCheck' },
       { key: 'Return', descKey: 'shortcut.settingActivateMerge' },
     ] },
@@ -363,7 +427,16 @@ export default function SyncRestoreScreen() {
   ];
 
   const note = { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, lineHeight: theme.fontSize.sm * 1.45 };
-  const multiple = (backups?.length ?? 0) > 1;
+  const infoIcon = (open: boolean, toggle: () => void) => (
+    <Pressable onPress={toggle} hitSlop={8}>
+      <Ionicons
+        name={open ? 'information-circle' : 'information-circle-outline'}
+        size={Math.max(theme.fontSize.lg, 20)}
+        color={theme.colors.textTertiary}
+      />
+    </Pressable>
+  );
+  const sectionTitle = { flexShrink: 1, color: theme.colors.textSecondary, fontWeight: '700', fontSize: theme.fontSize.md } as const;
 
   /** 今のゴミ箱にあるデッキ／戻さないカードの枚数（068 ④） */
   function renderTrash(deck: BackupDeckInfo) {
@@ -398,12 +471,12 @@ export default function SyncRestoreScreen() {
     );
   }
 
-  function renderDeck(deck: BackupDeckInfo) {
+  function renderDeck(deck: BackupDeckInfo, section: boolean) {
     const isSelected = selected.has(deck.id);
     const labels = deckDiffLabels(deck);
     return (
       // 053 Phase 4・068 F：Space と Return＝選択/解除
-      <SettingsFocusRow key={deck.id} variant="card" onActivate={() => toggleDeck(deck.id)} onToggle={() => toggleDeck(deck.id)}>
+      <SettingsFocusRow key={deck.id} variant="card" section={section} onActivate={() => toggleDeck(deck.id)} onToggle={() => toggleDeck(deck.id)}>
         <Pressable
           style={[styles.card, { backgroundColor: isSelected ? theme.colors.selectedRow : theme.colors.surface }]}
           onPress={() => toggleDeck(deck.id)}
@@ -450,6 +523,65 @@ export default function SyncRestoreScreen() {
     );
   }
 
+  /**
+   * 復元時点のカード（日時・きっかけのラベル・戻せる差分・上書きありなら保管の日時）。
+   * ⚠️ 選んでも高さを変えない＝差分も保管の日時も最初から出し、チェックマークの場所も空けておく（下の一覧が動かない）。
+   */
+  function renderPoint(b: LocalBackup, current: boolean) {
+    const labelKey = KIND_LABEL_KEYS[b.kind];
+    const detail = { color: theme.colors.textSecondary, fontSize: theme.fontSize.sm };
+    const list = points[b.timestamp];
+    const diff = Array.isArray(list) ? pointDiff(list) : { labels: [list === 'error' ? '—' : '…'], muted: true };
+    return (
+      <Pressable
+        style={[styles.card, { backgroundColor: current ? theme.colors.selectedRow : theme.colors.surface, paddingVertical: 10 }]}
+        onPress={() => selectBackup(b)}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: current }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            {/* 文字サイズが大きい・言葉が長い言語ではラベルを次の行へ送る */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
+              {/* 数字の幅をそろえる＝カードごとにラベルの位置がずれない */}
+              <Text style={{ color: current ? theme.colors.primary : theme.colors.text, fontWeight: current ? '600' : '400', fontSize: theme.fontSize.md, fontVariant: ['tabular-nums'] }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+                {formatDateTime(b.timestamp)}
+              </Text>
+              {labelKey && (
+                <Text
+                  style={{
+                    fontSize: theme.fontSize.sm,
+                    color: b.kind === 'overwritten' ? FILTER_COLORS.due : theme.colors.textSecondary,
+                    fontWeight: b.kind === 'overwritten' ? '600' : '400',
+                  }}
+                  maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
+                >
+                  {t(labelKey)}
+                </Text>
+              )}
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 2 }}>
+              <Text style={detail} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+                {t('sync.mergeDiffLabel')}
+              </Text>
+              {diff.labels.map((label) => (
+                <Text key={label} style={diff.muted ? detail : { ...detail, color: theme.colors.primary, fontWeight: '600' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+                  {label}
+                </Text>
+              ))}
+            </View>
+            {b.kind === 'overwritten' && (
+              <Text style={detail} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+                {t('sync.overwrittenUntil', { until: formatDateTime(conflictExpiresAt(b.timestamp)) })}
+              </Text>
+            )}
+          </View>
+          <Ionicons name="checkmark" size={22} color={theme.colors.primary} style={{ opacity: current ? 1 : 0 }} />
+        </View>
+      </Pressable>
+    );
+  }
+
   function renderBody() {
     if (backups === null || (backups.length > 0 && !backup)) {
       return (
@@ -463,63 +595,23 @@ export default function SyncRestoreScreen() {
     }
     return (
       <>
-        {/* 復元する時点（複数あればタップで開いて切り替える） */}
-        <SettingsFocusGroup style={[styles.card, { backgroundColor: theme.colors.surface }]} frame>
-          <SettingsFocusRow onActivate={multiple ? () => setPickerOpen((v) => !v) : undefined}>
-            <Pressable
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
-              onPress={() => setPickerOpen((v) => !v)}
-              disabled={!multiple}
-              hitSlop={8}
-            >
-              <Text style={{ flex: 1, color: theme.colors.text, fontWeight: '600', fontSize: theme.fontSize.md }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
-                {t('sync.mergeBackupCaption', { datetime: formatDateTime(backup.timestamp) })}
-              </Text>
-              {multiple && (
-                <Ionicons name={pickerOpen ? 'chevron-up' : 'chevron-down'} size={theme.fontSize.md} color={theme.colors.textSecondary} />
-              )}
-            </Pressable>
+        {/* 復元時点：折りたたまずに全部並べ、どの時点に戻すものがあるかを見比べられるようにする（068 Phase 5） */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={sectionTitle} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+            {t('sync.restorePoints')}
+          </Text>
+          {infoIcon(showPointInfo, () => setShowPointInfo((v) => !v))}
+        </View>
+        {showPointInfo && (
+          <View style={[styles.syncInfoBox, { backgroundColor: theme.colors.surface }]}>
+            <InfoContent text={t('sync.restorePointsInfo')} />
+          </View>
+        )}
+        {backups.map((b, i) => (
+          <SettingsFocusRow key={b.timestamp} variant="card" section={i === 0} onActivate={() => selectBackup(b)}>
+            {renderPoint(b, b.timestamp === backup.timestamp)}
           </SettingsFocusRow>
-          {pickerOpen && backups.map((b) => {
-            const current = b.timestamp === backup.timestamp;
-            return (
-              <SettingsFocusRow key={b.name} onActivate={() => selectBackup(b)}>
-                <Pressable
-                  style={{
-                    flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8,
-                    marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6,
-                    backgroundColor: current ? theme.colors.primaryLight : 'transparent',
-                  }}
-                  onPress={() => selectBackup(b)}
-                >
-                  <Text style={{ flex: 1, color: current ? theme.colors.primary : theme.colors.text, fontWeight: current ? '600' : '400', fontSize: theme.fontSize.md }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
-                    {formatDateTime(b.timestamp)}
-                    {b.conflict && <Text style={{ color: FILTER_COLORS.due, fontSize: theme.fontSize.sm, fontWeight: '600' }}>{`  ${t('sync.overwrittenMark')}`}</Text>}
-                  </Text>
-                  {current && <Ionicons name="checkmark" size={18} color={theme.colors.primary} />}
-                </Pressable>
-              </SettingsFocusRow>
-            );
-          })}
-          {backup.conflict && (
-            <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
-              <Text style={{ color: FILTER_COLORS.due, fontWeight: '600' }}>{t('sync.overwrittenMark')}</Text>
-              {`  ${t('sync.overwrittenUntil', { until: formatDateTime(conflictExpiresAt(backup.timestamp)) })}`}
-            </Text>
-          )}
-          {totalLabels.length > 0 && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 2 }}>
-              <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
-                {t('sync.mergeDiffLabel')}
-              </Text>
-              {totalLabels.map((label) => (
-                <Text key={label} style={{ color: theme.colors.primary, fontSize: theme.fontSize.sm, fontWeight: '600' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
-                  {label}
-                </Text>
-              ))}
-            </View>
-          )}
-        </SettingsFocusGroup>
+        ))}
 
         {decks === null ? (
           <View style={[styles.card, { backgroundColor: theme.colors.surface }]}>
@@ -529,25 +621,13 @@ export default function SyncRestoreScreen() {
           <EmptyState icon="albums-outline" title={t('sync.mergeEmpty')} />
         ) : (
           <>
-            {diffDecks.length === 0 ? (
-              <View style={{ paddingVertical: 16 }}>
-                <Text style={[note, { textAlign: 'center' }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
-                  {t('sync.restoreNothing')}
-                </Text>
-              </View>
-            ) : (
+            {diffDecks.length > 0 && (
               <>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
-                  <Text style={{ flexShrink: 1, color: theme.colors.textSecondary, fontWeight: '700', fontSize: theme.fontSize.md }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+                  <Text style={sectionTitle} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
                     {t('sync.restoreDecksWithDiff', { count: diffDecks.length })}
                   </Text>
-                  <Pressable onPress={() => setShowInfo((v) => !v)} hitSlop={8}>
-                    <Ionicons
-                      name={showInfo ? 'information-circle' : 'information-circle-outline'}
-                      size={Math.max(theme.fontSize.lg, 20)}
-                      color={theme.colors.textTertiary}
-                    />
-                  </Pressable>
+                  {infoIcon(showInfo, () => setShowInfo((v) => !v))}
                   <View style={{ flex: 1 }} />
                   <Pressable onPress={toggleAll} hitSlop={8}>
                     <Text style={{ color: theme.colors.primary, fontWeight: '600', fontSize: theme.fontSize.sm }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
@@ -573,12 +653,12 @@ export default function SyncRestoreScreen() {
                     )}
                   </View>
                 )}
-                {diffDecks.map(renderDeck)}
+                {diffDecks.map((deck, i) => renderDeck(deck, i === 0))}
               </>
             )}
 
             {sameDecks.length > 0 && (
-              <SettingsFocusRow variant="card" onActivate={() => setShowSame((v) => !v)}>
+              <SettingsFocusRow variant="card" section onActivate={() => setShowSame((v) => !v)}>
                 <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8 }} onPress={() => setShowSame((v) => !v)} hitSlop={4}>
                   <Ionicons name={showSame ? 'chevron-down' : 'chevron-forward'} size={theme.fontSize.md} color={theme.colors.textSecondary} />
                   <Text style={{ color: theme.colors.textSecondary, fontWeight: '600', fontSize: theme.fontSize.sm }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
@@ -607,8 +687,9 @@ export default function SyncRestoreScreen() {
               </View>
             )}
 
+            {/* ⇧J/⇧K：ボタンは1つのまとまり＝先頭のボタンだけが行き先（残りは J で送る） */}
             {diffDecks.length > 0 && (
-              <SettingsFocusRow variant="button" style={{ marginTop: 8 }} onActivate={confirmMerge}>
+              <SettingsFocusRow variant="button" section style={{ marginTop: 8 }} onActivate={confirmMerge}>
                 <Pressable
                   style={[styles.syncPrimaryButton, { backgroundColor: theme.colors.primary, opacity: selectedDecks.length === 0 ? 0.4 : 1 }]}
                   onPress={confirmMerge}
@@ -623,27 +704,30 @@ export default function SyncRestoreScreen() {
           </>
         )}
 
-        {/* すべて置き換え：相手の端末の作業も消えるので、控えめに一番下へ（差分が無くても、並び・タグの外し・削除は戻せる） */}
-        {decks !== null && (
-          <SettingsFocusRow variant="button" style={{ marginTop: 12 }} onActivate={() => { void confirmReplace(); }}>
-            {/* 塗らない＝勧めている「追加・上書き」より目立たせない */}
+        {/* 戻さない：要らない人に7日間出続けないように（068 決定 A）。戻せる差分が残っている「上書きあり」の分だけ */}
+        {backup.kind === 'overwritten' && diffDecks.length > 0 && (
+          <SettingsFocusRow variant="button" style={{ marginTop: 12 }} onActivate={confirmDismiss}>
             <Pressable
-              style={[styles.syncPrimaryButton, { paddingVertical: 11, borderWidth: 1, borderColor: theme.colors.danger }]}
-              onPress={() => { void confirmReplace(); }}
+              style={[styles.syncPrimaryButton, { paddingVertical: 11, borderWidth: 1, backgroundColor: theme.colors.surface, borderColor: theme.colors.textTertiary }]}
+              onPress={confirmDismiss}
             >
-              <Text style={[styles.syncPrimaryButtonText, { color: theme.colors.danger, fontSize: theme.fontSize.md, textAlign: 'center', flexShrink: 1 }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
-                {t('sync.restoreReplaceButton')}
+              <Text style={[styles.syncPrimaryButtonText, { color: theme.colors.textSecondary, fontSize: theme.fontSize.md, textAlign: 'center', flexShrink: 1 }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+                {t('sync.overwrittenDismiss')}
               </Text>
             </Pressable>
           </SettingsFocusRow>
         )}
 
-        {/* 戻さない：要らない人に7日間出続けないように（068 決定 A）。戻せる差分が残っている「上書きされる前」の分だけ */}
-        {backup.conflict && diffDecks.length > 0 && (
-          <SettingsFocusRow variant="card" style={{ marginTop: 4 }} onActivate={confirmDismiss}>
-            <Pressable style={{ alignItems: 'center', paddingVertical: 10 }} onPress={confirmDismiss}>
-              <Text style={{ color: theme.colors.textSecondary, fontWeight: '600', fontSize: theme.fontSize.md }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
-                {t('sync.overwrittenDismiss')}
+        {/* すべて置き換え：相手の端末の作業も消えるので、控えめに一番下へ（差分が無くても、並び・タグの外し・削除は戻せる） */}
+        {decks !== null && (
+          <SettingsFocusRow variant="button" section={diffDecks.length === 0} style={{ marginTop: 12 }} onActivate={() => { void confirmReplace(); }}>
+            {/* 色で塗らない＝勧めている「追加・上書き」より目立たせない */}
+            <Pressable
+              style={[styles.syncPrimaryButton, { paddingVertical: 11, borderWidth: 1, backgroundColor: theme.colors.surface, borderColor: theme.colors.danger }]}
+              onPress={() => { void confirmReplace(); }}
+            >
+              <Text style={[styles.syncPrimaryButtonText, { color: theme.colors.danger, fontSize: theme.fontSize.md, textAlign: 'center', flexShrink: 1 }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
+                {t('sync.restoreShort')}
               </Text>
             </Pressable>
           </SettingsFocusRow>
@@ -665,7 +749,7 @@ export default function SyncRestoreScreen() {
       ]}
       onBack={(direct) => {
         if (processing) return;
-        if (!direct && showInfo && diffDecks.length > 0) { setShowInfo(false); return; }
+        if (!direct && (showPointInfo || (showInfo && diffDecks.length > 0))) { setShowPointInfo(false); setShowInfo(false); return; }
         router.back();
       }}
     >

@@ -76,7 +76,7 @@ export default function SyncSettingsScreen() {
       let cancelled = false;
       listLocalBackups().then(
         (list) => {
-          if (!cancelled) setOverwritten(list.find((b) => b.conflict && Date.now() < conflictExpiresAt(b.timestamp)) ?? null);
+          if (!cancelled) setOverwritten(list.find((b) => b.kind === "overwritten" && Date.now() < conflictExpiresAt(b.timestamp)) ?? null);
         },
         () => {},
       );

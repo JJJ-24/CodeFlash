@@ -47,7 +47,7 @@ import {
   type LocalChangeInfo,
   type SyncAction,
 } from "@/lib/sync/direction";
-import { backupsToDelete, buildBackupName, parseBackupName, type ParsedBackupName } from "@/lib/sync/localBackups";
+import { backupsToDelete, type BackupKind, buildBackupName, parseBackupName, type ParsedBackupName } from "@/lib/sync/localBackups";
 import { overwritesLocalWork } from "@/lib/sync/remoteDbName";
 import { replaceLocalDataFromDownloadedDb } from "@/lib/sync/replaceTables";
 import { getNetworkSnapshot, isOnline } from "./network";
@@ -155,11 +155,11 @@ function toLocalBackup(name: string): LocalBackup | null {
  *   ＝先に消すと、一番古い時点へ戻すときにその時点が押し出されて読めない・置き換えに失敗したときに前の分だけ失う。
  * - best-effort：バックアップに失敗しても呼び出し元を止めない。
  *
- * @param conflict この端末の作業が上書きされる分（別枠）。⚠️ 後から付け替えず最初から別枠の名前で作る＝
- *   入れ替えの後・案内の前にアプリが終了しても「上書きされたデータがあります」を出せる。
+ * @param kind 置き換わるきっかけ。`overwritten`＝この端末の作業が上書きされる分（別枠）。⚠️ 後から付け替えず
+ *   最初から別枠の名前で作る＝入れ替えの後・案内の前にアプリが終了しても「上書きされたデータがあります」を出せる。
  * @returns 作ったバックアップ（失敗したら null）
  */
-async function createLocalBackup(db: SQLiteDatabase, conflict: boolean): Promise<LocalBackup | null> {
+async function createLocalBackup(db: SQLiteDatabase, kind: BackupKind): Promise<LocalBackup | null> {
   try {
     const info = await FileSystem.getInfoAsync(LOCAL_BACKUP_DIR);
     if (!info.exists) {
@@ -167,7 +167,7 @@ async function createLocalBackup(db: SQLiteDatabase, conflict: boolean): Promise
         intermediates: true,
       });
     }
-    const backup = toLocalBackup(buildBackupName(Date.now(), conflict));
+    const backup = toLocalBackup(buildBackupName(Date.now(), kind));
     if (!backup) return null;
     const targetPlain = backup.path.replace(/^file:\/\//, "").replace(/'/g, "''");
     await db.execAsync(`VACUUM INTO '${targetPlain}';`);
@@ -217,11 +217,12 @@ export async function listLocalBackups(): Promise<LocalBackup[]> {
 
 /**
  * 別枠のバックアップをふつうの分に変える（「上書きされたデータがあります」が消える＝決定 A：戻せる差分が無い・
- * 「すべて置き換え」で戻した・「戻さない」を押した）。⚠️ 消さない＝ふつうの分として最新3件に入る間は残る。
+ * 「すべて置き換え」で戻した・「戻さない」を押した）。⚠️ 消さない＝ふつうの分（`done`＝復元画面では「対応済み」）
+ * として最新3件に入る間は残る。
  * @returns 変えた後のバックアップ（失敗したら元のまま）
  */
 export async function releaseConflictBackup(backup: LocalBackup): Promise<LocalBackup> {
-  const released = backup.conflict ? toLocalBackup(buildBackupName(backup.timestamp, false)) : null;
+  const released = backup.kind === "overwritten" ? toLocalBackup(buildBackupName(backup.timestamp, "done")) : null;
   if (!released) return backup;
   try {
     await FileSystem.moveAsync({ from: backup.path, to: released.path });
@@ -244,7 +245,7 @@ export async function restoreFromLocalBackup(
   db: SQLiteDatabase,
   backupPath: string,
 ): Promise<boolean> {
-  const before = await createLocalBackup(db, false);
+  const before = await createLocalBackup(db, "replace");
   try {
     await replaceLocalDataFromDownloadedDb(db, backupPath);
   } catch (e) {
@@ -702,7 +703,7 @@ export async function syncNow(
           }
         }
         // 上書きでローカルの内容が失われる直前に、現在のローカルを端末へ退避（安全網）
-        backup = await createLocalBackup(db, losesLocalWork);
+        backup = await createLocalBackup(db, losesLocalWork ? "overwritten" : action === "download" ? "force" : "auto");
         // 接続を開いたまま ATTACH でデータを入れ替える（ツリー再マウントを伴わずクラッシュしない）
         // 066：まだ上げていないこの端末の設定は、相手の値で上書きせずに書き戻す（keepPendingSettings）。
         // ⚠️ 強制ダウンロード（action==='download'）は「ローカルのデータは置き換えられます」と確認した上での

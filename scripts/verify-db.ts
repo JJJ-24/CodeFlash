@@ -2284,15 +2284,22 @@ async function main() {
   const { backupsToDelete, buildBackupName, conflictExpiresAt, parseBackupName } = require('@/lib/sync/localBackups');
   const H40 = 3600 * 1000;
   const now40 = Date.UTC(2026, 10, 24);
-  const b40 = (h: number) => buildBackupName(now40 - h * H40, false);
-  const c40 = (h: number) => buildBackupName(now40 - h * H40, true);
+  const b40 = (h: number) => buildBackupName(now40 - h * H40, 'auto');
+  const c40 = (h: number) => buildBackupName(now40 - h * H40, 'overwritten');
   eq('名前の往復（ふつう・別枠）', [parseBackupName(b40(1)), parseBackupName(c40(1))],
-    [{ timestamp: now40 - H40, conflict: false }, { timestamp: now40 - H40, conflict: true }]);
-  eq('これまでの名前のまま読める', parseBackupName('codeflash.backup.1795507234000.db'), { timestamp: 1795507234000, conflict: false });
+    [{ timestamp: now40 - H40, kind: 'auto' }, { timestamp: now40 - H40, kind: 'overwritten' }]);
+  const k40 = (h: number, kind: string) => buildBackupName(now40 - h * H40, kind);
+  eq('名前の往復（きっかけ）', ['force', 'replace', 'done'].map((k) => parseBackupName(k40(1, k))),
+    ['force', 'replace', 'done'].map((kind) => ({ timestamp: now40 - H40, kind })));
+  eq('知らない印はふつうの分として読む', parseBackupName('codeflash.backup.5.future.db'), { timestamp: 5, kind: 'auto' });
+  eq('これまでの名前のまま読める', parseBackupName('codeflash.backup.1795507234000.db'), { timestamp: 1795507234000, kind: 'auto' });
   eq('関係ないファイルは対象にしない', ['codeflash.db', 'codeflash.backup.1.db-wal', 'x.codeflash.conflict.1.db'].map(parseBackupName), [null, null, null]);
   eq('関係ないファイルは消さない', backupsToDelete(['codeflash.db', 'codeflash.backup.1.db-wal', b40(1)], now40), []);
   eq('ふつうの分は最新3件（並びによらない）', backupsToDelete([b40(5), b40(1), b40(4), b40(2), b40(3)], now40), [b40(4), b40(5)]);
   eq('別枠は、ふつうの分が何件増えても残る', backupsToDelete([c40(100), b40(1), b40(2), b40(3), b40(4)], now40), [b40(4)]);
+  eq('きっかけが違っても、ふつうの分は合わせて最新3件', backupsToDelete([k40(4, 'done'), b40(1), k40(2, 'force'), k40(3, 'replace'), k40(5, 'future')], now40),
+    [k40(4, 'done'), k40(5, 'future')]);
+  eq('対応済みにした別枠は、別枠の枠を使わない', backupsToDelete([k40(1, 'done'), c40(2), c40(3)], now40), []);
   eq('別枠は最大2件（古いほうから消す）', backupsToDelete([c40(1), c40(3), c40(2)], now40), [c40(3)]);
   eq('別枠は7日ちょうどで消える・1ミリ秒前は残る',
     [backupsToDelete([c40(7 * 24)], now40), backupsToDelete([c40(7 * 24)], now40 - 1)], [[c40(7 * 24)], []]);

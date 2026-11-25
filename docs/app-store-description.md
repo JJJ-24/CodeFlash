@@ -1,6 +1,7 @@
 # App Store 概要（説明文）
 
 App Store Connect の「概要」欄に貼り付け用。上限 4000 字（改行込み・日本語は1文字1カウント）。
+各言語の名前・サブタイトル（各30字）・キーワード（100字・カンマの後に空白を入れない）もここに書く。
 
 > ⚠️ App Store Connect は一部の記号を弾く（丸囲みの i・全画面・再生などの装飾記号、および山括弧）。
 > 本文ではそれらを使わないこと。
@@ -10,6 +11,16 @@ App Store Connect の「概要」欄に貼り付け用。上限 4000 字（改�
 ---
 
 ## 日本語
+
+**名前・サブタイトル・キーワード**（キーワードには名前・サブタイトルの語〈コード・暗記カード・フラッシュカード・プログラミング・語学・間隔反復・学習〉を重ねない。サブタイトルから「コード実行」が消えたぶん `実行` をキーワードに入れてある）
+
+| 項目 | 内容 | 字数 |
+|---|---|---|
+| 名前 | `コードも書ける！暗記カード CodeFlash！` | 24 |
+| サブタイトル | `フラッシュカードで学ぶプログラミング・語学の間隔反復学習` | 28 |
+| キーワード | `英単語,単語帳,復習,初心者,勉強,独学,記憶,資格,試験,実行,読み上げ,忘却曲線,python,javascript,typescript,fsrs,sql,c++,html,css,エンジニア` | 99 |
+
+**概要**
 
 ```
 コードを書いて、覚える、暗記カード！
@@ -84,6 +95,16 @@ FSRS アルゴリズムが理解度に応じて次の復習日を調整します
 
 ## English
 
+**名前・サブタイトル・キーワード**（キーワードには名前・サブタイトルの語〈code・cards・flashcards・execution〉を重ねない。`language` は語学とプログラミング言語の両方に掛かる）
+
+| 項目 | 内容 | 字数 |
+|---|---|---|
+| 名前 | `CodeFlash: Runnable code cards` | 30 |
+| サブタイトル | `Flashcards with Code Execution` | 30 |
+| キーワード | `memorize,study,spaced,repetition,fsrs,programming,coding,javascript,python,sql,c++,html,css,language` | 100 |
+
+**概要**
+
 ```
 Code it. Remember it. Flash it!
 
@@ -156,6 +177,16 @@ Try the free version first!
 ---
 
 ## Español
+
+**名前・サブタイトル・キーワード**（キーワードには名前・サブタイトルの語〈ejecuta・código・flashcards・programación〉を重ねない。名前を `código ejecutable` にしない＝「実行ファイル」の意味が強い）
+
+| 項目 | 内容 | 字数 |
+|---|---|---|
+| 名前 | `CodeFlash: ejecuta tu código` | 28 |
+| サブタイトル | `Flashcards para programación` | 28 |
+| キーワード | `tarjetas,memoria,repaso,repetición,espaciada,idiomas,fsrs,programar,javascript,python,sql,c++,html` | 98 |
+
+**概要**
 
 ```
 Escríbelo. Recuérdalo. Repásalo.
@@ -397,6 +428,16 @@ FSRS 演算法根據你的掌握程度調整下次複習的日期，輕鬆鞏固
 ---
 
 ## Português (Brasil)
+
+**名前・サブタイトル・キーワード**（キーワードには名前・サブタイトルの語〈rode・código・flashcards・programação〉を重ねない。名前を `código executável` にしない＝「実行ファイル」の意味が強い）
+
+| 項目 | 内容 | 字数 |
+|---|---|---|
+| 名前 | `CodeFlash: rode seu código` | 26 |
+| サブタイトル | `Flashcards para programação` | 27 |
+| キーワード | `cartões,memorizar,revisão,repetição,espaçada,idiomas,fsrs,programar,javascript,python,sql,c++,html` | 98 |
+
+**概要**
 
 ```
 Escreva. Memorize. Revise!

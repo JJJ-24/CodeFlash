@@ -969,7 +969,7 @@
     "featureSpeechAuto": "自動朗讀",
     "featureSpeechAutoDesc": "顯示卡片或翻面時自動朗讀",
     "featureDeckSpeech": "按牌組設定朗讀語言",
-    "featureDeckSpeechDesc": "可以為每個牌組指定朗讀語言，也可以正反面分開設定，例如正面英語、背面西班牙語",
+    "featureDeckSpeechDesc": "可以指定與 App 設定不同的語言，也可以正反面分開設定，例如正面英語、背面西班牙語",
     "featureCustomization": "配色",
     "featureCustomizationDesc": "解鎖全部 10 種配色預設 × 淺色／深色，為卡片和畫面增添色彩",
     "featureTimer": "學習計時器",

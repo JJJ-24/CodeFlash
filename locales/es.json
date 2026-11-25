@@ -1025,7 +1025,7 @@
     "featureSpeechAuto": "Lectura automática",
     "featureSpeechAutoDesc": "Las tarjetas se leen automáticamente al mostrarse o al darles la vuelta",
     "featureDeckSpeech": "Idioma de lectura por mazo",
-    "featureDeckSpeechDesc": "Elige el idioma de lectura de cada mazo, o uno por cara: por ejemplo, inglés en el anverso y español en el reverso",
+    "featureDeckSpeechDesc": "Elige un idioma distinto al de los ajustes de la app, o uno por cara: por ejemplo, inglés en el anverso y español en el reverso",
     "featureCustomization": "Combinaciones de color",
     "featureCustomizationDesc": "Desbloquea las 10 combinaciones de color × claro/oscuro para dar color a tus tarjetas y a la pantalla",
     "featureTimer": "Temporizador de estudio",

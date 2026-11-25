@@ -1025,7 +1025,7 @@
     "featureSpeechAuto": "Leitura automática",
     "featureSpeechAutoDesc": "Os cartões são lidos em voz alta automaticamente ao serem mostrados ou virados",
     "featureDeckSpeech": "Idioma de leitura por baralho",
-    "featureDeckSpeechDesc": "Defina o idioma de leitura de cada baralho, ou um para cada lado: por exemplo, inglês na frente e espanhol no verso",
+    "featureDeckSpeechDesc": "Escolha um idioma diferente do definido nos ajustes do app, ou um para cada lado: por exemplo, inglês na frente e espanhol no verso",
     "featureCustomization": "Paletas de cores",
     "featureCustomizationDesc": "Desbloqueie as 10 paletas de cores × claro/escuro para colorir seus cartões e telas",
     "featureTimer": "Timer de estudo",

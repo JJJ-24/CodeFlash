@@ -79,7 +79,7 @@ FSRS アルゴリズムが理解度に応じて次の復習日を調整します
 ・HTML / CSS プレビュー：実行結果がページとして表示されます。全画面モードならボタンや入力も動かせ、JavaScript から DOM を操作する練習にも。
 ・SQL / C++ の実行：デッキ共通の SQL を登録すれば、どのカードからも同じデータベースを操作できます。
 ・自動読み上げ：カードを表示したとき・裏返したときに自動で読み上げます。
-・デッキごとの読み上げ言語：デッキごとに読み上げる言語を指定でき、表面は英語、裏面はスペイン語のように分けることもできます。
+・デッキごとの読み上げ言語：アプリの設定とは別の言語を指定でき、表面は英語、裏面はスペイン語のように分けることもできます。
 ・詳細統計：月別の学習量、評価別ランキング（上位10枚）、カードごとの統計を確認できます。
 ・配色テーマ：10種類のプリセット×ライト／ダークで、カードと画面全体の配色を変更できます。
 ・FSRS カスタマイズ：復習間隔を「短めにしっかり」「長めにゆっくり」など、自分のペースに調整できます。
@@ -162,7 +162,7 @@ A one-time purchase that includes all future Pro features. A 7-day free trial is
 • HTML / CSS Preview: your code renders as a page. Go full screen to click buttons and type into inputs, or practice DOM manipulation from JavaScript
 • SQL / C++ Execution: register deck-wide SQL and work with the same database from every card
 • Auto Read-Aloud: cards are read aloud automatically when shown or flipped
-• Per-Deck Speech Language: set the reading language for each deck, or even one per side — say, English on the front and Spanish on the back
+• Per-Deck Speech Language: choose a language different from the app setting, or even one per side — say, English on the front and Spanish on the back
 • Advanced Statistics: monthly study volume, grade ranking (top 10), and per-card statistics
 • Color Themes: 10 presets × light/dark to restyle your cards and the whole app
 • FSRS Customization: tune review intervals to your own pace — shorter for thorough review, or longer for relaxed learning
@@ -245,7 +245,7 @@ Un único pago que incluye las funciones Pro que lleguen en el futuro. Con 7 dí
 • Vista previa de HTML / CSS: el resultado se muestra como una página. A pantalla completa puedes tocar botones y escribir en los campos, o practicar la manipulación del DOM desde JavaScript
 • Ejecución de SQL / C++: registra el SQL común del mazo y trabaja con la misma base de datos desde cualquier tarjeta
 • Lectura automática: las tarjetas se leen en voz alta al mostrarse o al darles la vuelta
-• Idioma de lectura por mazo: elige el idioma de cada mazo, o uno por cara: inglés en el anverso y español en el reverso
+• Idioma de lectura por mazo: elige un idioma distinto al de los ajustes de la app, o uno por cara: inglés en el anverso y español en el reverso
 • Estadísticas avanzadas: estudio por mes, ranking por evaluación (top 10) y estadísticas de cada tarjeta
 • Combinaciones de color: 10 opciones × claro/oscuro para las tarjetas y toda la app
 • Personalización de FSRS: ajusta los intervalos a tu ritmo, más cortos para afianzar o más largos para ir con calma
@@ -328,7 +328,7 @@ FSRS 算法根据你的掌握程度调整下次复习的日期，轻松巩固记
 ・HTML / CSS 预览：运行结果会以网页的形式显示。全屏时可以操作按钮和输入框，也适合练习用 JavaScript 操作 DOM。
 ・SQL / C++ 运行：登记牌组共用的 SQL 后，任何卡片都能操作同一个数据库。
 ・自动朗读：显示卡片或翻面时自动朗读。
-・按牌组设置朗读语言：可以为每个牌组指定朗读语言，也可以正反面分开设置，例如正面英语、背面西班牙语。
+・按牌组设置朗读语言：可以指定与 App 设置不同的语言，也可以正反面分开设置，例如正面英语、背面西班牙语。
 ・详细统计：可以查看每月学习量、评分排行（前 10 张）和每张卡片的统计。
 ・配色主题：10 种预设 × 浅色／深色，可以更改卡片和整个界面的配色。
 ・FSRS 自定义：可以把复习间隔调整为“短一些、扎实复习”或“长一些、轻松学习”等适合自己的节奏。
@@ -413,7 +413,7 @@ FSRS 演算法根據你的掌握程度調整下次複習的日期，輕鬆鞏固
 ・HTML / CSS 預覽：執行結果會以網頁的形式顯示。全螢幕時可以操作按鈕和輸入框，也適合練習用 JavaScript 操作 DOM。
 ・SQL / C++ 執行：登記牌組共用的 SQL 後，任何卡片都能操作同一個資料庫。
 ・自動朗讀：顯示卡片或翻面時自動朗讀。
-・按牌組設定朗讀語言：可以為每個牌組指定朗讀語言，也可以正反面分開設定，例如正面英語、背面西班牙語。
+・按牌組設定朗讀語言：可以指定與 App 設定不同的語言，也可以正反面分開設定，例如正面英語、背面西班牙語。
 ・詳細統計：可以檢視每月學習量、評分排行（前 10 張）和每張卡片的統計。
 ・配色主題：10 種預設 × 淺色／深色，可以更改卡片和整個畫面的配色。
 ・FSRS 自訂：可以把複習間隔調整為「短一些、紮實複習」或「長一些、輕鬆學習」等適合自己的節奏。
@@ -496,7 +496,7 @@ Pagamento único, que inclui também os futuros recursos Pro. Com 7 dias de test
 • Prévia de HTML / CSS: o resultado aparece como uma página. Em tela cheia, dá para tocar em botões e digitar nos campos, ou praticar a manipulação do DOM com JavaScript
 • Execução de SQL / C++: registre o SQL comum do baralho e use o mesmo banco de dados em qualquer cartão
 • Leitura automática: os cartões são lidos em voz alta ao serem mostrados ou virados
-• Idioma de leitura por baralho: defina o idioma de cada baralho, ou um para cada lado: inglês na frente e espanhol no verso
+• Idioma de leitura por baralho: escolha um idioma diferente do definido nos ajustes do app, ou um para cada lado: inglês na frente e espanhol no verso
 • Estatísticas detalhadas: estudo por mês, ranking por avaliação (top 10) e estatísticas de cada cartão
 • Paletas de cores: 10 opções × claro/escuro para os cartões e o app inteiro
 • Personalização do FSRS: ajuste os intervalos ao seu ritmo, mais curtos para fixar bem ou mais longos para ir com calma

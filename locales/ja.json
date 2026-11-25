@@ -969,7 +969,7 @@
     "featureSpeechAuto": "自動読み上げ",
     "featureSpeechAutoDesc": "カードを表示したとき・裏返したときに自動で読み上げます",
     "featureDeckSpeech": "デッキごとの読み上げ言語",
-    "featureDeckSpeechDesc": "デッキごとに読み上げる言語を指定できます。表面は英語、裏面はスペイン語のように分けることもできます",
+    "featureDeckSpeechDesc": "アプリの設定とは別の言語を指定できます。表面は英語、裏面はスペイン語のように分けることもできます",
     "featureCustomization": "配色",
     "featureCustomizationDesc": "全10種類の配色プリセットをアンロック × ライト／ダークでカードと画面を彩る",
     "featureTimer": "学習タイマー",

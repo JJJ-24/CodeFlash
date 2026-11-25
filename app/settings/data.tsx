@@ -415,12 +415,6 @@ export default function DataSettingsScreen() {
         </View>
       ) : (
         <>
-        {/* 067：アーカイブとゴミ箱（押すと一覧の画面へ進む行＝ファイルを扱う下の行とは枠を分ける） */}
-        <SettingsFocusGroup frame bleed={24} style={[styles.card, { backgroundColor: theme.colors.surface, paddingVertical: 20 }]}>
-          <NavRow title={t('archive.title')} count={archiveCount} onPress={() => router.push('/archive')} />
-          <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 8 }} />
-          <NavRow title={t('trash.title')} count={trashCount} onPress={() => router.push('/trash')} />
-        </SettingsFocusGroup>
         {rowPairs.map((pair, i) => (
           // 上下の余白を区切り線までの距離（gap 12＋区切り線の余白 8＝20）とそろえる＝青枠の中で文字が上下の真ん中に来る
           <SettingsFocusGroup key={i} frame bleed={24} style={[styles.card, { backgroundColor: theme.colors.surface, paddingVertical: 20 }]}>
@@ -429,6 +423,13 @@ export default function DataSettingsScreen() {
             <DataRow row={pair[1]} />
           </SettingsFocusGroup>
         ))}
+        {/* 067：アーカイブとゴミ箱（押すと一覧の画面へ進む行＝ファイルを扱う上の行とは枠を分ける）。
+            主役はバックアップなので一番下＝ゴミ箱が最後（2026-11-25） */}
+        <SettingsFocusGroup frame bleed={24} style={[styles.card, { backgroundColor: theme.colors.surface, paddingVertical: 20 }]}>
+          <NavRow title={t('archive.title')} count={archiveCount} onPress={() => router.push('/archive')} />
+          <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 8 }} />
+          <NavRow title={t('trash.title')} count={trashCount} onPress={() => router.push('/trash')} />
+        </SettingsFocusGroup>
         </>
       )}
     </SettingsDetail>

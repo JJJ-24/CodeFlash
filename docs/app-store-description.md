@@ -5,7 +5,7 @@ App Store Connect の「概要」欄に貼り付け用。上限 4000 字（改�
 > ⚠️ App Store Connect は一部の記号を弾く（丸囲みの i・全画面・再生などの装飾記号、および山括弧）。
 > 本文ではそれらを使わないこと。
 > ⚠️ ローカライズごとに内容が一致している必要はない。字数が収まらない言語では、その言語だけ
-> 「その他の機能」や Pro の説明を削ってよい。
+> 無料版の一覧や Pro の説明を削ってよい。
 
 ---
 
@@ -86,8 +86,9 @@ FSRS アルゴリズムが理解度に応じて次の復習日を調整します
 
 ```
 Code it. Remember it. Flash it!
-A casual flashcard app for memorizing small bits of code and syntax.
-It also works as a standard flashcard app, and it now reads your cards aloud — handy for language study too!
+
+A flashcard app for memorizing basic code and syntax by writing it yourself.
+It also works as a standard flashcard app, of course.
 
 [ Recommended for ]
 • Anyone learning programming
@@ -96,60 +97,58 @@ It also works as a standard flashcard app, and it now reads your cards aloud —
 • Anyone looking for a personal flashcard app — vocabulary, code, or otherwise
 
 [ Features ]
-
-■ Learn by writing code
-Type code into your cards and run it instantly to check the output.
-Supports JavaScript, TypeScript, Python, HTML, CSS, SQL, and C++ — learn by doing, not just reading.
-
-■ Read your cards aloud
-Hear the side you are looking at. Sentences that mix writing systems are read with the right voice for each part, and you can pick the voice and the speed — handy for memorizing vocabulary or reviewing with your ears.
+■ Write code and run it on the spot
+Run the code on your cards instantly and check the output.
+Supports JavaScript, TypeScript, and Python. NumPy and pandas work in Python too. (Pro: HTML, CSS, SQL, and C++ as well)
 
 ■ Create cards with 3 types of blocks
 Combine text, code, and image blocks freely. Text blocks support Markdown — headings, lists, bold, tables, and more.
+
+■ Read your cards aloud
+Sentences that mix, say, English and Japanese are read with the right voice for each part. You can pick the voices and the speed — handy for language study.
 
 ■ Efficient spaced repetition learning
 The FSRS algorithm adjusts each card's next review to your understanding, for effortless, lasting memorization.
 
 ■ Track progress with stats and graphs
-See your study activity on a contribution graph, plus overall progress, deck mastery, and rating breakdown.
+See your study activity on a contribution graph, and check deck mastery and grade breakdown on charts.
 
 ■ Works offline
-Your learning data is stored on your device (and in your own iCloud when sync is on) and is never sent to external servers. No account registration required.
+Your learning data is stored only on your device and is never sent to external servers. No account registration required. (Pro: when iCloud sync is on, your data is also stored in your own iCloud)
 
 [ Great even on the free plan ]
 • No limit on the number of decks or cards
 • No ads
-• Export / import your data to move it to another device
-* Existing features will never be moved behind a paywall.
-
-[ What you get with Pro ]
-A one-time purchase. A 7-day free trial is available.
-
-• iCloud Sync: sync your data across devices on the same Apple ID. On a new device, just toggle it on to restore everything
-• HTML / CSS Preview: your code renders as a real page right inside the card. Go full screen to click buttons and type into inputs, or practice DOM manipulation from JavaScript. You can also register shared HTML and images on a deck
-• SQL / C++ Execution: register deck-wide setup SQL and query the same database from every card
-• Per-Deck Speech Language: set the reading language for each deck, and a different one for the front and the back
-• Detailed Statistics: monthly study volume, per-grade rankings (top 10), and per-card performance
-• Color Themes: 10 presets × light/dark to restyle your cards and the whole app
-• FSRS Customization: tune review intervals to your own pace — shorter for thorough review, or longer for relaxed learning
-• Study Timer: a countdown (1–60 min) that runs only while studying. Repeat it for Pomodoro
-
-[ Other Features ]
 • Card search, card duplication, and card transfer between decks
 • Organize with tags and study across decks
 • Shuffle cards to study
 • Set a daily card goal
 • Archive decks and cards (excluded from study and stats)
+• Trash: restore deleted decks and cards within 7 days
 • JSON export / import (full backup)
 • TSV export / import (card text and other partial data)
-• Daily reminder notifications
+• Reminder notifications
 • Dark mode
 • Bluetooth keyboard shortcuts
-• Available in English, Japanese, Spanish, and Chinese (Simplified and Traditional)
+• Available in English, Japanese, Chinese (Simplified and Traditional), Spanish, and Portuguese
 • Available on both iPhone and iPad
+* Features that are free today will never be moved behind a paywall.
 
-* Running HTML, CSS, SQL, and C++, and previewing JavaScript, are Pro features. Reading cards aloud is free.
-* Internet is required only for iCloud sync and running Python / C++ (Python loads its execution environment; C++ is sent to Wandbox, an external service — no account or personal info is included).
+[ What you get with Pro ]
+A one-time purchase that includes all future Pro features. A 7-day free trial is available.
+
+• iCloud Sync: sync cards, study history, and settings across devices on the same Apple Account. On a new or additional device, just toggle it on
+• HTML / CSS Preview: your code renders as a page. Go full screen to click buttons and type into inputs, or practice DOM manipulation from JavaScript
+• SQL / C++ Execution: register deck-wide SQL and work with the same database from every card
+• Auto Read-Aloud: cards are read aloud automatically when shown or flipped
+• Per-Deck Speech Language: set the reading language for each deck, or even one per side — say, English on the front and Spanish on the back
+• Advanced Statistics: monthly study volume, grade ranking (top 10), and per-card statistics
+• Color Themes: 10 presets × light/dark to restyle your cards and the whole app
+• FSRS Customization: tune review intervals to your own pace — shorter for thorough review, or longer for relaxed learning
+• Study Timer: a timer (1–60 min) that runs only on the study screen. Repeat it for Pomodoro
+
+* Internet is required only for iCloud sync, running C++, and loading the Python / SQL runtime (for example, the first time you run it).
+* To run C++, your code is sent to Wandbox, an external execution service (or to Compiler Explorer when Wandbox is unreachable). No account or personal information is sent.
 
 Try the free version first!
 ```
@@ -160,8 +159,9 @@ Try the free version first!
 
 ```
 Escríbelo. Recuérdalo. Repásalo.
-Una app de flashcards para memorizar fragmentos de código y sintaxis.
-También sirve como app de tarjetas de memoria y ahora las lee en voz alta: útil también para estudiar idiomas.
+
+Una app de tarjetas para memorizar código y sintaxis básicos a base de escribirlos.
+Por supuesto, también sirve como app de tarjetas de memoria normal.
 
 [ Recomendada para ]
 • Quien está aprendiendo a programar
@@ -170,60 +170,58 @@ También sirve como app de tarjetas de memoria y ahora las lee en voz alta: úti
 • Quien busca sus propias tarjetas: vocabulario, código o lo que sea
 
 [ Características ]
-
-■ Aprende escribiendo código
-Escribe código en tus tarjetas y ejecútalo al instante para ver el resultado.
-Compatible con JavaScript, TypeScript, Python, HTML, CSS, SQL y C++: aprende haciendo, no solo leyendo.
-
-■ Escucha tus tarjetas en voz alta
-La app lee la cara que estás viendo. Cada sistema de escritura suena con la voz que le corresponde, y puedes elegir la voz y la velocidad: útil para memorizar vocabulario o repasar de oído.
+■ Escribe código y ejecútalo al momento
+Ejecuta al instante el código de tus tarjetas y comprueba el resultado.
+Compatible con JavaScript, TypeScript y Python. En Python también puedes usar NumPy y pandas. (Pro: también HTML, CSS, SQL y C++)
 
 ■ Crea tarjetas con 3 tipos de bloques
 Combina bloques de texto, código e imagen. El texto admite Markdown: encabezados, listas, negrita, tablas y más.
+
+■ Escucha tus tarjetas en voz alta
+Las frases que mezclan, por ejemplo, español y japonés se leen cambiando de voz. Puedes elegir la voz y la velocidad: muy práctico para estudiar idiomas.
 
 ■ Repetición espaciada eficaz
 El algoritmo FSRS ajusta el próximo repaso de cada tarjeta a tu comprensión, para memorizar sin esfuerzo y de forma duradera.
 
 ■ Sigue tu progreso con estadísticas y gráficos
-Consulta tu actividad en un mapa de calor, el progreso general, el dominio por mazo y el desglose por evaluación.
+Consulta tu actividad en un mapa de calor, y el dominio por mazo y el desglose por evaluación en gráficos.
 
 ■ Funciona sin conexión
-Tus datos se guardan en el dispositivo (y en tu iCloud si activas la sincronización) y nunca se envían a servidores externos. No hace falta registrarse.
+Tus datos de estudio se guardan solo en el dispositivo y no se envían a servidores externos. No hace falta registrarse. (Pro: si activas la sincronización con iCloud, también se guardan en tu propio iCloud)
 
 [ Muy completa incluso gratis ]
 • Sin límite de mazos ni de tarjetas
 • Sin anuncios
-• Exporta e importa tus datos para pasarlos a otro dispositivo
-* Las funciones actuales nunca pasarán a ser de pago.
-
-[ Con Pro obtienes ]
-Compra única. Incluye 7 días de prueba gratis.
-
-• Sincronización con iCloud: sincroniza entre dispositivos con el mismo Apple ID. En uno nuevo, basta con activarla
-• Vista previa de HTML / CSS: tu código se muestra como una página real dentro de la tarjeta. A pantalla completa puedes tocar botones y escribir en los campos, o practicar la manipulación del DOM desde JavaScript. Registra también HTML e imágenes compartidos en el mazo
-• Ejecución de SQL / C++: registra la inicialización SQL del mazo y consulta la misma base de datos desde cualquier tarjeta
-• Idioma de lectura por mazo: elige el idioma de cada mazo, y uno distinto para el anverso y el reverso
-• Estadísticas detalladas: estudio por mes, ranking por evaluación (top 10) y resultados por tarjeta
-• Temas de color: 10 combinaciones × claro/oscuro para las tarjetas y toda la app
-• Personalización de FSRS: ajusta los intervalos a tu ritmo, más cortos o más largos
-• Temporizador de estudio: cuenta regresiva (1–60 min) que solo avanza mientras estudias. Repítelo para pomodoro
-
-[ Otras funciones ]
-• Búsqueda, duplicación y traslado de tarjetas entre mazos
-• Organiza con etiquetas y estudia entre varios mazos
+• Buscar y duplicar tarjetas, y moverlas entre mazos
+• Organiza con etiquetas y estudia varios mazos a la vez
 • Estudio en orden aleatorio
 • Objetivo diario de tarjetas
 • Archivar mazos y tarjetas (fuera del estudio y las estadísticas)
+• Papelera: restaura mazos y tarjetas eliminados hasta 7 días después
 • Exportar e importar en JSON (copia completa)
-• Exportar e importar en TSV (solo texto de las tarjetas)
-• Recordatorios diarios
+• Exportar e importar en TSV (texto de las tarjetas y otros datos parciales)
+• Recordatorios con notificaciones
 • Modo oscuro
-• Atajos de teclado Bluetooth
-• Disponible en español, inglés, japonés y chino (simplificado y tradicional)
+• Atajos con teclado Bluetooth
+• Disponible en español, inglés, japonés, chino (simplificado y tradicional) y portugués
 • Para iPhone y iPad
+* Las funciones que hoy son gratuitas nunca pasarán a ser de pago.
 
-* Ejecutar HTML, CSS, SQL y C++, y la vista previa de JavaScript, son funciones Pro. La lectura en voz alta es gratuita.
-* Solo se necesita conexión para la sincronización con iCloud y para ejecutar Python / C++ (Python carga su entorno; el código C++ se envía a Wandbox, un servicio externo, sin datos de cuenta ni personales).
+[ Con Pro obtienes ]
+Un único pago que incluye las funciones Pro que lleguen en el futuro. Con 7 días de prueba gratis.
+
+• Sincronización con iCloud: sincroniza tarjetas, historial de estudio y ajustes entre dispositivos con la misma cuenta de Apple. Al cambiar o añadir un dispositivo, basta con activarla
+• Vista previa de HTML / CSS: el resultado se muestra como una página. A pantalla completa puedes tocar botones y escribir en los campos, o practicar la manipulación del DOM desde JavaScript
+• Ejecución de SQL / C++: registra el SQL común del mazo y trabaja con la misma base de datos desde cualquier tarjeta
+• Lectura automática: las tarjetas se leen en voz alta al mostrarse o al darles la vuelta
+• Idioma de lectura por mazo: elige el idioma de cada mazo, o uno por cara: inglés en el anverso y español en el reverso
+• Estadísticas avanzadas: estudio por mes, ranking por evaluación (top 10) y estadísticas de cada tarjeta
+• Combinaciones de color: 10 opciones × claro/oscuro para las tarjetas y toda la app
+• Personalización de FSRS: ajusta los intervalos a tu ritmo, más cortos para afianzar o más largos para ir con calma
+• Temporizador de estudio: de 1 a 60 min, solo avanza en la pantalla de estudio. Repítelo y tendrás un pomodoro
+
+* Solo se necesita conexión para sincronizar con iCloud, ejecutar C++ y cargar el entorno de Python / SQL (por ejemplo, la primera vez).
+* El código C++ se envía a Wandbox, un servicio externo de ejecución (o a Compiler Explorer si Wandbox no responde). No se envían datos de cuenta ni personales.
 
 ¡Prueba primero la versión gratuita!
 ```
@@ -246,7 +244,7 @@ Compra única. Incluye 7 días de prueba gratis.
 动手写代码，牢牢记住的闪卡！
 
 一款通过动手编写来记住基础代码和语法的闪卡 App。
-当然也可以当作普通的单词卡使用。现已支持朗读，背英语单词等语言学习也很方便！
+当然也可以当作普通的单词卡使用。
 
 【推荐给这些人】
 ・正在学习编程的人
@@ -255,60 +253,58 @@ Compra única. Incluye 7 días de prueba gratis.
 ・不限于代码，想要一套自己专用的单词卡（例如英语单词）的人
 
 【特点】
-
 ■ 写下代码，当场运行
 卡片中写的代码可以立即运行并查看结果。
-支持 JavaScript・TypeScript・Python・HTML・CSS・SQL・C++。不只是阅读，而是动手学习。
-
-■ 朗读卡片
-朗读当前显示的一面。中文和英文混在一起的句子，也会按文字种类切换声音来朗读。还可以选择声音和语速，方便语言记忆和用耳朵复习。
+支持 JavaScript、TypeScript 和 Python。Python 还可以使用 NumPy 和 pandas。（Pro 功能：还支持 HTML、CSS、SQL 和 C++）
 
 ■ 用 3 种块制作卡片
 可以自由组合文本、代码和图片。文本支持 Markdown 语法（标题、列表、粗体、表格等）。
 
+■ 朗读卡片
+中文和英文混在一起的句子，也会切换声音来朗读。还可以选择声音的种类和语速，背单词、学外语都很方便。
+
 ■ 高效的间隔重复学习
-FSRS 算法根据你的掌握程度自动调整下次复习的日期，轻松巩固记忆。
+FSRS 算法根据你的掌握程度调整下次复习的日期，轻松巩固记忆。
 
 ■ 用学习记录和统计图表查看进度
-通过热力图查看学习量，通过图表查看各牌组的掌握率和评分明细。
+通过热力图查看学习量，通过图表查看各牌组的掌握度和评分明细。
 
 ■ 离线可用
-学习数据只保存在设备内（开启同步时保存在你自己的 iCloud），不会发送到外部服务器。也无需注册账号。
+学习数据只保存在设备内，不会发送到外部服务器。也无需注册账号。（Pro 功能：开启 iCloud 同步时，也会保存到你自己的 iCloud）
 
 【免费版也足够好用】
 ・牌组数和卡片数没有限制
 ・没有广告
-・可通过备份把数据迁移到其他设备
-※ 不会把现有功能改为付费。
-
-【Pro 可以做到】
-一次性购买。还有 7 天免费试用。
-
-・iCloud 同步：与使用同一 Apple ID 的设备同步数据。换机或添加设备时，只需打开开关。
-・HTML / CSS 预览：运行结果会直接以网页的形式显示。全屏时可以操作按钮和输入框，也适合练习用 JavaScript 操作 DOM。还可以登记牌组共用的 HTML 和图片。
-・SQL / C++ 运行：登记牌组共用的 SQL 后，任何卡片都能操作同一个数据库。
-・按牌组设置朗读语言：可以为每个牌组指定朗读语言，还可以为正面和背面分别设置。
-・详细统计：可以查看每月学习量、评分排行（前 10 张）和每张卡片的成绩。
-・配色主题：10 种预设 × 浅色／深色，可以更改卡片和整个画面的配色。
-・FSRS 自定义：可以把复习间隔调整为“短一些、扎实复习”或“长一些、轻松学习”等适合自己的节奏。
-・学习计时器：只在学习画面中走动的计时器（1〜60 分钟）。重复使用还能当作番茄钟。
-
-【其他功能】
 ・卡片搜索、卡片复制、在牌组之间移动卡片
-・用标签整理，跨牌组学习
+・用标签整理，可跨牌组学习
 ・随机顺序学习
 ・设置每日目标张数
-・归档牌组和卡片（从学习对象和统计中排除）
+・归档牌组和卡片（不计入学习范围和统计）
+・回收站：删除的牌组和卡片 7 天内可以恢复
 ・以 JSON 格式导出／导入（完整备份）
 ・以 TSV 格式导出／导入（仅卡片中的文本等部分内容）
 ・通知提醒
 ・深色模式
 ・蓝牙键盘快捷键
-・支持简体中文、繁体中文、日语、英语和西班牙语
+・支持中文（简体、繁体）、日语、英语、西班牙语和葡萄牙语
 ・同时支持 iPhone 和 iPad
+※ 现在免费的功能，以后也不会改为付费。
 
-※ HTML・CSS・SQL・C++ 的运行，以及 JavaScript 的预览显示是 Pro 功能。朗读本身可以免费使用。
-※ 只有 iCloud 同步和运行 Python・C++ 时需要联网（Python 需要载入运行环境，C++ 会把代码发送到外部运行服务 Wandbox。不包含账号信息或个人信息）。
+【Pro 功能】
+一次买断，将来新增的 Pro 功能也可以使用。还有 7 天免费试用。
+
+・iCloud 同步：在使用同一 Apple 账户的设备之间同步卡片、学习记录和设置。换机或添加设备时，只需打开开关。
+・HTML / CSS 预览：运行结果会以网页的形式显示。全屏时可以操作按钮和输入框，也适合练习用 JavaScript 操作 DOM。
+・SQL / C++ 运行：登记牌组共用的 SQL 后，任何卡片都能操作同一个数据库。
+・自动朗读：显示卡片或翻面时自动朗读。
+・按牌组设置朗读语言：可以为每个牌组指定朗读语言，也可以正反面分开设置，例如正面英语、背面西班牙语。
+・详细统计：可以查看每月学习量、评分排行（前 10 张）和每张卡片的统计。
+・配色主题：10 种预设 × 浅色／深色，可以更改卡片和整个界面的配色。
+・FSRS 自定义：可以把复习间隔调整为“短一些、扎实复习”或“长一些、轻松学习”等适合自己的节奏。
+・学习计时器：只在学习界面中走动的计时器（1–60 分钟）。重复使用还能当作番茄钟。
+
+※ 只有 iCloud 同步、运行 C++，以及载入 Python 和 SQL 的运行环境时（例如首次运行）需要联网。
+※ 运行 C++ 时，代码会发送到外部运行服务 Wandbox（无法连接时改用 Compiler Explorer）。不会发送账号信息或个人信息。
 
 欢迎先免费试用！
 ```
@@ -333,7 +329,7 @@ FSRS 算法根据你的掌握程度自动调整下次复习的日期，轻松巩
 動手寫程式碼，牢牢記住的閃卡！
 
 一款透過動手編寫來記住基礎程式碼和語法的閃卡 App。
-當然也可以當作一般的單字卡使用。現已支援朗讀，背英文單字等語言學習也很方便！
+當然也可以當作一般的單字卡使用。
 
 【推薦給這些人】
 ・正在學習程式設計的人
@@ -342,60 +338,131 @@ FSRS 算法根据你的掌握程度自动调整下次复习的日期，轻松巩
 ・不限於程式碼，想要一套自己專用的單字卡（例如英文單字）的人
 
 【特點】
-
 ■ 寫下程式碼，當場執行
 卡片中寫的程式碼可以立即執行並檢視結果。
-支援 JavaScript・TypeScript・Python・HTML・CSS・SQL・C++。不只是閱讀，而是動手學習。
-
-■ 朗讀卡片
-朗讀當前顯示的一面。中文和英文混在一起的句子，也會按文字種類切換聲音來朗讀。還可以選擇聲音和語速，方便語言記憶和用耳朵複習。
+支援 JavaScript、TypeScript 和 Python。Python 還可以使用 NumPy 和 pandas。（Pro 功能：還支援 HTML、CSS、SQL 和 C++）
 
 ■ 用 3 種區塊製作卡片
-可以自由組合文字、程式碼和圖片。文字支援 Markdown 語法（標題、列表、粗體、表格等）。
+可以自由組合文字、程式碼和圖片。文字支援 Markdown 語法（標題、清單、粗體、表格等）。
 
-■ 高效的間隔重複學習
-FSRS 演算法根據你的掌握程度自動調整下次複習的日期，輕鬆鞏固記憶。
+■ 朗讀卡片
+中文和英文混在一起的句子，也會切換聲音來朗讀。還可以選擇聲音的種類和語速，背單字、學外語都很方便。
+
+■ 高效率的間隔重複學習
+FSRS 演算法根據你的掌握程度調整下次複習的日期，輕鬆鞏固記憶。
 
 ■ 用學習記錄和統計圖表檢視進度
-透過熱力圖檢視學習量，透過圖表檢視各牌組的掌握率和評分明細。
+透過熱力圖檢視學習量，透過圖表檢視各牌組的掌握度和評分明細。
 
 ■ 離線可用
-學習資料只儲存在裝置內（開啟同步時儲存在你自己的 iCloud），不會傳送到外部伺服器。也無需註冊帳號。
+學習資料只儲存在裝置內，不會傳送到外部伺服器。也無需註冊帳號。（Pro 功能：開啟 iCloud 同步時，也會儲存到你自己的 iCloud）
 
 【免費版也足夠好用】
 ・牌組數和卡片數沒有限制
 ・沒有廣告
-・可透過備份把資料遷移到其他裝置
-※ 不會把現有功能改為付費。
-
-【Pro 可以做到】
-一次性購買。還有 7 天免費試用。
-
-・iCloud 同步：與使用同一 Apple ID 的裝置同步資料。換機或新增裝置時，只需開啟開關。
-・HTML / CSS 預覽：執行結果會直接以網頁的形式顯示。全螢幕時可以操作按鈕和輸入框，也適合練習用 JavaScript 操作 DOM。還可以登記牌組共用的 HTML 和圖片。
-・SQL / C++ 執行：登記牌組共用的 SQL 後，任何卡片都能操作同一個資料庫。
-・按牌組設定朗讀語言：可以為每個牌組指定朗讀語言，還可以為正面和背面分別設定。
-・詳細統計：可以檢視每月學習量、評分排行（前 10 張）和每張卡片的成績。
-・配色主題：10 種預設 × 淺色／深色，可以更改卡片和整個畫面的配色。
-・FSRS 自訂：可以把複習間隔調整為「短一些、紮實複習」或「長一些、輕鬆學習」等適合自己的節奏。
-・學習計時器：只在學習畫面中走動的計時器（1〜60 分鐘）。重複使用還能當作番茄鐘。
-
-【其他功能】
 ・卡片搜尋、卡片複製、在牌組之間移動卡片
-・用標籤整理，跨牌組學習
+・用標籤整理，可跨牌組學習
 ・隨機順序學習
 ・設定每日目標張數
-・封存牌組和卡片（從學習對象和統計中排除）
+・封存牌組和卡片（不計入學習範圍和統計）
+・垃圾桶：刪除的牌組和卡片 7 天內可以復原
 ・以 JSON 格式匯出／匯入（完整備份）
 ・以 TSV 格式匯出／匯入（僅卡片中的文字等部分內容）
 ・通知提醒
 ・深色模式
 ・藍牙鍵盤快速鍵
-・支援繁體中文、簡體中文、日語、英語和西班牙語
+・支援中文（繁體、簡體）、日語、英語、西班牙語和葡萄牙語
 ・同時支援 iPhone 和 iPad
+※ 現在免費的功能，以後也不會改為付費。
 
-※ HTML・CSS・SQL・C++ 的執行，以及 JavaScript 的預覽顯示是 Pro 功能。朗讀本身可以免費使用。
-※ 只有 iCloud 同步和執行 Python・C++ 時需要連網（Python 需要載入執行環境，C++ 會把程式碼傳送到外部執行服務 Wandbox。不包含帳號資訊或個人資訊）。
+【Pro 功能】
+一次買斷，將來新增的 Pro 功能也可以使用。還有 7 天免費試用。
+
+・iCloud 同步：在使用同一 Apple 帳號的裝置之間同步卡片、學習記錄和設定。換機或新增裝置時，只需開啟開關。
+・HTML / CSS 預覽：執行結果會以網頁的形式顯示。全螢幕時可以操作按鈕和輸入框，也適合練習用 JavaScript 操作 DOM。
+・SQL / C++ 執行：登記牌組共用的 SQL 後，任何卡片都能操作同一個資料庫。
+・自動朗讀：顯示卡片或翻面時自動朗讀。
+・按牌組設定朗讀語言：可以為每個牌組指定朗讀語言，也可以正反面分開設定，例如正面英語、背面西班牙語。
+・詳細統計：可以檢視每月學習量、評分排行（前 10 張）和每張卡片的統計。
+・配色主題：10 種預設 × 淺色／深色，可以更改卡片和整個畫面的配色。
+・FSRS 自訂：可以把複習間隔調整為「短一些、紮實複習」或「長一些、輕鬆學習」等適合自己的節奏。
+・學習計時器：只在學習畫面中走動的計時器（1–60 分鐘）。重複使用還能當作番茄鐘。
+
+※ 只有 iCloud 同步、執行 C++，以及載入 Python 和 SQL 的執行環境時（例如首次執行）需要連網。
+※ 執行 C++ 時，程式碼會傳送到外部執行服務 Wandbox（無法連線時改用 Compiler Explorer）。不會傳送帳號資訊或個人資訊。
 
 歡迎先免費試用！
+```
+
+---
+
+## Português (Brasil)
+
+```
+Escreva. Memorize. Revise!
+
+Um app de flashcards para memorizar código e sintaxe básicos colocando a mão na massa.
+Claro, também funciona como um app de flashcards comum.
+
+[ Recomendado para ]
+• Quem está aprendendo a programar
+• Quem quer memorizar bem a sintaxe e os padrões mais usados
+• Quem quer revisar no caminho para o trabalho ou nos intervalos do dia
+• Quem quer seus próprios flashcards: vocabulário, código ou o que for
+
+[ Recursos ]
+■ Escreva código e execute na hora
+Execute na hora o código dos seus cartões e confira o resultado.
+Compatível com JavaScript, TypeScript e Python. Em Python, também dá para usar NumPy e pandas. (Pro: também HTML, CSS, SQL e C++)
+
+■ Crie cartões com 3 tipos de blocos
+Combine blocos de texto, código e imagem como quiser. O texto aceita Markdown: títulos, listas, negrito, tabelas e mais.
+
+■ Ouça seus cartões em voz alta
+Frases que misturam, por exemplo, português e japonês são lidas trocando de voz. Você escolhe a voz e a velocidade: ótimo para estudar idiomas.
+
+■ Repetição espaçada eficiente
+O algoritmo FSRS ajusta a próxima revisão de cada cartão à sua compreensão, para memorizar sem esforço e de forma duradoura.
+
+■ Acompanhe seu progresso com estatísticas e gráficos
+Veja quanto você estudou no mapa de calor e confira em gráficos o domínio por baralho e a divisão por avaliação.
+
+■ Funciona offline
+Seus dados de estudo ficam salvos só no aparelho e não são enviados a servidores externos. Não é preciso criar conta. (Pro: com a sincronização com o iCloud ativada, também ficam salvos no seu próprio iCloud)
+
+[ Completo até na versão gratuita ]
+• Sem limite de baralhos nem de cartões
+• Sem anúncios
+• Buscar e duplicar cartões, e movê-los entre baralhos
+• Organize com etiquetas e estude vários baralhos de uma vez
+• Estudo em ordem aleatória
+• Meta diária de cartões
+• Arquivar baralhos e cartões (fora do estudo e das estatísticas)
+• Lixeira: restaure baralhos e cartões excluídos em até 7 dias
+• Exportar / importar em JSON (backup completo)
+• Exportar / importar em TSV (texto dos cartões e outros dados parciais)
+• Lembretes por notificação
+• Modo escuro
+• Atalhos com teclado Bluetooth
+• Disponível em português, inglês, japonês, chinês (simplificado e tradicional) e espanhol
+• Para iPhone e iPad
+* Os recursos que hoje são gratuitos nunca passarão a ser pagos.
+
+[ O que você ganha com o Pro ]
+Pagamento único, que inclui também os futuros recursos Pro. Com 7 dias de teste grátis.
+
+• Sincronização com o iCloud: sincronize cartões, histórico de estudo e ajustes entre aparelhos com a mesma Conta Apple. Ao trocar ou adicionar um aparelho, basta ativar
+• Prévia de HTML / CSS: o resultado aparece como uma página. Em tela cheia, dá para tocar em botões e digitar nos campos, ou praticar a manipulação do DOM com JavaScript
+• Execução de SQL / C++: registre o SQL comum do baralho e use o mesmo banco de dados em qualquer cartão
+• Leitura automática: os cartões são lidos em voz alta ao serem mostrados ou virados
+• Idioma de leitura por baralho: defina o idioma de cada baralho, ou um para cada lado: inglês na frente e espanhol no verso
+• Estatísticas detalhadas: estudo por mês, ranking por avaliação (top 10) e estatísticas de cada cartão
+• Paletas de cores: 10 opções × claro/escuro para os cartões e o app inteiro
+• Personalização do FSRS: ajuste os intervalos ao seu ritmo, mais curtos para fixar bem ou mais longos para ir com calma
+• Timer de estudo: de 1 a 60 min, só avança na tela de estudo. Repita para usar como Pomodoro
+
+* A internet só é necessária para sincronizar com o iCloud, executar C++ e carregar o ambiente de Python / SQL (na primeira vez, por exemplo).
+* O código C++ é enviado ao Wandbox, um serviço externo de execução (ou ao Compiler Explorer, se o Wandbox não responder). Nenhum dado de conta ou pessoal é enviado.
+
+Experimente primeiro a versão gratuita!
 ```

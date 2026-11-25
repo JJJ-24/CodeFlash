@@ -961,7 +961,7 @@
     "featureFSRS": "FSRS 自訂",
     "featureFSRSDesc": "根據自己的學習方式最佳化 FSRS 引數",
     "featureICloud": "iCloud 同步",
-    "featureICloudDesc": "在使用同一 Apple 賬戶的 iPhone 和 iPad 之間同步牌組、卡片、學習記錄和圖片。換機時也會自動恢復",
+    "featureICloudDesc": "在使用同一 Apple 帳號的 iPhone 和 iPad 之間同步牌組、卡片、學習記錄和圖片。換機時也會自動恢復",
     "featureSQL": "執行 SQL / C++",
     "featureSQLDesc": "當場執行 SQL 和 C++ 程式碼區塊",
     "featureWebPreview": "HTML / CSS 預覽",
@@ -982,7 +982,7 @@
     "alreadyPro": "已經是 Pro 方案",
     "upgradeButton": "升級到 Pro",
     "loading": "正在載入價格...",
-    "iapNotice": "費用將向你的 Apple 賬戶收取。購買不會自動續訂。",
+    "iapNotice": "費用將向你的 Apple 帳號收取。購買不會自動續訂。",
     "trialButton": "免費試用 Pro 一週",
     "trialUsed": "已試用",
     "trialUsedHint": "免費試用已結束。如需繼續使用 Pro 功能，請購買",
@@ -991,7 +991,7 @@
     "trialConfirmMessage": "免費試用只有一次。開始後 7 天內可以使用全部 Pro 功能，之後會自動恢復為免費版（資料不會丟失）。\n\n詳細統計等功能在學習資料越多時越有用，建議積累一定的學習後再開始。",
     "trialConfirmAction": "開始試用",
     "trialStarted": "已開始免費試用。7 天內可以使用全部 Pro 功能",
-    "trialAlreadyUsed": "此 Apple 賬戶已使用過免費試用，無法開始"
+    "trialAlreadyUsed": "此 Apple 帳號已使用過免費試用，無法開始"
   },
   "shortcut": {
     "catDisplay": "顯示・模式",

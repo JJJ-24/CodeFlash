@@ -1017,7 +1017,7 @@
     "featureFSRS": "Personalización de FSRS",
     "featureFSRSDesc": "Ajusta los parámetros de FSRS a tu forma de estudiar",
     "featureICloud": "Sincronización con iCloud",
-    "featureICloudDesc": "Sincroniza mazos, tarjetas, historial de estudio e imágenes entre iPhone y iPad con el mismo Apple ID, y recupéralo todo al cambiar de dispositivo",
+    "featureICloudDesc": "Sincroniza mazos, tarjetas, historial de estudio e imágenes entre iPhone y iPad con la misma cuenta de Apple, y recupéralo todo al cambiar de dispositivo",
     "featureSQL": "Ejecución de SQL / C++",
     "featureSQLDesc": "Ejecuta bloques de código SQL y C++ ahí mismo",
     "featureWebPreview": "Vista previa de HTML / CSS",
@@ -1048,7 +1048,7 @@
     "trialConfirmMessage": "La prueba gratuita solo se puede usar una vez. Al empezarla tendrás todas las funciones Pro durante 7 días y después la app vuelve al plan gratuito automáticamente (tus datos se conservan).\n\nLas funciones Pro, como las estadísticas detalladas, son más útiles cuanto más historial tengas, así que te recomendamos estudiar un tiempo antes.",
     "trialConfirmAction": "Empezar la prueba",
     "trialStarted": "Tu prueba gratuita ha comenzado. Disfruta de todas las funciones Pro durante 7 días.",
-    "trialAlreadyUsed": "La prueba gratuita ya se ha usado con este Apple ID."
+    "trialAlreadyUsed": "La prueba gratuita ya se ha usado con esta cuenta de Apple."
   },
   "shortcut": {
     "catDisplay": "Vista y modo",

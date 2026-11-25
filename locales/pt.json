@@ -1017,7 +1017,7 @@
     "featureFSRS": "Personalizar o FSRS",
     "featureFSRSDesc": "Ajuste os parâmetros do FSRS ao seu jeito de estudar",
     "featureICloud": "Sincronização com o iCloud",
-    "featureICloudDesc": "Sincronize baralhos, cartões, histórico de estudo e imagens entre iPhone e iPad com o mesmo Apple ID. Restauração automática ao trocar de aparelho",
+    "featureICloudDesc": "Sincronize baralhos, cartões, histórico de estudo e imagens entre iPhone e iPad com a mesma Conta Apple. Restauração automática ao trocar de aparelho",
     "featureSQL": "Executar SQL / C++",
     "featureSQLDesc": "Execute blocos de código SQL e C++ ali mesmo",
     "featureWebPreview": "Prévia de HTML / CSS",
@@ -1038,7 +1038,7 @@
     "alreadyPro": "Você já tem o Pro.",
     "upgradeButton": "Obter o Pro",
     "loading": "Carregando o preço...",
-    "iapNotice": "O pagamento será cobrado na sua conta Apple. A compra não é renovada automaticamente.",
+    "iapNotice": "O pagamento será cobrado na sua Conta Apple. A compra não é renovada automaticamente.",
     "trialButton": "Teste o Pro grátis por 1 semana",
     "trialUsed": "Teste usado",
     "trialUsedHint": "Seu teste grátis terminou. Compre para continuar usando os recursos Pro.",
@@ -1048,7 +1048,7 @@
     "trialConfirmMessage": "O teste grátis só pode ser usado uma vez. Ao começar, você tem todos os recursos Pro por 7 dias e depois o app volta sozinho para a versão grátis (seus dados são mantidos).\n\nRecursos como as estatísticas detalhadas ficam mais úteis quanto mais dados de estudo você tem, então recomendamos estudar por um tempo antes de começar.",
     "trialConfirmAction": "Começar o teste",
     "trialStarted": "Seu teste grátis começou. Aproveite todos os recursos Pro por 7 dias.",
-    "trialAlreadyUsed": "O teste grátis já foi usado com este Apple ID, então não é possível começar."
+    "trialAlreadyUsed": "O teste grátis já foi usado com esta Conta Apple, então não é possível começar."
   },
   "shortcut": {
     "catDisplay": "Exibição e modo",

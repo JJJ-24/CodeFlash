@@ -961,7 +961,7 @@
     "featureFSRS": "FSRSカスタマイズ",
     "featureFSRSDesc": "FSRS パラメータを自分の学習スタイルに合わせて最適化",
     "featureICloud": "iCloud 同期",
-    "featureICloudDesc": "同じ Apple ID の iPhone・iPad でデッキ・カード・学習履歴・画像を同期。機種変更時も自動で復元",
+    "featureICloudDesc": "同じ Apple アカウントの iPhone・iPad でデッキ・カード・学習履歴・画像を同期。機種変更時も自動で復元",
     "featureSQL": "SQL / C++ 実行",
     "featureSQLDesc": "SQL・C++ のコードブロックをその場で実行",
     "featureWebPreview": "HTML / CSS プレビュー",
@@ -991,7 +991,7 @@
     "trialConfirmMessage": "無料体験は一度きりです。始めると7日間すべての Pro 機能を使え、その後は自動的に無料版へ戻ります（データは消えません）。\n\n詳細統計などは学習データが多いほど役立つので、ある程度学習を積んでからの開始がおすすめです。",
     "trialConfirmAction": "体験を開始",
     "trialStarted": "無料体験を開始しました。7日間すべての Pro 機能を利用できます",
-    "trialAlreadyUsed": "この Apple ID では無料体験を利用済みのため、開始できません"
+    "trialAlreadyUsed": "この Apple アカウントでは無料体験を利用済みのため、開始できません"
   },
   "shortcut": {
     "catDisplay": "表示・モード",

@@ -68,9 +68,14 @@ const CURRENT_FEATURES: Feature[] = [
     descKey:  'pro.featureWebPreviewDesc',
   },
   {
-    // 051：Pro なのは**デッキに保存する読み上げ設定**だけ（読み上げ本体・アプリ全体の
-    // 設定・声・速度は無料のまま）。説明文でもそこを明示する。
+    // 052：読み上げ本体（ボタンを押して読む）は無料のまま。自動で読むのが Pro。
     icon: 'volume-high-outline',
+    titleKey: 'pro.featureSpeechAuto',
+    descKey:  'pro.featureSpeechAutoDesc',
+  },
+  {
+    // 051：Pro なのは**デッキに保存する読み上げ設定**だけ（アプリ全体の設定・声・速度は無料のまま）。
+    icon: 'language-outline',
     titleKey: 'pro.featureDeckSpeech',
     descKey:  'pro.featureDeckSpeechDesc',
   },

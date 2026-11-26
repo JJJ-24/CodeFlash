@@ -271,7 +271,7 @@
     "searchDateKindTitle": "按日期筛选",
     "searchDateKindNone": "不按日期筛选",
     "searchDateLabel": "日期",
-    "searchInfoMessage": "[搜索]\n多个关键词用空格分隔（同时包含）。\n※ 全部/正面/背面/备注＝要搜索的面。列表中也会显示该面。\n\n[筛选]\n  {{albums}} 牌组\n  {{pricetag}} 标签\n  {{calendar}} 日期\n※ 牌组和标签可以多选\n\n[日期]\n  学习日期\n>当天学习过的卡片\n  复习日期\n>当天要复习的卡片\n  创建日期\n>当天创建的卡片\n※ 不输入关键词也能显示\n\n[点按]\n  类型：选择日期的类型\n  日期：在日历中选择\n  {{prev}} {{next}}：前一天・后一天",
+    "searchInfoMessage": "[搜索]\n多个关键词用空格分隔（同时包含）。\n※ 全部/正面/背面/备注＝要搜索的面。列表中也会显示该面。\n\n[筛选]\n  {{albums}} 牌组\n  {{pricetag}} 标签\n  {{calendar}} 日期\n※ 牌组和标签可以多选\n\n[日期]\n  学习日期\n> 当天学习过的卡片\n  复习日期\n> 当天要复习的卡片\n  创建日期\n> 当天创建的卡片\n※ 不输入关键词也能显示\n\n[点按]\n  类型：选择日期的类型\n  日期：在日历中选择\n  {{prev}} {{next}}：前一天・后一天",
     "filterByDeck": "按牌组筛选",
     "filterByTag": "按标签筛选",
     "allDecks": "所有牌组",

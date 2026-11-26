@@ -288,7 +288,7 @@
     "searchDateKindTitle": "Filtrar por data",
     "searchDateKindNone": "Sem filtro de data",
     "searchDateLabel": "Data",
-    "searchInfoMessage": "[Busca]\nSepare várias palavras-chave com espaços (busca AND).\n※ Tudo / Frente / Verso / Nota = o lado em que se busca. A lista também mostra esse lado.\n\n[Filtros]\n  {{albums}} Baralho\n  {{pricetag}} Etiqueta\n  {{calendar}} Data\n※ Baralhos e etiquetas permitem várias seleções\n\n[Data]\n  Estudado em\n>Cartões que você estudou nesse dia\n  Revisão em\n>Cartões a revisar nesse dia\n  Criado em\n>Cartões que você criou nesse dia\n※ Funciona sem palavras-chave\n\n[Tocar]\n  Tipo: escolher o tipo de data\n  Data: escolher no calendário\n  {{prev}} {{next}}: dia anterior / seguinte",
+    "searchInfoMessage": "[Busca]\nSepare várias palavras-chave com espaços (busca AND).\n※ Tudo / Frente / Verso / Nota = o lado em que se busca. A lista também mostra esse lado.\n\n[Filtros]\n  {{albums}} Baralho\n  {{pricetag}} Etiqueta\n  {{calendar}} Data\n※ Baralhos e etiquetas permitem várias seleções\n\n[Data]\n  Estudado em\n> Cartões que você estudou nesse dia\n  Revisão em\n> Cartões a revisar nesse dia\n  Criado em\n> Cartões que você criou nesse dia\n※ Funciona sem palavras-chave\n\n[Tocar]\n  Tipo: escolher o tipo de data\n  Data: escolher no calendário\n  {{prev}} {{next}}: dia anterior / seguinte",
     "filterByDeck": "Filtrar por baralho",
     "filterByTag": "Filtrar por etiqueta",
     "allDecks": "Todos os baralhos",

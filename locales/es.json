@@ -288,7 +288,7 @@
     "searchDateKindTitle": "Filtrar por fecha",
     "searchDateKindNone": "Sin filtro de fecha",
     "searchDateLabel": "Fecha",
-    "searchInfoMessage": "[Búsqueda]\nSepara varias palabras con espacios (deben aparecer todas).\n※ Todo / Anverso / Reverso / Nota = el lado en el que se busca. La lista también muestra ese lado.\n\n[Filtros]\n  {{albums}} Mazo\n  {{pricetag}} Etiqueta\n  {{calendar}} Fecha\n※ Puedes elegir varios mazos y etiquetas\n\n[Fecha]\n  Día de estudio\n>Tarjetas que estudiaste ese día\n  Día de repaso\n>Tarjetas que toca repasar ese día\n  Día de creación\n>Tarjetas que creaste ese día\n※ Funciona sin escribir nada\n\n[Tocar]\n  Tipo: elegir el tipo de fecha\n  Fecha: elegir en el calendario\n  {{prev}} {{next}}: día anterior / siguiente",
+    "searchInfoMessage": "[Búsqueda]\nSepara varias palabras con espacios (deben aparecer todas).\n※ Todo / Anverso / Reverso / Nota = el lado en el que se busca. La lista también muestra ese lado.\n\n[Filtros]\n  {{albums}} Mazo\n  {{pricetag}} Etiqueta\n  {{calendar}} Fecha\n※ Puedes elegir varios mazos y etiquetas\n\n[Fecha]\n  Día de estudio\n> Tarjetas que estudiaste ese día\n  Día de repaso\n> Tarjetas que toca repasar ese día\n  Día de creación\n> Tarjetas que creaste ese día\n※ Funciona sin escribir nada\n\n[Tocar]\n  Tipo: elegir el tipo de fecha\n  Fecha: elegir en el calendario\n  {{prev}} {{next}}: día anterior / siguiente",
     "filterByDeck": "Filtrar por mazo",
     "filterByTag": "Filtrar por etiqueta",
     "allDecks": "Todos los mazos",

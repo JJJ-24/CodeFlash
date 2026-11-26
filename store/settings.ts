@@ -218,7 +218,7 @@ interface SettingsValues {
   recordSheetMode: RecordSheetMode;
   // 統計「学習履歴」（草グラフ）の表示モード（学習量／目標達成）
   heatmapMode: HeatmapMode;
-  // 学習設定で折りたたみ中のセクションID（'goal'|'speech'|'fsrs'|'timer'）
+  // 学習設定で折りたたみ中のセクションID（'goal'|'speech'|'fsrs'|'timer'）。⚠️ 読み上げの文字体系だけは逆＝開いているものを 'speechScript:<script>:open' で入れる（最初は閉じるため）
   studyCollapsedSections: string[];
   cardThemePreference: CardThemeName;
   languagePreference: LanguagePreference;

@@ -223,6 +223,11 @@ export default function StudySettingsScreen() {
   // 中に入れると「ⓘ は塗りに変わるのに何も出ない」＝押せるのに効かない状態になる。
   const collapsedSet = useMemo(() => new Set(studyCollapsedSections), [studyCollapsedSections]);
   const isCollapsed = (id: string) => collapsedSet.has(id);
+  // 読み上げの文字体系（アルファベット・漢字）の開閉。最初は閉じる（頻繁には変えない設定のため）ので、
+  // 同じ永続化の配列に**開いているもの**を `speechScript:<script>:open` として入れる（ほかの ID は閉じているもの）。
+  // ⚠️ 閉じているものを入れる形にすると、今の利用者は配列に無い＝開いた状態で始まってしまう。
+  const isScriptOpen = (script: SpeechScript) => collapsedSet.has(`speechScript:${script}:open`);
+  const toggleScriptOpen = (script: SpeechScript) => toggleStudySection(`speechScript:${script}:open`);
   // 折りたたみ中だけ見出しの下に出す要約。⚠️ **実際に効いている値だけを書く**
   //（オフのセクションで設定値を出すと「オンに見えて効いていない」状態になる）。
   const goalSummary = studyGoalEnabled
@@ -590,24 +595,61 @@ export default function StudySettingsScreen() {
   // ⚠️ 画面を離れたら必ず止める（試聴の途中で戻ると喋り続けるため。声のピッカーと同じ規則）。
   useEffect(() => stopSpeech, []);
 
-  /** 文字体系1つぶんの設定＝**見出し（文字体系の名前）＋インデントした行**（言語・声ほか）。
+  /** 文字体系1つぶんの設定＝**見出し（文字体系の名前）＋インデントした行**（言語・声・声を分けない）。
    *  言語の値は「上書きが無ければ既定」を出す（＝実際に読まれる言語）。
    *  ⚠️ **説明の ⓘ は置かない**＝タップして開くピッカーの上部に同じ文言が出るため
-   *  （行に置くと二重になり、行の中に入れ子の Pressable ができて誤タップの余地も増える）。 */
-  const speechScriptRow = (script: SpeechScript) => (
+   *  （行に置くと二重になり、行の中に入れ子の Pressable ができて誤タップの余地も増える）。
+   *  アルファベット・漢字（`collapsible`）は見出しを開閉の行にする（2026-11-26・頻繁には変えない設定のため）。
+   *  閉じているときは見出しの右に言語名だけを出す。「その他の文字」の中は今のまま開いた形
+   *  （見出しと言語名を同じ行に並べると長い組み合わせが収まらない＝下の注意。入れ子の折りたたみも避ける）。 */
+  const speechScriptRow = (script: SpeechScript, collapsible = false) => {
+    const open = !collapsible || isScriptOpen(script);
+    return (
     <SettingsFocusGroup key={script} style={{ gap: 2 }}>
-      {/* ⚠️ **文字体系の名前と言語名を同じ行に置かない**＝「デーヴァナーガリー文字」と
-          「スウェーデン語（スウェーデン）」が1行に収まらず、`dataRowText` が `flex:1`
-          （＝残り幅にだけ収まる）なので見出しが折り返し、値ははみ出して切れる。
-          文字サイズを大きくすると必ず起きるので、見出しを独立した行にして幅の取り合いを無くす。 */}
-      {/* 見出しの下だけ間を空ける（gap 2＋6＝8）。子の行どうしは 2 のまま＝ひとまとまりに見せる。
-          ⚠️ 詰めると、白枠いっぱいの青枠（上下へ 6 広がる＝`SettingsFocusGroup` の `bleed`）が見出しにくっつく */}
-      <Text
-        style={[styles.dataRowTitle, { color: theme.colors.text, fontSize: theme.fontSize.md, marginBottom: 6 }]}
-        maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
-      >
-        {t(SPEECH_SCRIPT_LABEL_KEYS[script] ?? 'settings.speechScriptLatin')}
-      </Text>
+      {collapsible ? (
+        // 開閉の行。開閉の印は先頭（「その他の文字」の行と同じ規則）。⚠️ 閉じた行だけは見出しと言語名を
+        // 同じ行に並べる＝アルファベット・漢字は名前が短いので収まるが、念のため言語名は1行で「…」に縮める。
+        <SettingsFocusRow onActivate={() => toggleScriptOpen(script)}>
+        <Pressable style={[styles.dataRow, { gap: 6, marginBottom: open ? 6 : 0 }]} onPress={() => toggleScriptOpen(script)}>
+          <Ionicons
+            name={open ? 'chevron-down' : 'chevron-forward'}
+            size={theme.fontSize.md}
+            color={theme.colors.textSecondary}
+          />
+          <Text
+            style={[styles.dataRowTitle, { flexShrink: 0, color: theme.colors.text, fontSize: theme.fontSize.md }]}
+            maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
+          >
+            {t(SPEECH_SCRIPT_LABEL_KEYS[script] ?? 'settings.speechScriptLatin')}
+          </Text>
+          {!open && (
+            <Text
+              style={{ flex: 1, textAlign: 'right', color: theme.colors.primary, fontSize: theme.fontSize.sm, fontWeight: '700' }}
+              numberOfLines={1}
+              maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.ui}
+            >
+              {speechLanguageLabel(langOf(script), t, scriptOptions?.[script] ?? [])}
+            </Text>
+          )}
+        </Pressable>
+        </SettingsFocusRow>
+      ) : (
+        <>
+        {/* ⚠️ **文字体系の名前と言語名を同じ行に置かない**＝「デーヴァナーガリー文字」と
+            「スウェーデン語（スウェーデン）」が1行に収まらず、`dataRowText` が `flex:1`
+            （＝残り幅にだけ収まる）なので見出しが折り返し、値ははみ出して切れる。
+            文字サイズを大きくすると必ず起きるので、見出しを独立した行にして幅の取り合いを無くす。 */}
+        {/* 見出しの下だけ間を空ける（gap 2＋6＝8）。子の行どうしは 2 のまま＝ひとまとまりに見せる。
+            ⚠️ 詰めると、白枠いっぱいの青枠（上下へ 6 広がる＝`SettingsFocusGroup` の `bleed`）が見出しにくっつく */}
+        <Text
+          style={[styles.dataRowTitle, { color: theme.colors.text, fontSize: theme.fontSize.md, marginBottom: 6 }]}
+          maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
+        >
+          {t(SPEECH_SCRIPT_LABEL_KEYS[script] ?? 'settings.speechScriptLatin')}
+        </Text>
+        </>
+      )}
+      {open && (<>
       {/* 子の行はインデントして「声」と同じ形（ラベル左・値右）に揃える。
           ⚠️ ラベルは**専用キー**（英語は `Lang`＝隣の `Voice`/`Speed` と長さを揃える）。
           表示設定のアプリ言語（`settings.language`＝「表示言語」/`Display Language`）とは別物。 */}
@@ -628,6 +670,9 @@ export default function StudySettingsScreen() {
         <Ionicons name="chevron-forward" size={theme.fontSize.lg} color={theme.colors.iconSubtle} />
       </Pressable>
       </SettingsFocusRow>
+      {speechVoiceRow(langOf(script), script)}
+      {/* 「声を分けない」は「言語」「声」の後ろ（2026-11-26）＝漢字と「言語」「声」の並びがそろい、
+          基本の設定の後ろに例外（混在文では分けない）が来る。ⓘ を開いても「声」の行を押し下げない。 */}
       {/* 「声を分けない」はラテン文字にしか意味が無いので latin の行にだけ出す。
           ⚠️ 英語だけのカードには効かない（`resolveSpeechSegments` が混在文だけに適用する）ので、
           ⓘ の説明で**効かない場面まで書く**＝書かないと「オンにしたのに効かない＝壊れている」に見える。 */}
@@ -658,9 +703,10 @@ export default function StudySettingsScreen() {
           )}
         </>
       )}
-      {speechVoiceRow(langOf(script), script)}
+      </>)}
     </SettingsFocusGroup>
-  );
+    );
+  };
 
   /** その言語を読む声の行。**声が1つしか無いと分かったら**引っ込める（選ぶ意味が無いため）。
    *  言語行と同じく ⓘ は置かない（声ピッカーの上部に同じ文言が出る）。 */
@@ -807,8 +853,8 @@ export default function StudySettingsScreen() {
             <Text style={{ color: theme.colors.textSecondary, fontSize: theme.fontSize.sm, fontWeight: '600' }} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>
               {t('settings.speechScriptSection')}
             </Text>
-            {speechScriptRow('latin')}
-            {speechScriptRow('han')}
+            {speechScriptRow('latin', true)}
+            {speechScriptRow('han', true)}
 
             {/* 端末に選択肢が2つ以上ある文字体系が1つも無ければ、この行ごと出さない */}
             {visibleOtherScripts.length > 0 && (

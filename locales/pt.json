@@ -1039,6 +1039,7 @@
     "restoreError": "A restauração falhou.",
     "restoreSuccess": "Compra restaurada.",
     "alreadyPro": "Você já tem o Pro.",
+    "restoreNotFound": "Nenhuma compra para restaurar foi encontrada.",
     "upgradeButton": "Obter o Pro",
     "loading": "Carregando o preço...",
     "iapNotice": "O pagamento será cobrado na sua Conta Apple. A compra não é renovada automaticamente.",

@@ -1037,6 +1037,7 @@
     "restoreError": "Restore failed.",
     "restoreSuccess": "Purchase restored successfully.",
     "alreadyPro": "You already have Pro.",
+    "restoreNotFound": "No purchase to restore was found.",
     "upgradeButton": "Upgrade to Pro",
     "loading": "Loading price...",
     "iapNotice": "Payment will be charged to your Apple Account. Purchases do not auto-renew.",

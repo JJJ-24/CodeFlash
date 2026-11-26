@@ -983,6 +983,7 @@
     "restoreError": "恢復失敗",
     "restoreSuccess": "已恢復購買",
     "alreadyPro": "已經是 Pro 方案",
+    "restoreNotFound": "找不到可恢復的購買紀錄",
     "upgradeButton": "升級到 Pro",
     "loading": "正在載入價格...",
     "iapNotice": "費用將向你的 Apple 帳號收取。購買不會自動續訂。",

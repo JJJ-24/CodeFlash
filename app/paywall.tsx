@@ -151,7 +151,7 @@ export default function PaywallScreen() {
     try {
       const ok = await restorePurchases();
       setInfoModal({
-        message: ok ? t('pro.restoreSuccess') : t('pro.alreadyPro'),
+        message: ok ? t('pro.restoreSuccess') : t('pro.restoreNotFound'),
         onClose: ok ? () => router.back() : undefined,
       });
     } catch {

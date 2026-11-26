@@ -136,8 +136,8 @@ interface Props {
   onExpand?: () => void;
   /** デッキの HTML 画像ライブラリ（043）。実行前プレビューの `img://name` を data URI へ解決するのに使う。 */
   deckImages?: DeckImage[];
-  /** 非 Pro のため HTML/CSS 土台を積まずに実行したブロック。結果パネルの末尾に理由を1行出す
-   *  （実行自体は止めない＝コンソール出力だけのカードは無料でもそのまま動く）。 */
+  /** 非 Pro のため HTML/CSS 土台を積まずに実行したブロック。**実行がエラーになったときだけ**結果パネルの末尾に理由を1行出す
+   *  （実行自体は止めない＝コンソール出力だけのカードは無料でもそのまま動き、1行も出ない）。 */
   proStageHint?: boolean;
   /** 059：非 Pro のためデッキのページ（URL 名の土台）を渡さずに Python を実行した。結果パネルの末尾に理由を1行出す */
   pyPagesProHint?: boolean;
@@ -404,8 +404,11 @@ export function ExecutionOutput({ result, liveLogs, htmlSource, baseUrl, onClear
               </Text>
             )}
             {/* 非 Pro で土台を落として実行したブロック。DOM を触るコードはここで null 参照エラーに
-                なるので、「壊れた」ではなく Pro 機能だと分かるよう理由を1行添える（実行は止めない）。 */}
-            {proStageHint && (
+                なるので、「壊れた」ではなく Pro 機能だと分かるよう理由を1行添える（実行は止めない）。
+                ⚠️ エラーのときだけ出す＝console 出力だけのブロックは成功するので出さない（土台のあるデッキでは
+                無料版に土台を外す手段が無く、成功した実行にも毎回出ていた）。コードの中身では判定しない
+                （誤判定が避けられない）＝実行結果で決める。`?.` などでエラーにならない DOM 操作には出ない（許容）。 */}
+            {proStageHint && result.status === 'error' && (
               <Text style={[styles.proStageHint, { fontSize: theme.fontSize.xs }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.label}>
                 {t('code.proStageHint')}
               </Text>

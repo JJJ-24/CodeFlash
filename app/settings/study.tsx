@@ -595,7 +595,7 @@ export default function StudySettingsScreen() {
   // ⚠️ 画面を離れたら必ず止める（試聴の途中で戻ると喋り続けるため。声のピッカーと同じ規則）。
   useEffect(() => stopSpeech, []);
 
-  /** 文字体系1つぶんの設定＝**見出し（文字体系の名前）＋インデントした行**（言語・声・声を分けない）。
+  /** 文字体系1つぶんの設定＝**見出し（文字体系の名前）＋インデントした行**（言語・声・声を分ける）。
    *  言語の値は「上書きが無ければ既定」を出す（＝実際に読まれる言語）。
    *  ⚠️ **説明の ⓘ は置かない**＝タップして開くピッカーの上部に同じ文言が出るため
    *  （行に置くと二重になり、行の中に入れ子の Pressable ができて誤タップの余地も増える）。
@@ -671,9 +671,9 @@ export default function StudySettingsScreen() {
       </Pressable>
       </SettingsFocusRow>
       {speechVoiceRow(langOf(script), script)}
-      {/* 「声を分けない」は「言語」「声」の後ろ（2026-11-26）＝漢字と「言語」「声」の並びがそろい、
+      {/* 「声を分ける」は「言語」「声」の後ろ（2026-11-26）＝漢字と「言語」「声」の並びがそろい、
           基本の設定の後ろに例外（混在文では分けない）が来る。ⓘ を開いても「声」の行を押し下げない。 */}
-      {/* 「声を分けない」はラテン文字にしか意味が無いので latin の行にだけ出す。
+      {/* 「声を分ける」（保存値は「声を分けない」）はラテン文字にしか意味が無いので latin の行にだけ出す。
           ⚠️ 英語だけのカードには効かない（`resolveSpeechSegments` が混在文だけに適用する）ので、
           ⓘ の説明で**効かない場面まで書く**＝書かないと「オンにしたのに効かない＝壊れている」に見える。 */}
       {script === 'latin' && (
@@ -685,20 +685,23 @@ export default function StudySettingsScreen() {
                 style={[styles.dataRowTitle, { flexShrink: 1, color: theme.colors.textSecondary, fontSize: theme.fontSize.sm }]}
                 maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}
               >
-                {t('settings.speechNoMixedSwitch')}
+                {t('settings.speechSwitchVoices')}
               </Text>
               <Pressable onPress={() => toggleInfo('speechNoMixed')} hitSlop={8}>{infoIcon('speechNoMixed')}</Pressable>
             </View>
+            {/* ⚠️ 表示は「声を分ける」＝保存値（`speechNoMixedSwitch`＝分けない）の**逆**（2026-11-26）。
+                既定で ON に見せるための表示だけの反転＝保存値の意味は変えない（iCloud 同期で古い版の
+                端末と同じ値を共有するため。値を作り直すと意味が食い違う）。 */}
             <AppSwitch
-              value={speechNoMixedSwitch}
-              onValueChange={setSpeechNoMixedSwitch}
+              value={!speechNoMixedSwitch}
+              onValueChange={(on) => setSpeechNoMixedSwitch(!on)}
             />
           </SettingsFocusRow>
           {/* 説明は子の行に合わせてインデントする。⚠️ 閉じているときに空の View を残さない
               （親が `gap` を持つので、中身が無くても隙間だけ空いてしまう）。 */}
           {openInfos.has('speechNoMixed') && (
             <SettingsFocusBarrier style={{ paddingLeft: 16 }}>
-              {infoBox('speechNoMixed', 'settings.speechNoMixedSwitchHint')}
+              {infoBox('speechNoMixed', 'settings.speechSwitchVoicesHint')}
             </SettingsFocusBarrier>
           )}
         </>
@@ -779,7 +782,7 @@ export default function StudySettingsScreen() {
               onPress={() => { if (isPro) setSpeechAutoModal(true); else router.push('/paywall'); }}
             >
               {/* ⚠️ ⓘ の Pressable は**アイコンだけ**に留める（「その他の文字体系」の行と同じ形）＝ラベルは
-                  行の一部なのでタップで一覧が開く。「声を分けない」のようにラベルまで ⓘ に含めるのは、
+                  行の一部なのでタップで一覧が開く。「声を分ける」のようにラベルまで ⓘ に含めるのは、
                   行の残りがスイッチで、ラベルのタップに他の役目が無い行だけ。 */}
               <View style={[styles.dataRowText, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
                 <Text style={[styles.dataRowTitle, { flexShrink: 1, color: theme.colors.text, fontSize: theme.fontSize.md }]} maxFontSizeMultiplier={MAX_FONT_MULTIPLIER.content}>

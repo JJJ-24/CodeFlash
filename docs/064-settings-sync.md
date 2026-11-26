@@ -41,7 +41,7 @@ iCloud 同期の画面（`app/settings/sync.tsx`）に「設定の同期」の�
 | 通知 | ON/OFF | `notificationEnabled`＋`notification_schedules`（スケジュール一覧） |
 | 学習タイマー | ON/OFF | `studyTimer*` の設定（有効・分数・休憩・回数・表示・終了時の動き） |
 | 全画面表示 | ON/OFF | `studyStartFullscreen` |
-| カード読み上げ | ON/OFF | ON/OFF・速度・文字体系ごとの言語・混在文で声を分けない・自動読み上げ |
+| カード読み上げ | ON/OFF | ON/OFF・速度・文字体系ごとの言語・混在文で声を分ける・自動読み上げ |
 | FSRS | **常に同期**（トグルなし） | `fsrsDesiredRetention` |
 | 目標枚数 | **常に同期**（トグルなし） | `studyGoalEnabled`・`studyGoalCount`・`studyGoalReachedBehavior` |
 

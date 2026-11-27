@@ -5,7 +5,7 @@ title: Terms of Use
 
 # 利用規約 / Terms of Use / Términos de uso / 使用条款
 
-最終更新日 / Last updated / Última actualización / 最后更新: 2026-10-15
+最終更新日 / Last updated / Última actualización / 最后更新: 2026-11-28
 
 ## 日本語 {#ja}
 
@@ -41,7 +41,7 @@ CodeFlash Pro は買い切り型の有料機能です。購入・返金は Apple
 
 1. 開発者は、本アプリに事実上または法律上の不具合（安全性、信頼性、正確性、完全性、有効性、特定の目的への適合性、セキュリティなどに関する欠陥、エラーやバグ、権利侵害などを含みます）がないことを明示的にも黙示的にも保証しておりません。
 2. 開発者は、本アプリの利用に起因してユーザーに生じたあらゆる損害（データの消失、端末の不具合など）について、開発者の故意または重過失による場合を除き、一切の責任を負いません。
-3. 開発者は、本アプリが連携する第三者サービス（Apple の iCloud・RevenueCat・Wandbox 等）を原因とする問題について、一切の責任を負わないものとします。
+3. 開発者は、本アプリが連携する第三者サービス（Apple の iCloud・RevenueCat・Wandbox・Compiler Explorer 等）を原因とする問題について、一切の責任を負わないものとします。
 
 ### 第7条（サービスの変更・中断・終了）
 
@@ -101,7 +101,7 @@ All copyrights and other intellectual property rights related to the App belong 
 
 1. The Developer makes no warranties, express or implied, that the App is free from factual or legal defects (including, but not limited to, defects regarding safety, reliability, accuracy, completeness, effectiveness, fitness for a particular purpose, security, errors, bugs, or infringement of rights).
 2. Except in cases of the Developer's willful misconduct or gross negligence, the Developer shall not be liable for any damages incurred by the user arising from the use of the App (including, without limitation, loss of data or device malfunction).
-3. The Developer shall not be liable for any issues caused by third-party services (such as Apple's iCloud, RevenueCat, or Wandbox) connected to the App.
+3. The Developer shall not be liable for any issues caused by third-party services (such as Apple's iCloud, RevenueCat, Wandbox, or Compiler Explorer) connected to the App.
 
 ### Article 7 (Modification, Suspension, and Termination of Service)
 
@@ -161,7 +161,7 @@ Los derechos de autor y demás derechos de propiedad intelectual relacionados co
 
 1. El Desarrollador no garantiza, ni expresa ni implícitamente, que la App esté libre de defectos de hecho o de derecho (incluidos, entre otros, defectos relativos a la seguridad, la fiabilidad, la exactitud, la integridad, la eficacia, la idoneidad para un fin determinado, la seguridad informática, errores, bugs o la infracción de derechos).
 2. Salvo en caso de dolo o negligencia grave del Desarrollador, el Desarrollador no será responsable de ningún daño que sufra el usuario como consecuencia del uso de la App (incluidos, entre otros, la pérdida de datos o el mal funcionamiento del dispositivo).
-3. El Desarrollador no será responsable de los problemas causados por servicios de terceros con los que se conecta la App (como iCloud de Apple, RevenueCat o Wandbox).
+3. El Desarrollador no será responsable de los problemas causados por servicios de terceros con los que se conecta la App (como iCloud de Apple, RevenueCat, Wandbox o Compiler Explorer).
 
 ### Artículo 7 (Modificación, suspensión y finalización del servicio)
 
@@ -221,7 +221,7 @@ CodeFlash Pro 是一次性买断的付费功能。购买及退款均遵循 Apple
 
 1. 开发者不以明示或默示的方式保证本应用不存在事实上或法律上的瑕疵（包括但不限于与安全性、可靠性、准确性、完整性、有效性、特定目的适用性、信息安全等相关的缺陷、错误、Bug、侵犯权利等）。
 2. 除因开发者的故意或重大过失所致的情形外，对于因使用本应用而给用户造成的任何损害（如数据丢失、设备故障等），开发者不承担任何责任。
-3. 对于因本应用所连接的第三方服务（Apple 的 iCloud、RevenueCat、Wandbox 等）引起的问题，开发者不承担任何责任。
+3. 对于因本应用所连接的第三方服务（Apple 的 iCloud、RevenueCat、Wandbox、Compiler Explorer 等）引起的问题，开发者不承担任何责任。
 
 ### 第七条（服务的变更、中断与终止）
 

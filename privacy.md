@@ -5,7 +5,7 @@ title: Privacy Policy
 
 # プライバシーポリシー / Privacy Policy / Política de privacidad / 隐私政策
 
-最終更新日 / Last updated / Última actualización / 最后更新: 2026-10-15
+最終更新日 / Last updated / Última actualización / 最后更新: 2026-11-28
 
 ## 日本語 {#ja}
 
@@ -29,7 +29,14 @@ iCloud 同期機能を有効にすると、デッキ・カード・学習履歴�
 
 ### コード実行（C++）
 
-C++ コードブロックを実行した場合、入力されたソースコードが Wandbox API（https://wandbox.org/）に送信されます。送信されるのはコードブロックの内容のみです。氏名・メールアドレス等の個人情報は含まれません。C++ コードの実行を行わない場合、Wandbox への通信は発生しません。
+C++ コードブロックを実行した場合、入力されたソースコードが Wandbox API（https://wandbox.org/）に送信されます。Wandbox に接続できない場合や Wandbox で障害・混雑が起きている場合は、代わりに Compiler Explorer（https://godbolt.org/）に送信されます。送信されるのはコードブロックの内容と、実行に必要なコンパイラの設定のみです（Compiler Explorer には、本アプリの名前「CodeFlash」とバージョン、OS の種類（iOS）も送信されます）。氏名・メールアドレス等の個人情報は送信されません。C++ コードの実行を行わない場合、Wandbox および Compiler Explorer への通信は発生しません。Compiler Explorer のプライバシーポリシーは、同サイト（https://godbolt.org/）内でご確認いただけます。
+
+### コード実行環境の読み込み（Python・SQL）
+
+Python・SQL のコードの実行や、SQL のデータベースの確認に必要な実行環境・ライブラリは、初回などに次の配信サーバーから読み込みます。読み込んだファイルは端末内に一時保存されます。コードは端末内で実行され、この読み込みでコードの内容や学習データが送信されることはありません。ただし、通信に伴い、IP アドレスなどの接続情報が配信元に伝わります。
+
+- Python：jsDelivr（https://www.jsdelivr.com/）。コードに「# pip:」で指定したライブラリは、PyPI（https://pypi.org/）からも読み込みます（指定したライブラリ名が送信されます）。
+- SQL：cdnjs（https://cdnjs.com/）
 
 ### アプリ内課金について
 
@@ -37,7 +44,7 @@ CodeFlash Pro のご購入には Apple の課金システムを使用してい�
 
 ### 第三者への提供
 
-ユーザーデータを第三者に提供・販売することはありません。ただし、iCloud 同期（Apple）、課金処理（RevenueCat）、C++ コード実行（Wandbox）に関しては、本ポリシー内の各セクションに記載のとおりです。
+ユーザーデータを第三者に提供・販売することはありません。ただし、iCloud 同期（Apple）、課金処理（RevenueCat）、C++ コード実行（Wandbox・Compiler Explorer）、コード実行環境の読み込み（jsDelivr・cdnjs・PyPI）に関しては、本ポリシー内の各セクションに記載のとおりです。
 
 ### プライバシーポリシーの変更
 
@@ -73,7 +80,14 @@ The export and import feature transfers files within your device only. No data i
 
 ### C++ Code Execution
 
-When you run a C++ code block, the source code you have entered is sent to the Wandbox API (https://wandbox.org/). Only the content of the code block is transmitted. No personally identifiable information such as your name or email address is included. If you do not run any C++ code, no data is sent to Wandbox.
+When you run a C++ code block, the source code you have entered is sent to the Wandbox API (https://wandbox.org/). If Wandbox is unreachable, down, or overloaded, the code is sent to Compiler Explorer (https://godbolt.org/) instead. Only the content of the code block and the compiler settings needed to run it are transmitted (Compiler Explorer also receives the name of this app (“CodeFlash”), its version, and the operating system type (iOS)). No personally identifiable information such as your name or email address is sent. If you do not run any C++ code, no data is sent to Wandbox or Compiler Explorer. Compiler Explorer’s privacy policy is available on its website (https://godbolt.org/).
+
+### Loading Code Runtimes (Python and SQL)
+
+The runtimes and libraries needed to run Python and SQL code, or to view an SQL database, are loaded from the following content delivery servers (for example, the first time you use them). Loaded files are temporarily stored on your device. Your code runs on your device, and neither your code nor your study data is sent as part of this loading. However, connection information such as your IP address is passed to these servers as part of the communication.
+
+- Python: jsDelivr (https://www.jsdelivr.com/). Libraries specified in your code with “# pip:” are also loaded from PyPI (https://pypi.org/), to which the specified library names are sent.
+- SQL: cdnjs (https://cdnjs.com/)
 
 ### In-App Purchases
 
@@ -81,7 +95,7 @@ CodeFlash Pro purchases are processed through Apple's payment system. We use Rev
 
 ### Third Parties
 
-We do not share user data with third parties or sell it to them. However, please refer to the relevant sections in this policy regarding iCloud sync (Apple), payment processing (RevenueCat), and C++ code execution (Wandbox).
+We do not share user data with third parties or sell it to them. However, please refer to the relevant sections in this policy regarding iCloud sync (Apple), payment processing (RevenueCat), C++ code execution (Wandbox and Compiler Explorer), and loading code runtimes (jsDelivr, cdnjs, and PyPI).
 
 ### Changes to This Policy
 
@@ -115,7 +129,14 @@ La función de exportación e importación solo intercambia archivos dentro de s
 
 ### Ejecución de código (C++)
 
-Al ejecutar un bloque de código C++, el código fuente introducido se envía a la API de Wandbox (https://wandbox.org/). Solo se envía el contenido del bloque de código; no se incluye ningún dato personal, como su nombre o su dirección de correo electrónico. Si no ejecuta código C++, no se produce ninguna comunicación con Wandbox.
+Al ejecutar un bloque de código C++, el código fuente introducido se envía a la API de Wandbox (https://wandbox.org/). Si no es posible conectarse a Wandbox, o si Wandbox sufre una interrupción o está saturado, el código se envía en su lugar a Compiler Explorer (https://godbolt.org/). Solo se envían el contenido del bloque de código y la configuración del compilador necesaria para ejecutarlo (a Compiler Explorer se envían también el nombre de esta app, «CodeFlash», su versión y el tipo de sistema operativo, iOS); no se envía ningún dato personal, como su nombre o su dirección de correo electrónico. Si no ejecuta código C++, no se produce ninguna comunicación con Wandbox ni con Compiler Explorer. La política de privacidad de Compiler Explorer puede consultarse en el sitio web del propio servicio (https://godbolt.org/).
+
+### Carga de los entornos de ejecución (Python y SQL)
+
+Los entornos y las bibliotecas necesarios para ejecutar código Python y SQL, o para consultar una base de datos SQL, se cargan desde los siguientes servidores de distribución de contenido (por ejemplo, la primera vez que se usan). Los archivos cargados se guardan temporalmente en su dispositivo. El código se ejecuta en su dispositivo, y durante esta carga no se envían ni su código ni sus datos de estudio. No obstante, como parte de la comunicación, estos servidores reciben datos de conexión como su dirección IP.
+
+- Python: jsDelivr (https://www.jsdelivr.com/). Las bibliotecas indicadas en el código con «# pip:» se cargan también desde PyPI (https://pypi.org/), al que se envían los nombres de las bibliotecas indicadas.
+- SQL: cdnjs (https://cdnjs.com/)
 
 ### Compras dentro de la app
 
@@ -123,7 +144,7 @@ Las compras de CodeFlash Pro se procesan mediante el sistema de pagos de Apple. 
 
 ### Terceros
 
-No compartimos con terceros ni les vendemos los datos de los usuarios. No obstante, en lo relativo a la sincronización con iCloud (Apple), el procesamiento de pagos (RevenueCat) y la ejecución de código C++ (Wandbox), consulte las secciones correspondientes de esta política.
+No compartimos con terceros ni les vendemos los datos de los usuarios. No obstante, en lo relativo a la sincronización con iCloud (Apple), el procesamiento de pagos (RevenueCat), la ejecución de código C++ (Wandbox y Compiler Explorer) y la carga de los entornos de ejecución (jsDelivr, cdnjs y PyPI), consulte las secciones correspondientes de esta política.
 
 ### Cambios en esta política
 
@@ -157,7 +178,14 @@ CodeFlash 不收集任何用户个人信息。
 
 ### 代码运行（C++）
 
-运行 C++ 代码块时，您输入的源代码会被发送到 Wandbox API（https://wandbox.org/）。发送的仅为代码块的内容，不包含姓名、电子邮件地址等个人信息。如果您不运行 C++ 代码，则不会与 Wandbox 进行任何通信。
+运行 C++ 代码块时，您输入的源代码会被发送到 Wandbox API（https://wandbox.org/）。如果无法连接 Wandbox，或 Wandbox 发生故障或繁忙，代码会改为发送到 Compiler Explorer（https://godbolt.org/）。发送的仅为代码块的内容和运行所需的编译器设置（此外还会向 Compiler Explorer 发送本 App 的名称“CodeFlash”、版本以及操作系统类型（iOS）），不会发送姓名、电子邮件地址等个人信息。如果您不运行 C++ 代码，则不会与 Wandbox 和 Compiler Explorer 进行任何通信。Compiler Explorer 的隐私政策可在其网站（https://godbolt.org/）上查阅。
+
+### 代码运行环境的载入（Python、SQL）
+
+运行 Python、SQL 代码以及查看 SQL 数据库所需的运行环境和库，会在首次使用等情况下从以下内容分发服务器载入。载入的文件会临时保存在您的设备上。代码在您的设备上运行，载入时不会发送代码内容或学习数据。但在通信过程中，IP 地址等连接信息会传递给这些服务器。
+
+- Python：jsDelivr（https://www.jsdelivr.com/）。在代码中用“# pip:”指定的库还会从 PyPI（https://pypi.org/）载入（会发送所指定的库名称）。
+- SQL：cdnjs（https://cdnjs.com/）
 
 ### App 内购买
 
@@ -165,7 +193,7 @@ CodeFlash Pro 的购买通过 Apple 的支付系统进行。我们使用 Revenue
 
 ### 向第三方提供数据
 
-我们不会向第三方提供或出售用户数据。但关于 iCloud 同步（Apple）、支付处理（RevenueCat）和 C++ 代码运行（Wandbox），请参阅本政策中的相应部分。
+我们不会向第三方提供或出售用户数据。但关于 iCloud 同步（Apple）、支付处理（RevenueCat）、C++ 代码运行（Wandbox、Compiler Explorer）以及代码运行环境的载入（jsDelivr、cdnjs、PyPI），请参阅本政策中的相应部分。
 
 ### 本政策的变更
 

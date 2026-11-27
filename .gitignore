@@ -50,3 +50,6 @@ memory/
 
 # 確認用に一時的に置く画面写真（コミットしない）
 docs/screenshot/
+
+# Apple Store Connect 申請用資料（コミットしない）
+docs/ASC-document/
